@@ -1,0 +1,73 @@
+{
+  "name": "autoflow-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "overrides": {
+    "lodash-es": "^4.18.1",
+    "nanoid": "$nanoid",
+    "next": {
+      "postcss": "^8.5.32"
+    }
+  },
+  "scripts": {
+    "postinstall": "node scripts/patch-mermaid-block.mjs",
+    "dev": "next dev --turbo",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.5.0",
+    "@excalidraw/excalidraw": "^0.18.1",
+    "@mozilla/readability": "^0.6.0",
+    "@upstash/redis": "^1.41.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "dexie": "^4.0.0",
+    "elkjs": "^0.12.0",
+    "linkedom": "^0.18.13",
+    "lucide-react": "^0.468.0",
+    "mammoth": "^1.13.0",
+    "marked": "16.4.2",
+    "mermaid": "^11.16.1",
+    "nanoid": "^5.1.16",
+    "next": "^15.5.28",
+    "next-themes": "^0.4.6",
+    "path-data-parser": "0.1.0",
+    "pdfjs-dist": "^6.4.299",
+    "prismjs": "1.30.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sharp": "^0.35.5",
+    "sonner": "^2.0.7",
+    "svg2roughjs": "^3.2.3",
+    "tailwind-merge": "^3.6.0",
+    "tw-animate-css": "^1.4.0",
+    "undici": "^7.30.1",
+    "zod": "^4.6.7",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@tailwindcss/postcss": "^4.0.0",
+    "@types/node": "^22.10.2",
+    "@types/prismjs": "1.26.5",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitest/coverage-v8": "^5.0.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.28",
+    "fake-indexeddb": "^6.2.5",
+    "fengari": "^0.1.5",
+    "jszip": "^3.10.2",
+    "postcss": "^8.4.49",
+    "shadcn": "^4.7.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.4.3",
+    "vitest": "^5.0.0"
+  }
+}

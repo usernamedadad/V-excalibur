@@ -1,0 +1,32 @@
+.editor-shell .composer-controls { min-width: 0; }
+:is(.editor-shell .composer-controls,.workbench-submit) .composer-model-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(174px,calc(100cqw - 148px));
+  min-height: 32px;
+  gap: 5px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wb-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.composer-model-trigger>span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-model-trigger>svg { flex: none; }
+:is(.editor-shell .composer-controls,.workbench-submit) .composer-model-trigger:hover:not(:disabled),
+:is(.editor-shell .composer-controls,.workbench-submit) .composer-model-trigger[aria-expanded=true] { background: var(--wb-soft); color: var(--wb-ink); }
+:is(.editor-shell .composer-controls,.workbench-submit) .composer-model-trigger:disabled { opacity: .55; cursor: not-allowed; }
+:is(.editor-shell .composer-controls,.workbench-submit) .composer-model-trigger:focus-visible { outline: 2px solid var(--wb-focus); outline-offset: 2px; }
+.workbench-submit { min-width: 0; }
+.workbench-submit .composer-model-trigger { max-width: min(174px,30vw); }
+.composer-model-menu { width: 268px; max-width: calc(100vw - 24px); }
+.composer-model-menu-label { margin: 3px 9px 6px; color: var(--wb-muted); font-size: 11px; line-height: 1.5; }
+.composer-model-menu [role=menuitemradio]>svg { flex: none; color: var(--wb-muted); }
+.composer-model-option { display: grid; min-width: 0; gap: 2px; }
+.composer-model-option>span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-model-option>small { color: var(--wb-muted); font-size: 11px; }
+.composer-model-separator { height: 1px; margin: 5px 3px; background: var(--wb-line); }

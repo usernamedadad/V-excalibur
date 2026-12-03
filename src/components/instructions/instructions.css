@@ -1,0 +1,38 @@
+.composer-icon-tool{width:34px;min-width:34px;justify-content:center;padding-inline:0!important}
+.instruction-dialog{width:min(620px,calc(100vw - 32px));max-width:min(620px,calc(100vw - 32px));max-height:min(760px,calc(100dvh - 40px));padding:25px;gap:21px;overflow-y:auto;font-family:inherit}
+.instruction-dialog.studio-dialog{background:var(--surface);color:var(--text-primary);border-color:var(--border)}
+.instruction-header{display:flex;align-items:center;gap:10px;padding-right:24px}
+.instruction-header>div{min-width:0;flex:1}
+.instruction-header [data-slot="dialog-title"]{font-size:20px;line-height:1.4;font-weight:650;letter-spacing:-.02em}
+.instruction-header [data-slot="dialog-description"]{margin-top:5px;font-size:12px;line-height:1.6;color:var(--text-secondary)}
+.instruction-section{margin:0 0 8px;font-size:11px;color:var(--text-secondary)}
+.instruction-section:not(:first-child){margin-top:23px}
+.instruction-row{display:flex;align-items:center;gap:7px;border:1px solid var(--border,#e3e5ec);border-radius:12px;padding:6px;margin-top:8px;background:var(--background)}
+.instruction-choice{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:9px 8px;text-align:left;border-radius:8px;cursor:pointer}
+.instruction-choice:hover:not(:disabled){background:var(--muted,#f5f5f8)}
+.instruction-choice:disabled{opacity:.48;cursor:default}
+.instruction-symbol{width:37px;height:40px;display:grid;place-items:center;flex-shrink:0;border-radius:9px;background:var(--muted,#f2f3f7);color:var(--text-secondary)}
+.instruction-copy{min-width:0;display:flex;flex-direction:column;gap:5px}
+.instruction-name{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-weight:550;font-size:14px;color:var(--text-primary)}
+.instruction-name small{font-size:10px;font-weight:400;color:var(--text-secondary)}
+.instruction-description{font-size:12px;line-height:1.65;color:var(--text-secondary);overflow-wrap:anywhere}
+.instruction-check{color:var(--brand);flex-shrink:0}
+.instruction-selected{display:flex;align-items:center;gap:4px;max-width:100%;width:fit-content;margin:8px 5px 3px;padding:4px 5px 4px 9px;border:1px solid var(--border,#e0e3ed);border-radius:8px;background:var(--muted,#f3f4f8);color:var(--text-secondary);font-size:11px}
+.workbench-composer .instruction-selected{margin:13px 20px 0}
+.instruction-selected>span{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.instruction-selected button{display:grid;place-items:center;flex-shrink:0;width:24px;height:24px;border-radius:5px;cursor:pointer}
+.instruction-selected button:hover{background:var(--background)}
+.instruction-selected .instruction-selected-name{display:flex;gap:6px;width:auto;min-width:0;max-width:calc(100% - 28px);height:auto;padding:2px 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.instruction-selected-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.instruction-selected-name>svg{flex-shrink:0}
+.instruction-editor{display:flex;flex-direction:column;gap:14px;border:0;padding:0;margin:0;min-width:0}
+.instruction-editor label{display:flex;flex-direction:column;gap:7px;font-size:12px;color:var(--text-secondary)}
+.instruction-editor input,.instruction-editor textarea{width:100%;border:1px solid var(--border,#dce0e8);border-radius:9px;padding:10px 12px;background:var(--background);color:var(--text-primary);font:inherit;line-height:1.7;outline:none}
+.instruction-editor textarea{resize:vertical;min-height:170px;max-height:330px}
+.instruction-editor input:focus,.instruction-editor textarea:focus{border-color:var(--brand);box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 10%,transparent)}
+.instruction-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:3px}
+.instruction-actions>button:first-child:has(svg){margin-right:auto}
+.instruction-delete-confirm{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:12px;color:var(--text-secondary)}
+.instruction-delete-confirm span{margin-right:auto}
+.instruction-error{font-size:12px;color:#bc4040}
+@media(max-width:520px){.instruction-dialog{padding:20px 16px;gap:18px}.instruction-header [data-slot="dialog-title"]{font-size:18px}.instruction-symbol{display:none}.instruction-row{gap:2px}.instruction-header{padding-right:18px}.instruction-header>button:last-child{padding-inline:8px}}

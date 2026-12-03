@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 2,
+  "id": "diagram_337d68c4a28c4be997fb",
+  "revision": 0,
+  "kind": "architecture",
+  "supportLevel": "experimental",
+  "intent": {
+    "title": "River Flood-Warning Architecture",
+    "kind": "architecture",
+    "direction": "LR",
+    "detailLevel": "detailed",
+    "confidence": 1,
+    "userSelectedKind": true
+  },
+  "semantic": {
+    "nodes": [
+      {
+        "id": "sensor_station",
+        "kind": "sensor-station",
+        "label": "Sensor Station",
+        "parentId": "c_field",
+        "importance": "primary",
+        "data": {
+          "description": "Source of river-level and rainfall telemetry."
+        }
+      },
+      {
+        "id": "ingestion_gateway",
+        "kind": "gateway",
+        "label": "Ingestion Gateway",
+        "parentId": "c_platform",
+        "importance": "primary",
+        "data": {
+          "description": "Receives telemetry and forwards it to stream processing."
+        }
+      },
+      {
+        "id": "stream_processor",
+        "kind": "stream-processor",
+        "label": "Stream Processor",
+        "parentId": "c_platform",
+        "importance": "primary",
+        "data": {
+          "description": "Processes telemetry in near real time and emits processed records."
+        }
+      },
+      {
+        "id": "forecast_model",
+        "kind": "forecast-model",
+        "label": "Forecast Model",
+        "parentId": "c_platform",
+        "importance": "primary",
+        "data": {
+          "description": "Produces flood predictions from processed telemetry."
+        }
+      },
+      {
+        "id": "alert_service",
+        "kind": "alert-service",
+        "label": "Alert Service",
+        "parentId": "c_platform",
+        "importance": "primary",
+        "data": {
+          "description": "Converts predictions into resident-facing flood alerts."
+        }
+      },
+      {
+        "id": "resident_app",
+        "kind": "mobile-app",
+        "label": "Resident App",
+        "parentId": "c_resident",
+        "importance": "primary",
+        "data": {
+          "description": "Receives and displays flood warnings to residents."
+        }
+      },
+      {
+        "id": "historical_archive",
+        "kind": "data-store",
+        "label": "Historical Archive",
+        "parentId": "c_platform",
+        "importance": "secondary",
+        "data": {
+          "description": "Persistent storage for processed telemetry and derived records."
+        }
+      }
+    ],
+    "containers": [
+      {
+        "id": "c_field",
+        "kind": "deployment-zone",
+        "label": "Field Site",
+        "data": {
+          "description": "Physical river monitoring site hosting sensor hardware."
+        }
+      },
+      {
+        "id": "c_platform",
+        "kind": "system",
+        "label": "Flood-Warning Platform",
+        "data": {
+          "description": "Backend services that ingest, process, forecast, alert, and archive flood data."
+        }
+      },
+      {
+        "id": "c_resident",
+        "kind": "client-zone",
+        "label": "Resident Devices",
+        "data": {
+          "description": "End-user mobile clients receiving flood warnings."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e_sensor_ingest",
+        "kind": "telemetry",
+        "sourceId": "sensor_station",
+        "targetId": "ingestion_gateway",
+        "label": "telemetry",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data",
+          "carriesData": true
+        }
+      },
+      {
+        "id": "e_ingest_stream",
+        "kind": "data",
+        "sourceId": "ingestion_gateway",
+        "targetId": "stream_processor",
+        "label": "stream feed",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data",
+          "carriesData": true
+        }
+      },
+      {
+        "id": "e_stream_forecast",
+        "kind": "data",
+        "sourceId": "stream_processor",
+        "targetId": "forecast_model",
+        "label": "processed telemetry",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data",
+          "carriesData": true
+        }
+      },
+      {
+        "id": "e_stream_archive",
+        "kind": "data",
+        "sourceId": "stream_processor",
+        "targetId": "historical_archive",
+        "label": "archive write",
+        "directed": true,
+        "importance": "secondary",
+        "data": {
+          "relationRole": "data",
+          "carriesData": true
+        }
+      },
+      {
+        "id": "e_forecast_alert",
+        "kind": "data",
+        "sourceId": "forecast_model",
+        "targetId": "alert_service",
+        "label": "predictions",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data",
+          "carriesData": true
+        }
+      },
+      {
+        "id": "e_alert_resident",
+        "kind": "call",
+        "sourceId": "alert_service",
+        "targetId": "resident_app",
+        "label": "notify",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "call",
+          "carriesData": true
+        }
+      }
+    ]
+  },
+  "constraints": {
+    "direction": "LR",
+    "horizontalGap": 80,
+    "verticalGap": 80,
+    "containerPadding": 40,
+    "locks": []
+  },
+  "projections": {},
+  "provenance": [
+    {
+      "id": "source_01079df586d145048e03",
+      "type": "model",
+      "name": "deepseek-v4.1-flash",
+      "accessedAt": "2026-10-03T08:11:39.073Z"
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "Historical Archive is shown as a write-only persistence target because no read, query, or model-retraining path was specified."
+    },
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "No vendor products, protocols, or deployment regions are assumed."
+    }
+  ],
+  "createdAt": "2026-10-03T08:11:39.073Z",
+  "updatedAt": "2026-10-03T08:11:39.073Z"
+}

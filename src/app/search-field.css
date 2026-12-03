@@ -1,0 +1,10 @@
+.app-shell .studio-search-field{display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;padding:0 13px;border:1px solid var(--ui-border,#dde2e9);border-radius:12px;background:var(--ui-panel,#fff);color:var(--ui-secondary,#69777e);transition:box-shadow 180ms,border-color 180ms}
+.app-shell .studio-search-field>svg{flex-shrink:0}
+.app-shell .studio-search-field input:not([type=checkbox]):not([type=radio]){display:block;flex:1;width:100%;min-width:0;min-height:0;height:42px;padding:0;border:0;border-radius:0;outline:none;background:transparent;box-shadow:none;color:var(--ui-ink,#273238);font:inherit;font-size:14px;appearance:none}
+.app-shell .studio-search-field input::placeholder{color:var(--ui-secondary,#69777e);opacity:.8}
+.app-shell .studio-search-field input::-webkit-search-cancel-button{appearance:none}
+.app-shell .studio-search-field:focus-within{border-color:#9ba6b3;outline:none;box-shadow:0 0 0 1px #7e8b9b20,0 0 0 4px #7e8b9b0c}
+.app-shell .studio-search-field>button{display:grid;place-items:center;flex-shrink:0;width:26px;height:26px;margin-right:-5px;border-radius:7px;cursor:pointer;color:inherit}
+.app-shell .studio-search-field>button:hover{background:var(--ui-hover,#eef0f4);color:var(--ui-ink,#273238)}
+.app-shell .studio-search-field>button:focus-visible{outline:2px solid var(--ui-secondary,#69777e);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.app-shell .studio-search-field{transition:none}}

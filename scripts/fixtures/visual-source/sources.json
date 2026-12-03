@@ -1,0 +1,31 @@
+{
+  "purpose": "Independent non-shipped regression fixtures, separated from removed editor assets",
+  "retrievedAt": "2026-10-14T15:01:25.566Z",
+  "files": [
+    {
+      "name": "Tire",
+      "url": "https://raw.githubusercontent.com/jgraph/drawio/dev/src/main/webapp/img/clipart/Tire_128x128.png",
+      "sha256": "b5e53f5365bde87d01b785cc37c699ff32fd68c5d3b5c92ba0aa490a42139d52"
+    },
+    {
+      "name": "Plug",
+      "url": "https://raw.githubusercontent.com/jgraph/drawio/dev/src/main/webapp/img/clipart/Plug_128x128.png",
+      "sha256": "44915b6d1f2805f42fe53e176ebe18497ca21bae339d076c72604c5d2de70fb5"
+    },
+    {
+      "name": "Star",
+      "url": "https://raw.githubusercontent.com/jgraph/drawio/dev/src/main/webapp/img/clipart/Star_128x128.png",
+      "sha256": "89c4f10becb7dedcc654d6882f62f427c1477652e25791afd9a43d05ec12f758"
+    },
+    {
+      "name": "Lock",
+      "url": "https://raw.githubusercontent.com/jgraph/drawio/dev/src/main/webapp/img/clipart/Lock_128x128.png",
+      "sha256": "e27a402c9953ef422c728654dbeab944425808f1ff6c3cd234fc6349c863debb"
+    },
+    {
+      "name": "Gear",
+      "url": "https://raw.githubusercontent.com/jgraph/drawio/dev/src/main/webapp/img/clipart/Gear_128x128.png",
+      "sha256": "6b51e4e0ff93047a6cf65faa9d8814a2494e5140d6575d1566671e088fa78d25"
+    }
+  ]
+}

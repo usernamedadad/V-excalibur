@@ -1,0 +1,18 @@
+:where(.editor-mode-badge) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 7px 10px;
+  border-radius: 9px;
+  color: #6b4ea2;
+  background: #f4f0fa;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+:where(.editor-mode-badge[data-mode="mermaid"]) { color: #17776e; background: #edf7f4; }
+.dark .editor-mode-badge { color: #cbb2f2; background: #30283e; }
+.dark .editor-mode-badge[data-mode="mermaid"] { color: #8ad5c8; background: #203b37; }
+.editor-mode-badge.is-compact { gap: 5px; padding: 4px 7px; border-radius: 7px; font-size: 12px; line-height: 18px; }

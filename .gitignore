@@ -1,0 +1,76 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next*/
+.vercel/
+.open-next/
+.wrangler/
+.dev.vars*
+out/
+*.tsbuildinfo
+
+# Local experiments, captures and validation outputs
+output/
+.tmp/
+.playwright-cli/
+.data/
+
+# Production builds
+build/
+dist/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Public temp images (keep permanent assets)
+public/*.png
+!public/preview-excalidraw.png
+!public/preview-mermaid.png
+
+# Claude Code
+.claude/
+
+# Private working notes stay local. Only reviewed product documentation ships.
+public/gallery/sources.json
+public/readme/sources.json
+public/readme/curated-sources.json
+public/showcase/manifest.json
+public/showcase/product-recordings.json
+public/showcase/product-tour-*.chapters.json
+gist.md
+docs/*
+!docs/README.md
+!docs/getting-started.md
+!docs/library.md
+!docs/attachments.md
+!docs/excalidraw-styles.md
+!docs/model-reasoning.md
+!docs/development-and-architecture.md
+!docs/deployment-and-experience.md
+!docs/prompting.md
+
+# Deployment certificate material stays on the target server.
+deploy/**/tls/

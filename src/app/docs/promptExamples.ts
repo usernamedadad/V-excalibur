@@ -1,0 +1,41 @@
+export const promptExamples = [
+  {
+    id: 'flow', title: ['流程', 'Process'],
+    before: ['画一个点餐流程。', 'Draw an ordering process.'],
+    prompt: ['画餐厅从扫码点单到取餐的流程，给新入职店员培训使用。顾客选菜并支付，收银确认订单后交给后厨，后厨完成出餐并通知顾客取餐。支付失败返回支付，菜品售罄时让顾客重新选择。按顾客、收银、后厨分三条泳道，使用简短中文标签。',
+      'Draw a restaurant process from scanning the menu to collecting an order, for training new staff. The customer selects dishes and pays; the cashier confirms the order and passes it to the kitchen; the kitchen prepares it and notifies the customer. Failed payment returns to payment. An unavailable dish returns to selection. Use lanes for Customer, Cashier, and Kitchen, with concise labels.'],
+    explanation: ['补上了读者、参与者、交接关系和异常路径。泳道让店员看清各自职责，标签语言避免中英文混用。', 'This identifies the audience, participants, handoffs, and exception paths. Lanes make responsibilities explicit, while concise labels keep the process readable.'],
+    followup: ['在支付成功后增加「可申请退款」分支，退款需要收银确认。保留现有三条泳道和其他步骤的位置。', 'Add a refund-request branch after successful payment, with cashier approval. Keep the three lanes and the positions of the other steps.'],
+  },
+  {
+    id: 'assets', title: ['架构素材', 'Assets'],
+    before: ['用云图标画一个架构图。', 'Draw an architecture using cloud icons.'],
+    prompt: ['用素材库中 AWS API Gateway、Lambda、DynamoDB 和 SQS 的对应图形，画订单创建与异步履约架构。客户端请求经 API Gateway 到创建订单的 Lambda，Lambda 将订单写入 DynamoDB，同时向 SQS 发送履约消息；另一个 Lambda 消费队列执行履约。同步请求放在上方，异步分支放在下方，用实线和虚线区分。每个图标下面写服务名和一句职责。',
+      'Use the library assets for AWS API Gateway, Lambda, DynamoDB, and SQS to show order creation and asynchronous fulfillment. A client calls API Gateway, which invokes the order-creation Lambda. That Lambda writes to DynamoDB and publishes a fulfillment message to SQS. A second Lambda consumes the queue. Put the synchronous path above the asynchronous branch, use solid and dashed connectors to distinguish them, and label each icon with its service and role.'],
+    explanation: ['产品名称决定找哪种素材，业务关系决定怎样连接。写出同步与异步分支，比只指定颜色或图标更能约束成图。', 'Product names identify the assets; roles and relationships determine their connections. The synchronous and asynchronous paths constrain the drawing more usefully than a color request alone.'],
+    followup: ['只给 SQS 消费失败补一个重试分支，不增加新的云产品，保持原有主链路不动。', 'Add a retry branch for a failed queue consumer without introducing new cloud products. Preserve the main path.'],
+  },
+  {
+    id: 'revision', title: ['局部修改', 'Edits'],
+    before: ['重新画好看一点。', 'Make the drawing look better.'],
+    prompt: ['只调整选中的三个服务节点：统一卡片宽度和标题字号，按原顺序从左到右对齐。保留原来的名称、业务含义和所有连线，其他图形的位置不要变。',
+      'Adjust only the three selected service nodes: use consistent card widths and title sizes, and align them left to right in their current order. Keep their names, meaning, and every connection. Leave the other elements in place.'],
+    explanation: ['先在 Excalidraw 中选中对象，再说明要改的视觉属性和必须保留的关系。一次只处理一个目标，更容易检查是否改对。', 'Select the elements in Excalidraw first, then state which visual properties should change and which relationships must remain. One goal at a time is easier to verify.'],
+    followup: ['把最右边节点的标题缩短为「通知服务」，其余内容和位置不变。', 'Shorten the rightmost title to “Notification service” without changing anything else.'],
+  },
+  {
+    id: 'reference', title: ['参考图片', 'Images'],
+    before: ['照着这张图画。', 'Copy this picture.'],
+    prompt: ['将附件中的系统示意图重绘成可编辑图形。保留可辨认的标题、分层和箭头方向，统一文字对齐；不要补画被裁掉的部分，也不要猜测无法辨认的服务名。看不清的标签在图上标为「待确认」，我会与原图对照核查。',
+      'Recreate the attached system diagram as editable elements. Keep readable headings, layers, and arrow directions, and align the text consistently. Do not invent cropped sections or guess unreadable service names. Mark unclear labels as “To confirm” on the drawing so I can check them against the original.'],
+    explanation: ['参考图不是完整事实来源。说明哪些内容必须保留、哪些不能猜测，能把不确定性留给人工核对。识图仍取决于图片清晰度和模型能力。', 'A reference image may omit or obscure facts. Specify what to retain and what not to guess, leaving uncertainties for review. Recognition still depends on the image and model.'],
+    followup: ['已确认模糊标签是「结算服务」。只修正这个名称，并保留现有连接。', 'The unclear label is “Settlement service.” Correct only that name and retain its connections.'],
+  },
+  {
+    id:'animation', title:['动画','Animation'],
+    followup:['只把数据包速度放慢，保留原来的布局和标签。','Slow down only the packets; preserve the layout and labels.'],
+    before:['让图动起来。','Animate the diagram.'],
+    prompt:['画一个数据包传输动画。左侧两台客户端，右侧一台服务器；红色数据包从客户端飞向服务器，不显示连线或运动轨迹。服务器随负载轻微缩放，文字保持静止，循环播放。','Draw a packet-transfer animation with two clients on the left and a server on the right. Red packets fly toward the server without visible connectors or tracks. Pulse the server slightly with load, keep labels static, and loop.'],
+    explanation:['说明谁动、怎么动、什么保持静止，以及是否显示轨迹。要沿现有关系线演示时，直接说“保留箭头，粒子沿线流动”。','Specify the moving subject, motion, static content, and whether tracks are visible. For connector flow, ask to retain arrows and move particles along them.'],
+  },
+] as const;

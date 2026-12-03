@@ -1,0 +1,28 @@
+import type { SceneElement } from './design';
+import type { NativeSkeleton } from './protocol';
+import { libraryInstanceId } from '../library/catalog';
+
+/** Recover a paragraph's existing text area, not a new semantic owner. Exact
+ * membership wins, then an unambiguous group, then a compact enclosing box. */
+export function paragraphArea(text: SceneElement, scene: SceneElement[], changes: readonly NativeSkeleton[], lineHeight: number) {
+  const declared = new Map(changes.map(e => [e.id, e]));
+  const candidates = scene.filter(e => e.type === 'rectangle' && !e.angle && !libraryInstanceId(e)
+    && !e.isDeleted && e.opacity !== 0 && Number(e.height) >= lineHeight * 2);
+  const explicit = candidates.filter(e => declared.get(e.id)?.children?.includes(text.id));
+  const groups = new Set((text.groupIds as string[] || []));
+  const grouped = candidates.filter(e => (e.groupIds as string[] || []).some(id => groups.has(id)));
+  const inside = (e: SceneElement) => Number(text.x) >= Number(e.x) + 4 && Number(text.y) >= Number(e.y) + 4
+    && Number(text.x) < Number(e.x) + Number(e.width) - 12
+    && Number(text.y) + lineHeight < Number(e.y) + Number(e.height);
+  const geometric = candidates.filter(inside).filter(e => !candidates.some(child => child.id !== e.id
+    && Number(child.x) >= Number(e.x) && Number(child.y) >= Number(e.y)
+    && Number(child.x) + Number(child.width) <= Number(e.x) + Number(e.width)
+    && Number(child.y) + Number(child.height) <= Number(e.y) + Number(e.height)));
+  const owners = explicit.length ? explicit : grouped.length === 1 ? grouped : geometric;
+  const owner = [...owners].filter(inside).sort((a, b) => Number(a.width) * Number(a.height) - Number(b.width) * Number(b.height))[0];
+  if (!owner) return;
+  const padding = Math.min(20, Math.max(8, Number(text.x) - Number(owner.x)));
+  const width = Number(owner.x) + Number(owner.width) - padding - Number(text.x);
+  const height = Number(owner.y) + Number(owner.height) - padding - Number(text.y);
+  return width > 20 && height >= lineHeight * 2 ? { width, height } : undefined;
+}

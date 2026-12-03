@@ -1,0 +1,485 @@
+{
+  "schemaVersion": 2,
+  "id": "diagram_aa7a5aa3caca4cfd87f7",
+  "revision": 0,
+  "kind": "architecture",
+  "supportLevel": "experimental",
+  "intent": {
+    "title": "可编辑多租户SaaS平台架构图",
+    "kind": "architecture",
+    "direction": "LR",
+    "detailLevel": "detailed",
+    "confidence": 1,
+    "userSelectedKind": true
+  },
+  "semantic": {
+    "nodes": [
+      {
+        "id": "tenant_user",
+        "kind": "actor",
+        "label": "租户用户",
+        "importance": "primary"
+      },
+      {
+        "id": "payment_gateway",
+        "kind": "external",
+        "label": "支付网关",
+        "importance": "secondary"
+      },
+      {
+        "id": "cdn_waf",
+        "kind": "component",
+        "label": "CDN/WAF",
+        "parentId": "c_delivery",
+        "importance": "secondary"
+      },
+      {
+        "id": "api_gateway",
+        "kind": "component",
+        "label": "API网关",
+        "parentId": "c_delivery",
+        "importance": "primary"
+      },
+      {
+        "id": "web_app",
+        "kind": "component",
+        "label": "管理控制台",
+        "parentId": "c_application",
+        "importance": "primary"
+      },
+      {
+        "id": "auth_service",
+        "kind": "service",
+        "label": "身份认证服务",
+        "parentId": "c_application",
+        "importance": "primary"
+      },
+      {
+        "id": "tenant_mgmt",
+        "kind": "service",
+        "label": "租户管理",
+        "parentId": "c_business",
+        "importance": "primary"
+      },
+      {
+        "id": "subscription_billing",
+        "kind": "service",
+        "label": "订阅与计费",
+        "parentId": "c_business",
+        "importance": "primary"
+      },
+      {
+        "id": "page_designer",
+        "kind": "service",
+        "label": "页面设计器",
+        "parentId": "c_business",
+        "description": "提供拖拽式界面定制能力",
+        "importance": "primary"
+      },
+      {
+        "id": "workflow_designer",
+        "kind": "service",
+        "label": "流程设计器",
+        "parentId": "c_business",
+        "description": "支持租户自定义业务流程",
+        "importance": "primary"
+      },
+      {
+        "id": "core_services",
+        "kind": "service",
+        "label": "核心业务服务",
+        "parentId": "c_business",
+        "importance": "primary"
+      },
+      {
+        "id": "multi_tenant_db",
+        "kind": "database",
+        "label": "多租户数据库",
+        "parentId": "c_data",
+        "importance": "primary",
+        "data": {
+          "isolation": "共享数据库，独立Schema"
+        }
+      },
+      {
+        "id": "message_queue",
+        "kind": "queue",
+        "label": "消息队列",
+        "parentId": "c_data",
+        "importance": "secondary"
+      },
+      {
+        "id": "cache",
+        "kind": "database",
+        "label": "缓存",
+        "parentId": "c_data",
+        "importance": "secondary"
+      },
+      {
+        "id": "k8s_cluster",
+        "kind": "infrastructure",
+        "label": "Kubernetes 集群",
+        "parentId": "c_infra",
+        "importance": "primary"
+      },
+      {
+        "id": "object_storage",
+        "kind": "infrastructure",
+        "label": "对象存储",
+        "parentId": "c_infra",
+        "importance": "secondary"
+      },
+      {
+        "id": "monitoring_logging",
+        "kind": "infrastructure",
+        "label": "监控与日志",
+        "parentId": "c_infra",
+        "importance": "secondary"
+      }
+    ],
+    "containers": [
+      {
+        "id": "c_delivery",
+        "kind": "layer",
+        "label": "接入层"
+      },
+      {
+        "id": "c_application",
+        "kind": "layer",
+        "label": "应用层"
+      },
+      {
+        "id": "c_business",
+        "kind": "layer",
+        "label": "业务服务层"
+      },
+      {
+        "id": "c_data",
+        "kind": "layer",
+        "label": "数据层"
+      },
+      {
+        "id": "c_infra",
+        "kind": "layer",
+        "label": "基础设施层"
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "kind": "data_flow",
+        "sourceId": "tenant_user",
+        "targetId": "cdn_waf",
+        "label": "访问",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e2",
+        "kind": "data_flow",
+        "sourceId": "cdn_waf",
+        "targetId": "api_gateway",
+        "label": "转发",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e3",
+        "kind": "routing",
+        "sourceId": "api_gateway",
+        "targetId": "web_app",
+        "label": "路由",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e4",
+        "kind": "routing",
+        "sourceId": "api_gateway",
+        "targetId": "auth_service",
+        "label": "认证请求",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e5",
+        "kind": "call",
+        "sourceId": "web_app",
+        "targetId": "auth_service",
+        "label": "验证令牌",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e6",
+        "kind": "call",
+        "sourceId": "web_app",
+        "targetId": "tenant_mgmt",
+        "label": "获取租户配置",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e7",
+        "kind": "call",
+        "sourceId": "web_app",
+        "targetId": "page_designer",
+        "label": "定制页面",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e8",
+        "kind": "call",
+        "sourceId": "web_app",
+        "targetId": "workflow_designer",
+        "label": "设计流程",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e9",
+        "kind": "call",
+        "sourceId": "web_app",
+        "targetId": "core_services",
+        "label": "业务操作",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e10",
+        "kind": "call",
+        "sourceId": "subscription_billing",
+        "targetId": "payment_gateway",
+        "label": "发起支付",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e11",
+        "kind": "call",
+        "sourceId": "tenant_mgmt",
+        "targetId": "subscription_billing",
+        "label": "管理订阅",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e12",
+        "kind": "call",
+        "sourceId": "page_designer",
+        "targetId": "core_services",
+        "label": "保存页面",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e13",
+        "kind": "call",
+        "sourceId": "workflow_designer",
+        "targetId": "core_services",
+        "label": "保存流程",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e14",
+        "kind": "data_access",
+        "sourceId": "tenant_mgmt",
+        "targetId": "multi_tenant_db",
+        "label": "数据隔离",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e15",
+        "kind": "data_access",
+        "sourceId": "core_services",
+        "targetId": "multi_tenant_db",
+        "label": "读写业务数据",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e16",
+        "kind": "data_access",
+        "sourceId": "subscription_billing",
+        "targetId": "multi_tenant_db",
+        "label": "读写计费数据",
+        "directed": true,
+        "importance": "primary"
+      },
+      {
+        "id": "e17",
+        "kind": "data_access",
+        "sourceId": "core_services",
+        "targetId": "cache",
+        "label": "缓存查询",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e18",
+        "kind": "publish",
+        "sourceId": "core_services",
+        "targetId": "message_queue",
+        "label": "发布事件",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e19",
+        "kind": "subscribe",
+        "sourceId": "message_queue",
+        "targetId": "core_services",
+        "label": "消费事件",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e20",
+        "kind": "deployment",
+        "sourceId": "web_app",
+        "targetId": "k8s_cluster",
+        "label": "部署于",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e21",
+        "kind": "deployment",
+        "sourceId": "auth_service",
+        "targetId": "k8s_cluster",
+        "label": "部署于",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e22",
+        "kind": "deployment",
+        "sourceId": "tenant_mgmt",
+        "targetId": "k8s_cluster",
+        "label": "部署于",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e23",
+        "kind": "deployment",
+        "sourceId": "core_services",
+        "targetId": "k8s_cluster",
+        "label": "部署于",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e24",
+        "kind": "deployment",
+        "sourceId": "subscription_billing",
+        "targetId": "k8s_cluster",
+        "label": "部署于",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e25",
+        "kind": "deployment",
+        "sourceId": "page_designer",
+        "targetId": "k8s_cluster",
+        "label": "部署于",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e26",
+        "kind": "deployment",
+        "sourceId": "workflow_designer",
+        "targetId": "k8s_cluster",
+        "label": "部署于",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e27",
+        "kind": "dependency",
+        "sourceId": "k8s_cluster",
+        "targetId": "object_storage",
+        "label": "持久化存储",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e28",
+        "kind": "dependency",
+        "sourceId": "k8s_cluster",
+        "targetId": "monitoring_logging",
+        "label": "采集指标",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e29",
+        "kind": "dependency",
+        "sourceId": "core_services",
+        "targetId": "object_storage",
+        "label": "文件存储",
+        "directed": true,
+        "importance": "secondary"
+      },
+      {
+        "id": "e30",
+        "kind": "call",
+        "sourceId": "auth_service",
+        "targetId": "tenant_mgmt",
+        "label": "解析租户上下文",
+        "directed": true,
+        "importance": "primary"
+      }
+    ]
+  },
+  "constraints": {
+    "direction": "LR",
+    "horizontalGap": 80,
+    "verticalGap": 80,
+    "containerPadding": 40,
+    "locks": []
+  },
+  "projections": {},
+  "provenance": [
+    {
+      "id": "source_e6470592343e495fa428",
+      "type": "model",
+      "name": "deepseek-v4-pro",
+      "accessedAt": "2026-09-21T14:45:09.346Z"
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "多租户数据隔离采用共享数据库、独立Schema模式"
+    },
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "可编辑能力通过低代码页面设计器和流程设计器实现"
+    },
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "支付通过第三方支付网关完成"
+    },
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "所有业务服务运行在Kubernetes集群上"
+    },
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "监控与日志系统收集所有基础设施和应用的指标"
+    }
+  ],
+  "createdAt": "2026-09-21T14:45:09.346Z",
+  "updatedAt": "2026-09-21T14:45:09.346Z"
+}

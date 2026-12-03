@@ -1,0 +1,18 @@
+{
+  "layers": [
+    { "id": "prongs", "parent": "socket", "role": "structure", "box": [4, 0, 34, 44], "color": "neutral", "fill": "#aab3be", "minArea": 20 },
+    { "id": "socket", "box": [0, 25, 47, 52], "color": "blue", "fill": "#2263b5", "minArea": 20 },
+    { "id": "casing", "parent": "socket", "role": "structure", "box": [5, 40, 43, 86], "color": "blue", "fill": "#2864b3", "minArea": 40 },
+    { "id": "strain-relief", "parent": "casing", "role": "structure", "box": [8, 75, 40, 126], "color": "blue", "fill": "#2056a4", "minArea": 25 }
+  ],
+  "relations": [
+    { "kind": "occludes", "front": "socket", "back": "prongs" },
+    { "kind": "occludes", "front": "casing", "back": "socket" },
+    { "kind": "occludes", "front": "strain-relief", "back": "casing" },
+    { "kind": "attached", "extent": "all", "from": "prongs", "to": "socket" }
+  ],
+  "topology": [
+    { "fact": "two separate prongs attach to the socket; each has a transparent slot", "basis": "observed" },
+    { "fact": "socket, casing and ribbed strain-relief are continuous", "basis": "observed" }
+  ]
+}

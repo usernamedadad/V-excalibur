@@ -1,0 +1,271 @@
+import type {LLMMessage} from './aiService';
+import type { LLMRuntimeConfig } from './requestModelConfig';
+import { nativePromptForMode } from './nativeExcalidrawPrompt';
+import {nativeLibraryContext,nativeSceneLibraryContext} from './nativeLibraryContext';
+import {nativeLibraryDirectory,nativeLibraryIntent,requestNativeLibrary} from './nativeRequestLibrary';
+import {nativeSceneLookupInstructions,streamNativeLibraryScene} from './nativeLibrarySceneStream';
+import { nativeResponseFormat } from './nativeResponseFormat';
+import { outputTokenBudget } from './outputTokenBudget';
+import { recordExperienceUsage } from './experience/modelPolicy';
+import { observeNativeGeneration, observeNativeUsage, observeNativeTermination } from './nativeGenerationObservation';
+import { nativeGenerationTimeoutMs, type ReasoningEffort } from '@/lib/shared/reasoning';
+import { NativeDesign, type SceneElement } from '@/lib/excalidraw/native/design';
+import { NativeSceneDecoder } from '@/lib/excalidraw/native/sceneStream';
+import { nativeEditContext } from '@/lib/excalidraw/native/editContext';
+import { nativeRepairContext } from '@/lib/excalidraw/native/repairContext';
+import type { NativeEvent, NativeTiming } from '@/lib/excalidraw/native/protocol';
+import type { DesignLibraryItem } from '@/lib/excalidraw/library/metadata';
+import { reviewNativeScene } from './nativeSceneReview';
+import { nativeRepairPreview } from './nativeRepairPreview';
+import { repairNativeMaterials } from './nativeMaterialRepair';
+import { NativeDraftRepair, type NativeAction } from './nativeDraftRepair';
+import {nativeDraftCompletion} from './nativeDraftCompletion';
+import { assertNativeGraphGeometry } from '@/lib/excalidraw/native/graphGeometry';
+import {createPictorialTextCheck,nativePictorialOutputCheck} from './nativePictorialText';
+import {needsSubjectPlanning} from '@/lib/excalidraw/library/subjectPlanning';
+import {prepareSubjectMaterials,subjectMaterialsForDrawing} from './nativeSubjectMaterials';
+import {assertSubjectMaterials} from '@/lib/excalidraw/library/subjectMaterials';
+import {streamNativeComposition} from './nativeCompositionGeneration';
+import type {NativeCompositionDocument} from '@/lib/excalidraw/composition/document';
+import {nativeCompositionGuidance} from './nativeCompositionGuidance';
+import {connectionReferences} from '@/lib/excalidraw/native/connection';
+import {assertNativeMaterialIdentity} from './nativeMaterialIdentity';
+import {nativeFailure,NativeSceneFailure} from '@/lib/excalidraw/native/failure';
+import {svgMotionGuidance} from './svgMotionGuidance';
+import {nativeMotionTargets} from '@/lib/svgMotion/native';
+
+type Input = { prompt: string; intentPrompt?: string; mode: 'generate' | 'edit'; reasoningEffort: ReasoningEffort; libraryCatalogue?:boolean;materialContract?:'subjects'|'composition';nativeComposition?:NativeCompositionDocument|null;
+  elements: Record<string, unknown>[]; selectedIds: string[]; conversation?: { role: 'user' | 'assistant'; content: string }[] };
+class SceneFormatError extends Error {}
+class SceneRequirementsError extends Error {}
+function checked<T>(work: () => T): T {
+  try { return work(); } catch (error) {
+    if (error instanceof SceneRequirementsError) throw error;
+    const message = error instanceof Error ? error.message : '场景结构无效';
+    const cause = nativeFailure(error) ? error : new NativeSceneFailure(message,
+      {stage:'format',code:'invalid-scene',reason:message.slice(0,1200)});
+    throw new SceneFormatError(message,{cause});
+  }
+}
+
+/** One native contract for all subjects, with at most one structural correction.
+ * The fallible model-based content reviewer remains an explicit experiment. */
+export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, library: DesignLibraryItem[],
+  signal: AbortSignal, timing: NativeTiming, send: (event: NativeEvent) => void) {
+  const base = input.mode === 'edit' ? input.elements as SceneElement[] : [];
+  const pictorialIssues=createPictorialTextCheck(base,input.intentPrompt||input.prompt);
+  if (base.some(element => typeof element.id !== 'string' || typeof element.type !== 'string')) throw new Error('当前场景元素无效');
+  if(input.materialContract==='composition'&&!base.length&&input.mode==='generate'&&needsSubjectPlanning(input.intentPrompt||input.prompt))
+    return streamNativeComposition(input.prompt,config,library,input.reasoningEffort,signal,timing,send,
+      {intentPrompt:input.intentPrompt,conversation:input.conversation,onLibraryTool:send});
+  const repair = nativeRepairContext(base, input.intentPrompt ?? input.prompt, input.selectedIds);
+  // Older explicit planning-contract clients retain their protocol. Ordinary
+  // editor generation, including architecture, streams the native scene below.
+  const grounded=input.materialContract==='subjects'&&!base.length&&input.mode==='generate'&&needsSubjectPlanning(input.intentPrompt||input.prompt);
+  let subjects:Awaited<ReturnType<typeof prepareSubjectMaterials>>;
+  if(grounded){
+    send({type:'validation-status',stage:'expression'});
+    subjects=await prepareSubjectMaterials(input.intentPrompt||input.prompt,library,config,signal);
+    send({type:'validation-status',stage:'expression',state:subjects?'ready':'fallback'});
+  }
+  const subjectInstructions=subjects?subjectMaterialsForDrawing(subjects):undefined;
+  const retainedIds=base.flatMap(element=>{
+    const source=(element.customData as {autoFlowLibrary?:{libraryItemId?:string}}|undefined)?.autoFlowLibrary;
+    return source?.libraryItemId?[source.libraryItemId]:[];
+  });
+  const materialIntent=nativeLibraryIntent(input.intentPrompt||input.prompt,input.prompt,
+    library.filter(item=>retainedIds.includes(item.libraryItemId)));
+  const chosen=grounded?(subjects?.library||[]):input.libraryCatalogue
+    ?requestNativeLibrary(library,materialIntent,retainedIds):library;
+  const allowedLibraryIds=chosen.map(item=>item.libraryItemId);
+  const systemPrompt=nativePromptForMode(input.mode)+'\n\n'+nativeCompositionGuidance(input.intentPrompt||input.prompt,input.mode)
+    +'\n'+svgMotionGuidance(input.intentPrompt||input.prompt,nativeMotionTargets(base).length>0)
+    +(input.libraryCatalogue&&chosen.length?'\n'+nativeSceneLookupInstructions:'')
+    +(chosen.length?'':'\n没有可引用的素材条目。用原生图形直接自绘，不要输出 type:library 或猜测素材 ID。');
+  const initialLibrary=input.libraryCatalogue?nativeSceneLibraryContext(chosen,materialIntent.text,retainedIds)
+    :input.mode==='generate'?nativeLibraryContext(chosen):chosen;
+  const messages:LLMMessage[] = [{ role: 'system', content: systemPrompt }, { role: 'user', content: JSON.stringify({
+    mode: input.mode, request: subjectInstructions?`${input.prompt}\n\n${subjectInstructions}`:input.prompt, selectedIds: repair.scope, conversation: input.conversation,
+    readabilityIssues: repair.issues, availableLibraryItems:initialLibrary,
+    libraryItemsAvailable:chosen.length,
+    ...(input.libraryCatalogue?{libraryDirectory:nativeLibraryDirectory(chosen)}:{}),
+    ...(base.length ? nativeEditContext(base,input.nativeComposition) : {}),
+  }) }];
+  send({type:'context',context:{pipeline:'native-scene-v2',model:config.modelId,systemPromptChars:systemPrompt.length,
+    libraryItems:chosen.map(item=>({id:item.libraryItemId,name:item.name})),
+    initialLibraryIds:Array.isArray(initialLibrary)?initialLibrary.map(item=>item.libraryItemId):initialLibrary.rows.map(row=>String(row[0]))}});
+  let reasoningChars = 0;
+  let draft: NativeDraftRepair | undefined;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const current = new AbortController(), abort = () => current.abort();
+    signal.addEventListener('abort', abort, { once: true });
+    if (signal.aborted) abort();
+    let content = '', finished = false, receivedFinish = false, correctionPreviewAt = 0;
+    let assistantMessage:LLMMessage|undefined,lastTitle='';
+    const scope = [...repair.scope, ...(draft && repair.scope.length ? draft.scene.filter(element => !base.some(old => old.id === element.id)).map(element => element.id) : [])];
+    let design = new NativeDesign(draft?.scene ?? base, scope, allowedLibraryIds);
+    let action: NativeAction = input.mode === 'edit' ? 'edit' : 'create', note = '';
+    const published=new Set(base.map(element=>element.id));
+    const pendingLinks=new Map<string,import('@/lib/excalidraw/native/protocol').NativeSkeleton>();
+    // A forward-referenced connection waits for its endpoints, not for EOF.
+    // Actual measured endpoint geometry is gated again by the shared converter.
+    const publish = (record: import('@/lib/excalidraw/native/protocol').NativeRecord) => {
+      if(record.type==='upsert'){
+        const elements=record.elements.filter(element=>{
+          // Quarantine the complete offending element, without editing its text.
+          // Continue consuming later valid subjects for the final local correction.
+          if(pictorialIssues([element]).length)return false;
+          if(element.type==='arrow'){pendingLinks.set(element.id,element);return false;}
+          published.add(element.id);if(element.label)published.add(design.labelId(element.id));return true;
+        });
+        if(elements.length)send({type:'record',record:{type:'upsert',elements}});
+      }else{
+        if(record.type==='remove')record.ids.forEach(id=>{published.delete(id);pendingLinks.delete(id);});
+        send({type:'record',record});
+      }
+      for(const [id,element] of pendingLinks){
+        const refs=[element.start?.id,element.end?.id,...connectionReferences(element.connection)].filter(Boolean);
+        if(!design.ready(element)||refs.some(ref=>!published.has(ref!)))continue;
+        pendingLinks.delete(id);published.add(id);send({type:'record',record:{type:'upsert',elements:[element]}});
+      }
+    };
+    // Within a correction of a NEW, unsaved draft, remove+upsert of the same
+    // known ID is a replacement. Original user edits keep the strict contract.
+    const decoder = new NativeSceneDecoder(true,attempt&&draft&&!base.length?new Set(draft.scene.map(e=>e.id)):undefined);
+    let pendingFinish: Extract<import('@/lib/excalidraw/native/protocol').NativeRecord, { type: 'finish' }> | undefined;
+    const accept = (text: string, final = false) => checked(() => {
+      let records: import('@/lib/excalidraw/native/protocol').NativeRecord[], decodeError: unknown;
+      try { records = decoder.feed(text, final); }
+      catch (error) { records = decoder.drainAcceptedRecords(); decodeError = error; }
+      const delta = decoder.drainNoteDelta();
+      if (delta && !attempt) send({ type: 'note-delta', text: delta });
+      records.forEach(record => {
+        if(subjects&&record.type==='upsert')assertSubjectMaterials(record.elements,subjects.choices);
+        if(input.libraryCatalogue&&record.type==='upsert')assertNativeMaterialIdentity(record.elements,chosen);
+        if (record.type === 'action') {
+          action = record.action;
+          if (record.action !== 'edit' && input.selectedIds.length) throw new Error('选区修改不能替换整个画布');
+          if (record.action === 'create' && base.length) throw new Error('已有画布需要明确声明替换或修改');
+          if (record.action === 'replace') design = new NativeDesign([], [], allowedLibraryIds);
+          if (draft && record.action === 'create' && !base.length) design = new NativeDesign([], [], allowedLibraryIds);
+        }
+        if (record.type === 'finish') receivedFinish = true;
+        design.accept(record);
+        design.assertRenderable();
+        if (record.type === 'finish') pendingFinish = record;
+        else if (!attempt) publish(record);
+        else if ((record.type === 'upsert' || record.type === 'remove') && Date.now() - correctionPreviewAt >= 120) {
+          const records = nativeRepairPreview(design, draft, action, base, repair.scope, allowedLibraryIds);
+          if (records && !pictorialIssues(records.flatMap(record=>record.type==='upsert'?record.elements:[])).length) {
+            correctionPreviewAt = Date.now(); send({ type: 'repair-preview', records });
+          }
+        }
+        if (record.type === 'note') note = record.text;
+      });
+      if(decoder.title){
+        design.title=decoder.title;
+        if(!attempt&&decoder.title!==lastTitle){lastTitle=decoder.title;send({type:'title',title:decoder.title});}
+      }
+      if (decodeError) throw decodeError;
+    });
+    try {
+      const stream = streamNativeLibraryScene(messages, config, input.libraryCatalogue?chosen:[], { signal: current.signal,
+        maxTokens: outputTokenBudget({ modelId: config.modelId, ceiling: config.maxTokens, inputChars: 0, requested: 16000 }),
+        timeoutMs: nativeGenerationTimeoutMs(input.reasoningEffort), reasoningEffort: input.reasoningEffort,
+        useProviderOutputLimit: true, responseFormat: nativeResponseFormat(config, draft ? 'edit' : input.mode), includeUsage: true },send,{
+          intent:materialIntent.text,
+          allowLookups:attempt===0,
+          onSceneMessage:message=>{assistantMessage=message;},
+          onNoteDelta:text=>{if(!attempt)send({type:'note-delta',text});},
+        });
+      for await (const data of stream) {
+        if (data === '[DONE]') continue;
+        const value = JSON.parse(data), choice = value.choices?.[0];
+        observeNativeUsage(value.usage); await recordExperienceUsage(value.usage);
+        if (value.error) throw new Error('模型服务返回错误，原图未更改');
+        observeNativeTermination(choice?.finish_reason);
+        if (['stop', 'end_turn'].includes(choice?.finish_reason)) finished = true;
+        const reasoning = choice?.delta?.reasoning_content;
+        if (typeof reasoning === 'string' && reasoningChars < 60_000) {
+          const text = reasoning.slice(0, 60_000 - reasoningChars);
+          reasoningChars += text.length; send({ type: 'reasoning-delta', text });
+        }
+        if (['length', 'max_tokens'].includes(choice?.finish_reason) && reasoningChars && !timing.firstTokenAt)
+          throw new Error('模型在思考阶段已达到服务端输出预算，尚未返回图形，原画布已保留');
+        if (['length', 'max_tokens', 'content_filter'].includes(choice?.finish_reason)) throw new Error('模型输出被截断，原图未更改');
+        const text = choice?.delta?.content;
+        if (typeof text !== 'string' || !text) continue;
+        if (finished && !choice?.finish_reason) throw new Error('模型在结束后继续输出，原图未更改');
+        content += text; observeNativeGeneration({ type: 'content', at: Date.now(), text });
+        send({ type: 'source-delta', text });
+        if (!timing.firstTokenAt) { timing.firstTokenAt = Date.now(); send({ type: 'first-token', at: timing.firstTokenAt }); }
+        accept(text);
+      }
+      if (!finished) throw new Error('模型连接提前结束，原图未更改');
+      accept('', true); checked(() => design.assertComplete());
+      if (base.length && !design.changes.size && !design.removed.size)
+        throw new Error('模型没有返回可执行的修改，原画布已保留。请明确要修改的文字、节点或关系后重试。');
+      const composed = draft ? checked(() => draft!.compose(design, base, repair.scope, allowedLibraryIds, note)) : undefined;
+      if (composed) design = composed.design;
+      const pictorial=pictorialIssues([...design.changes.values()]);
+      if(pictorial.length)throw new SceneRequirementsError(`新增文字含装饰 emoji：${pictorial.slice(0,20).map(i=>`${i.id} [${i.glyphs.join(' ')}]`).join('；')}。只修正这些图案与文字：保留业务文字，把有用图案画成原生图形，普通清单可用正常标点；不要删内容或重排整张图。`);
+      if (!base.length) checked(() => assertNativeGraphGeometry([...design.changes.values()]));
+      if (!base.length && process.env.NATIVE_MATERIAL_REPAIR === '1') {
+        const repaired = await repairNativeMaterials([...design.changes.values()], library, config, current.signal, input.reasoningEffort);
+        if (repaired.patches.length) {
+          const candidate = new NativeDesign([], [], allowedLibraryIds);
+          for (let i = 0; i < repaired.elements.length; i += 150)
+            candidate.accept({ type: 'upsert', elements: repaired.elements.slice(i, i + 150) });
+          candidate.accept({ type: 'finish', title: design.title });
+          design = candidate;
+          if (!attempt) for (let i = 0; i < repaired.patches.length; i += 150)
+            publish({ type: 'upsert', elements: repaired.patches.slice(i, i + 150) });
+        }
+      }
+      // Geometry has one owner: the measured browser compiler. Do not rewrite
+      // the last scene from unmeasured server coordinates after streaming it.
+      if (process.env.NATIVE_CONTENT_REVIEW === '1') {
+        send({ type: 'validation-status', stage: 'content' });
+        const review = await reviewNativeScene(input.prompt, input.mode, design, library, config, input.reasoningEffort, current.signal);
+        if (!review.ok) throw new SceneRequirementsError(`图表仍缺少或违反明确要求：${review.issues.map(issue => `${issue.requirement}：${issue.problem}`).join('；')}`);
+      }
+      if (attempt) {
+        const records = [
+          { type: 'action' as const, action: draft?.action ?? action }, ...(note ? [{ type: 'note' as const, text: note }] : []),
+          ...[...design.removed].map(id => ({ type: 'remove' as const, ids: [id] })),
+          ...[...design.changes.values()].map(element => ({ type: 'upsert' as const, elements: [element] })),
+          { type: 'finish' as const, title: design.title },
+        ];
+        records.forEach(record => send({ type: 'record', record }));
+      } else if (pendingFinish) {
+        // Finish resolves transport aliases such as channels.of:['scene'].
+        // Publish the final normalized arrows, not the queued pre-finish copies.
+        const normalized = [...pendingLinks.keys()].flatMap(id => {
+          const element = design.changes.get(id);
+          return element?.type === 'arrow' && !design.removed.has(id) ? [element] : [];
+        });
+        if (normalized.length) publish({type:'upsert',elements:normalized});
+        checked(() => {
+          const missing = [...design.changes.values()].filter(e => e.type === 'arrow' && !design.removed.has(e.id) && !published.has(e.id));
+          if (missing.length) throw new Error(`连线未完整发布：${missing.map(e=>e.id).join('、')}`);
+        });
+        send({ type: 'record', record: pendingFinish });
+      }
+      timing.completedAt = Date.now(); send({ type: 'complete', title: design.title, timing });
+      return;
+    } catch (error) {
+      current.abort();
+      if (attempt || signal.aborted || !(error instanceof SceneFormatError || error instanceof SceneRequirementsError) || content.length > 180_000) throw error;
+      const format = error instanceof SceneFormatError;
+      // Validated subjects survive even when a later streamed element is invalid.
+      // Keep the partial draft; the correction must also complete missing content.
+      if (design.changes.size || design.removed.size) draft = new NativeDraftRepair(design, action);
+      send({ type: 'generation-reset', reason: format ? 'format' : 'requirements', attempt: 1,
+        diagnostic:nativeFailure(error)||{stage:'format',code:format?'invalid-scene':'unmet-requirement',reason:error.message.slice(0,1200)} });
+      const instruction = draft
+        ? `上一次${receivedFinish ? '完整' : '已解析的部分'}草稿仍作为修正基线，优先用 action:edit 只返回需要修正的元素，不重复全部场景。未通过元素格式校验的元素尚未纳入基线，需要重新输出；同时补齐原请求中尚未生成的主体与关系，不能把半张图当成完成。修正实际错误引用或补出必要的缺失元素；不要通过删除主体或关系逃避检查。未改部分由程序保留。也可返回完整 create/replace 场景。`
+        : `只修正字段类型、ID 与引用、JSON 完整性和报错的几何坐标。相对于用户原始画布返回完整的 ${input.mode === 'generate' ? 'action:create、removeIds:[] 的全部场景' : 'action:edit 的全部修改，不删除只在无效草稿里出现的元素'}。`;
+      messages.push(assistantMessage||{ role: 'assistant', content }, { role: 'user', content: `上一次场景未通过${format ? '结构' : '内容'}校验：${error.message}。这是唯一一次修正。${instruction}${draft?`实际草稿状态：${nativeDraftCompletion(draft)}。`: ''}保留其余主体、关系和设计，不换主题或模板。选区和用户原始画布限制继续有效。${nativePictorialOutputCheck}` });
+    } finally { signal.removeEventListener('abort', abort); }
+  }
+}

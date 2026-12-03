@@ -1,0 +1,5 @@
+.assistant-welcome{padding:72px 12px 40px;color:#536079;text-align:center}
+.assistant-welcome h3{font-size:17px;font-weight:550;line-height:1.6;letter-spacing:-.025em;color:#344056}
+.assistant-welcome>p{margin:10px auto 0;font-size:12px;line-height:1.9;max-width:25em;color:#8992a1}
+.dark .assistant-welcome h3{color:#e1eafa}
+.dark .assistant-welcome>p{color:#96a8c1}

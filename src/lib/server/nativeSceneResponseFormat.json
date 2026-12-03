@@ -1,0 +1,92 @@
+{
+  "type": "json_schema",
+  "json_schema": {
+    "name": "native_scene_envelope_v1",
+    "strict": true,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "create",
+            "replace",
+            "edit"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "removeIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "maxItems": 2000
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "rectangle",
+                  "ellipse",
+                  "diamond",
+                  "text",
+                  "arrow",
+                  "line",
+                  "frame",
+                  "library"
+                ]
+              },
+              "x": {
+                "type": "number",
+                "minimum": -30000,
+                "maximum": 30000
+              },
+              "y": {
+                "type": "number",
+                "minimum": -30000,
+                "maximum": 30000
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "x",
+              "y"
+            ],
+            "additionalProperties": true
+          },
+          "maxItems": 1500,
+          "minItems": 1
+        }
+      },
+      "required": [
+        "action",
+        "note",
+        "title",
+        "elements"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  }
+}

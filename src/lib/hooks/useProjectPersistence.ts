@@ -1,0 +1,71 @@
+"use client";
+
+import { useCallback, useRef, useState } from 'react';
+import { updateProject } from '@/lib/projectApi';
+import { projectDraftSession } from '@/lib/projectDrafts';
+import type { FlowDirection, ProjectRecord } from '@/lib/shared/types';
+
+type ProjectUpdate = Parameters<typeof updateProject>[1];
+type SaveOptions = Parameters<typeof updateProject>[2] & { strict?: boolean };
+
+/** Each editor instance is scoped to one project and draft by its route boundary. */
+export function useProjectPersistence(onError?: () => void) {
+  const [project, setProject] = useState<ProjectRecord | null>(null);
+  const [direction, setDirection] = useState<FlowDirection>('TD');
+  const [projectSaving, setProjectSaving] = useState(false);
+  const [projectSaveError, setProjectSaveError] = useState(false);
+  const snapshot = useRef<ProjectRecord | null>(null);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const pending = useRef(0);
+  const failedFields = useRef(new Set<string>());
+
+  const acceptProject = useCallback((next: ProjectRecord) => {
+    const previous = snapshot.current;
+    if (previous && (previous.id !== next.id || projectDraftSession(previous) !== projectDraftSession(next))) {
+      failedFields.current.clear();
+      setProjectSaveError(false);
+    }
+    snapshot.current = next;
+    setProject(next);
+    setDirection(next.direction || 'TD');
+  }, []);
+
+  const saveProject = useCallback(async (updates: ProjectUpdate, { strict = true, ...options }: SaveOptions = {}): Promise<ProjectRecord | undefined> => {
+    const current = snapshot.current;
+    if (!current) return;
+    const id = current.id;
+    const expectedDraftSessionId = projectDraftSession(current);
+    const isCurrent = () => snapshot.current?.id === id && projectDraftSession(snapshot.current) === expectedDraftSessionId;
+    const fields = Object.keys(updates).filter(key => key !== 'expectedDraftSessionId' && key !== 'expectedSceneRevision');
+
+    pending.current += 1;
+    setProjectSaving(true);
+    const write = queue.current.then(async () => {
+      try {
+        options.signal?.throwIfAborted();
+        const updated = await updateProject(id, { ...updates, expectedDraftSessionId }, options);
+        if (!isCurrent()) return;
+        fields.forEach(key => failedFields.current.delete(key));
+        setProjectSaveError(failedFields.current.size > 0);
+        // A committed transaction remains authoritative if cancellation arrives late.
+        acceptProject(updated);
+        return updated;
+      } catch (error) {
+        if (!options.signal?.aborted && isCurrent()) {
+          console.error('Failed to persist project', error);
+          fields.forEach(key => failedFields.current.add(key));
+          setProjectSaveError(true);
+          onError?.();
+        }
+        if (strict) throw error;
+      } finally {
+        pending.current -= 1;
+        if (!pending.current) setProjectSaving(false);
+      }
+    });
+    queue.current = write.then(() => {}, () => {});
+    return write;
+  }, [acceptProject, onError]);
+
+  return { project, acceptProject, direction, setDirection, projectSaving, projectSaveError, saveProject };
+}

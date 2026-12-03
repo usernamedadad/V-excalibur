@@ -1,0 +1,20 @@
+{
+  "layers": [
+    { "id": "red-fins", "box": [0, 0, 77, 96], "color": "red", "fill": "#ed4127", "minArea": 18 },
+    { "id": "wheel", "box": [48, 0, 126, 94], "color": "non-red", "fill": "#222937", "minArea": 90 },
+    { "id": "hub-ring", "parent": "wheel", "role": "structure", "box": [72, 20, 116, 78], "color": "light-neutral", "fill": "#aab0b7", "minArea": 35 },
+    { "id": "spokes", "parent": "hub-ring", "role": "structure", "box": [78, 29, 111, 70], "color": "light-neutral", "fill": "#c3c8cc", "minArea": 8 },
+    { "id": "center-cap", "parent": "hub-ring", "role": "structure", "box": [86, 38, 104, 61], "color": "dark-neutral", "fill": "#69717b", "minArea": 8 }
+  ],
+  "relations": [
+    { "kind": "occludes", "front": "wheel", "back": "red-fins" },
+    { "kind": "occludes", "front": "hub-ring", "back": "wheel" },
+    { "kind": "occludes", "front": "spokes", "back": "hub-ring" },
+    { "kind": "occludes", "front": "center-cap", "back": "spokes" },
+    { "kind": "attached", "extent": "all", "from": "hub-ring", "to": "wheel" }
+  ],
+  "topology": [
+    { "fact": "spokes radiate between center-cap and hub-ring", "basis": "observed" },
+    { "fact": "red-fins pass behind wheel", "basis": "observed" }
+  ]
+}

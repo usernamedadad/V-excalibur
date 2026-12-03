@@ -1,0 +1,20 @@
+{
+  "layers": [
+    { "id": "shackle", "box": [26, 0, 70, 47], "color": "foreground", "fill": "#7d8694", "minArea": 30 },
+    { "id": "body", "box": [0, 36, 83, 120], "color": "foreground", "fill": "#505c6c", "minArea": 120 },
+    { "id": "face-ring", "parent": "body", "role": "structure", "box": [26, 43, 83, 120], "ellipse": [55, 82, 27, 38], "color": "light-neutral", "fill": "#9ca7b6", "minArea": 40 },
+    { "id": "radial-grooves", "parent": "face-ring", "role": "structure", "box": [26, 43, 83, 120], "ellipse": [55, 82, 27, 38], "color": "dark-neutral", "fill": "#515b69", "minArea": 15 },
+    { "id": "central-recess", "parent": "face-ring", "role": "structure", "box": [39, 69, 76, 107], "ellipse": [57, 87, 19, 20], "color": "dark-neutral", "fill": "#2c3543", "minArea": 25 }
+  ],
+  "relations": [
+    { "kind": "occludes", "front": "body", "back": "shackle" },
+    { "kind": "occludes", "front": "face-ring", "back": "body" },
+    { "kind": "occludes", "front": "radial-grooves", "back": "face-ring" },
+    { "kind": "occludes", "front": "central-recess", "back": "radial-grooves" }
+  ],
+  "topology": [
+    { "fact": "shackle arch contains a genuinely transparent opening", "basis": "observed" },
+    { "fact": "front ring surrounds a dark recessed central boss; short grooves radiate inward", "basis": "observed" },
+    { "fact": "lower shackle connection is partly occluded by the body, not known to be open", "basis": "observed" }
+  ]
+}

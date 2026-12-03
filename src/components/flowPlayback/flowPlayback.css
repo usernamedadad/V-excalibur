@@ -1,0 +1,35 @@
+@keyframes autoflow-connector-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: calc(0px - var(--flow-segment) - var(--flow-gap)); }
+}
+
+.flow-preview-path {
+  --flow-segment: calc(8px / var(--flow-zoom, 1));
+  --flow-gap: calc(8px / var(--flow-zoom, 1));
+  stroke-dasharray: var(--flow-segment) var(--flow-gap) !important;
+  stroke-linecap: butt;
+  animation: autoflow-connector-flow 500ms linear infinite;
+}
+
+.flow-preview-path:is([data-flow-pattern="dotted"], .edge-pattern-dotted) {
+  --flow-segment: calc(2px / var(--flow-zoom, 1));
+  --flow-gap: calc(5px / var(--flow-zoom, 1));
+}
+
+.flow-preview-path[data-flow-reverse="true"] { animation-direction: reverse; }
+
+.excalidraw-wrapper:has([data-flow-scene][data-ready]) canvas.static { visibility: hidden; }
+
+[data-flow-scene][data-grid] {
+  background-image: linear-gradient(to right, #d9dade 1px, transparent 1px),
+    linear-gradient(to bottom, #d9dade 1px, transparent 1px);
+}
+
+.editor-shell .flow-preview-toggle[data-playing="true"] {
+  background: var(--wb-blue-soft);
+  color: var(--wb-blue);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-preview-path { animation: none; }
+}

@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 2,
+  "id": "diagram_7939272a74614999b6da",
+  "revision": 0,
+  "kind": "er",
+  "supportLevel": "experimental",
+  "intent": {
+    "title": "图书馆借阅系统 ER 图",
+    "kind": "er",
+    "direction": "LR",
+    "detailLevel": "detailed",
+    "confidence": 1,
+    "userSelectedKind": true
+  },
+  "semantic": {
+    "nodes": [
+      {
+        "id": "reader",
+        "kind": "entity",
+        "label": "读者",
+        "description": "注册在册的借阅人，借阅记录的主体",
+        "importance": "primary",
+        "data": {
+          "fields": [
+            {
+              "name": "reader_id",
+              "type": "INT",
+              "primaryKey": true,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "card_no",
+              "type": "VARCHAR(20)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "name",
+              "type": "VARCHAR(50)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "reader_type",
+              "type": "VARCHAR(20)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": true
+            },
+            {
+              "name": "phone",
+              "type": "VARCHAR(20)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": true
+            },
+            {
+              "name": "email",
+              "type": "VARCHAR(100)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": true
+            },
+            {
+              "name": "status",
+              "type": "VARCHAR(10)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "register_date",
+              "type": "DATE",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "book",
+        "kind": "entity",
+        "label": "图书",
+        "description": "书目信息，一种图书可对应多个馆藏副本",
+        "importance": "primary",
+        "data": {
+          "fields": [
+            {
+              "name": "book_id",
+              "type": "INT",
+              "primaryKey": true,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "isbn",
+              "type": "VARCHAR(20)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "title",
+              "type": "VARCHAR(200)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "author",
+              "type": "VARCHAR(100)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": true
+            },
+            {
+              "name": "publisher",
+              "type": "VARCHAR(100)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": true
+            },
+            {
+              "name": "publish_year",
+              "type": "INT",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": true
+            },
+            {
+              "name": "category",
+              "type": "VARCHAR(50)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "copy",
+        "kind": "entity",
+        "label": "馆藏副本",
+        "description": "图书馆实际持有的一册图书，具有唯一条码与在架状态",
+        "importance": "primary",
+        "data": {
+          "fields": [
+            {
+              "name": "copy_id",
+              "type": "INT",
+              "primaryKey": true,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "book_id",
+              "type": "INT",
+              "primaryKey": false,
+              "foreignKey": true,
+              "nullable": false
+            },
+            {
+              "name": "barcode",
+              "type": "VARCHAR(30)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "location",
+              "type": "VARCHAR(50)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": true
+            },
+            {
+              "name": "status",
+              "type": "VARCHAR(10)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "acquisition_date",
+              "type": "DATE",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "loan",
+        "kind": "entity",
+        "label": "借阅记录",
+        "description": "一次借阅事实，对应一个读者和一个馆藏副本",
+        "importance": "primary",
+        "data": {
+          "fields": [
+            {
+              "name": "loan_id",
+              "type": "INT",
+              "primaryKey": true,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "reader_id",
+              "type": "INT",
+              "primaryKey": false,
+              "foreignKey": true,
+              "nullable": false
+            },
+            {
+              "name": "copy_id",
+              "type": "INT",
+              "primaryKey": false,
+              "foreignKey": true,
+              "nullable": false
+            },
+            {
+              "name": "loan_date",
+              "type": "DATE",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "due_date",
+              "type": "DATE",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "return_date",
+              "type": "DATE",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": true
+            },
+            {
+              "name": "renew_count",
+              "type": "INT",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            },
+            {
+              "name": "status",
+              "type": "VARCHAR(10)",
+              "primaryKey": false,
+              "foreignKey": false,
+              "nullable": false
+            }
+          ]
+        }
+      }
+    ],
+    "containers": [],
+    "edges": [
+      {
+        "id": "book_has_copy",
+        "kind": "non-identifying",
+        "sourceId": "book",
+        "targetId": "copy",
+        "label": "拥有副本",
+        "directed": false,
+        "importance": "primary",
+        "data": {
+          "sourceCardinality": "1",
+          "targetCardinality": "1..*"
+        }
+      },
+      {
+        "id": "reader_loan",
+        "kind": "non-identifying",
+        "sourceId": "reader",
+        "targetId": "loan",
+        "label": "发起借阅",
+        "directed": false,
+        "importance": "primary",
+        "data": {
+          "sourceCardinality": "1",
+          "targetCardinality": "0..*"
+        }
+      },
+      {
+        "id": "copy_loan",
+        "kind": "non-identifying",
+        "sourceId": "copy",
+        "targetId": "loan",
+        "label": "被借出",
+        "directed": false,
+        "importance": "primary",
+        "data": {
+          "sourceCardinality": "1",
+          "targetCardinality": "0..*"
+        }
+      }
+    ]
+  },
+  "constraints": {
+    "direction": "LR",
+    "horizontalGap": 80,
+    "verticalGap": 80,
+    "containerPadding": 40,
+    "locks": []
+  },
+  "projections": {},
+  "provenance": [
+    {
+      "id": "source_9d0578c3891b4cf5a97a",
+      "type": "model",
+      "name": "deepseek-v4.1-flash",
+      "accessedAt": "2026-10-03T08:10:23.741Z"
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "未指定具体数据库产品，字段类型采用通用 SQL 类型。"
+    },
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "续借只以 renew_count 字段记录次数，未展开续借历史或预约、罚金等未要求的实体。"
+    },
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "借阅记录同时持有 reader_id 与 copy_id 外键，因此一次借阅唯一对应一个读者和一个馆藏副本。"
+    }
+  ],
+  "createdAt": "2026-10-03T08:10:23.741Z",
+  "updatedAt": "2026-10-03T08:10:23.741Z"
+}

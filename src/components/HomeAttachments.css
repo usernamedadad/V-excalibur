@@ -1,0 +1,44 @@
+.attachment-picker{min-width:0;color:var(--text-secondary);font-size:12px}
+.attachment-picker:not(.is-compact){padding-bottom:12px}
+.attachment-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.attachment-tool{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:6px 9px;border:1px solid transparent;border-radius:8px;cursor:pointer;color:inherit;background:transparent;transition:background 160ms,color 160ms}
+.attachment-tool:hover{background:#eef2fa;color:var(--brand-deep)}
+.attachment-tool:focus-within,.attachment-picker button:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.attachment-tool.is-disabled,.attachment-picker button:disabled{opacity:.5;cursor:default}
+.attachment-tool.is-disabled{pointer-events:none}
+.attachment-list{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.document-attachment{width:330px;max-width:100%;min-width:0;border:1px solid #e0e5ed;border-radius:12px;background:#fafbfd;text-align:left;overflow:hidden}
+.document-attachment-info{display:flex;align-items:center;gap:11px;padding:12px}
+.document-attachment-icon{display:grid;place-items:center;flex-shrink:0;width:38px;height:42px;border:1px solid #e0e6f4;border-radius:8px;color:var(--brand);background:#eef2fb}
+.document-attachment[data-kind="code"] .document-attachment-icon{color:#457d73;background:#edf6f2;border-color:#dcece5}
+.document-attachment[data-kind="link"] .document-attachment-icon{color:#937542;background:#fbf6e9;border-color:#efe5cd}
+.document-attachment-details{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.document-attachment-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#344157;font-size:13px;font-weight:500;line-height:1.4}
+.document-attachment-meta{font-size:10px;letter-spacing:.03em;color:#8a95a6}
+.attachment-remove{display:grid;place-items:center;flex-shrink:0;width:26px;height:26px;border-radius:7px;color:#8a95a6;cursor:pointer;transition:background 160ms,color 160ms}
+.attachment-remove:hover:not(:disabled){background:#eaf0f8;color:#344157}
+.document-attachment-purpose{display:flex;gap:4px;margin:0 8px 8px;padding:3px;background:#eef1f6;border-radius:8px}
+.document-attachment-purpose button{display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;min-height:32px;padding:6px;border:1px solid transparent;border-radius:6px;white-space:nowrap;color:#7a8698;font-size:11px;cursor:pointer;transition:background 160ms,color 160ms,box-shadow 160ms}
+.document-attachment-purpose button:hover:not(:disabled){color:var(--brand-deep)}
+.document-attachment-purpose button span{min-width:0;white-space:normal;line-height:1.4;text-align:left}
+.document-attachment-purpose button[aria-pressed="true"]{background:#fff;border-color:#dde4f2;box-shadow:0 1px 3px #34478508;color:var(--brand-deep)}
+.document-purpose-check{flex-shrink:0;color:var(--brand)}
+.attachment-image-tile{display:flex;align-items:flex-start;gap:6px;max-width:100%;border:1px solid #e0e5ed;border-radius:10px;background:#fafbfd;padding:8px}
+.attachment-link-form{display:flex;gap:8px;margin-top:10px}
+.attachment-link-form input{width:0;min-width:0;flex:1;border:1px solid #dce3ed;border-radius:8px;padding:8px 10px;background:transparent;outline-color:var(--brand);color:var(--text-primary)}
+.attachment-link-form button{padding:6px 10px;border-radius:8px;color:var(--brand-deep);background:var(--brand-soft)}
+.attachment-link-form .attachment-link-cancel{display:grid;place-items:center;padding:6px;background:transparent;color:var(--text-secondary)}
+.attachment-error{margin-top:8px;color:#b74343}
+.dark .attachment-tool:hover{background:#303d52;color:#c4cff0}
+.dark .document-attachment,.dark .attachment-image-tile{background:#242e3a;border-color:#3b4656}
+.dark .document-attachment-name{color:#d9e2ef}
+.dark .document-attachment-icon{background:#2e3b56;border-color:#3b4b6b;color:#a5b7ef}
+.dark .document-attachment[data-kind="code"] .document-attachment-icon{background:#243e38;border-color:#36574e;color:#a0c8b8}
+.dark .document-attachment[data-kind="link"] .document-attachment-icon{background:#3c362a;border-color:#544a35;color:#d6bf8f}
+.dark .document-attachment-purpose{background:#1e2733}
+.dark .document-attachment-purpose button{color:#a3adbd}
+.dark .document-attachment-purpose button[aria-pressed="true"]{background:#34425c;border-color:#465677;color:#e1e8fc}
+.dark .attachment-remove:hover:not(:disabled){background:#344052;color:#e0e7f4}
+.dark .attachment-link-form input{border-color:#43506a}
+@media(max-width:640px){.document-attachment{width:100%}.attachment-list{gap:8px}.attachment-tool{padding-inline:7px}.document-attachment-purpose button{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.attachment-picker *{transition:none!important}}

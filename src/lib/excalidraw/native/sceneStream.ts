@@ -1,0 +1,196 @@
+import { z } from "zod";
+import { recordSchema, skeletonSchema, type NativeRecord } from "./protocol";
+import { partialJsonString } from "./notePreview";
+import { normalizeSkeleton } from "./normalizeSkeleton";
+import { expandSkeleton } from './expandSkeleton';
+import { invalidConnection } from './connectionFormat';
+
+const sceneSchema = z.object({
+  note: z.string().min(1).max(1200), title: z.string().min(1).max(120),
+  action: z.enum(["create", "replace", "edit"]).optional(),
+  removeIds: z.array(z.string().min(1).max(120)).max(2000).optional(),
+  elements: z.array(z.preprocess(normalizeSkeleton, skeletonSchema)).max(1500),
+}).strict();
+type Phase = "start" | "key" | "colon" | "value" | "afterValue" | "element" | "afterElement" | "done";
+
+// Scan each character once. Only complete JSON values become preview records;
+// the full root object is still validated at EOF before a finish is emitted.
+export class NativeSceneDecoder {
+  private buffer = "";
+  private cursor = 0;
+  private phase: Phase = "start";
+  private key = "";
+  private keys = new Set<string>();
+  private ids = new Set<string>();
+  private tokenStart = -1;
+  private stack: string[] = [];
+  private inString = false;
+  private escaped = false;
+  private afterComma = false;
+  private ended = false;
+  private noteText = "";
+  private noteSent = 0;
+  private parsedTitle='';
+  get title(){return this.parsedTitle;}
+  private pendingDraftRemovals = new Set<string>();
+  private acceptedRecords: NativeRecord[] = [];
+  constructor(private requireAction = false,private replaceableDraftIds:ReadonlySet<string>=new Set()) {}
+
+  /** After a failed feed, retain complete validated records from that chunk.
+   * The invalid element itself never enters the recoverable draft. */
+  drainAcceptedRecords(): NativeRecord[] {
+    const records = this.acceptedRecords;
+    this.acceptedRecords = [];
+    return records;
+  }
+
+  drainNoteDelta(): string {
+    const partial = this.noteText || (this.key === "note" && this.phase === "value" && this.tokenStart >= 0
+      ? partialJsonString(this.buffer.slice(this.tokenStart + 1, this.cursor)).slice(0, 1200) : "");
+    const delta = partial.slice(this.noteSent);
+    this.noteSent += delta.length;
+    return delta;
+  }
+
+  feed(text: string, final = false): NativeRecord[] {
+    if (this.ended) throw new Error("场景结束后仍有输出");
+    this.buffer += text;
+    if (this.buffer.length > 2_000_000) throw new Error("模型场景过大");
+    const records: NativeRecord[] = this.acceptedRecords = [];
+    while (this.cursor < this.buffer.length) {
+      if (this.tokenStart >= 0) {
+        const value = this.scanValue();
+        if (value === undefined) break;
+        this.acceptValue(value, records);
+        continue;
+      }
+      const char = this.buffer[this.cursor];
+      if (/\s/.test(char)) { this.cursor++; continue; }
+      this.consume(char);
+    }
+    if (final) {
+      if (this.phase !== "done" || this.tokenStart >= 0) throw new Error("模型场景 JSON 不完整，未提交预览");
+      let value: unknown;
+      try { value = JSON.parse(this.buffer); } catch { throw new Error("模型场景 JSON 无效"); }
+      if(value&&typeof value==='object'&&'elements' in value&&Array.isArray(value.elements))value={...value,elements:value.elements.flatMap(expandSkeleton)};
+      const result = sceneSchema.safeParse(value);
+      if (!result.success) throw new Error(`模型场景格式无效：${result.error.issues[0]?.message}`);
+      if (this.requireAction && !result.data.action) throw new Error("模型未声明生成或修改操作，原图已保留");
+      if (result.data.removeIds?.some(id => this.ids.has(id)&&!this.replaceableDraftIds.has(id))) throw new Error("同一元素不能同时更新和删除");
+      const removed=[...this.pendingDraftRemovals].filter(id=>!this.ids.has(id));
+      if(removed.length)records.push({type:'remove',ids:removed});
+      records.push({ type: "finish", title: result.data.title });
+      this.ended = true;
+    }
+    this.acceptedRecords = [];
+    return records;
+  }
+
+  private consume(char: string) {
+    if (this.phase === "start") { this.expect(char, "{"); this.phase = "key"; }
+    else if (this.phase === "colon") { this.expect(char, ":"); this.phase = "value"; }
+    else if (this.phase === "key") {
+      if (char === "}" && !this.afterComma) { this.cursor++; this.phase = "done"; return; }
+      this.beginToken(char, '"');
+    } else if (this.phase === "value") {
+      if (this.key === "elements") {
+        this.expect(char, "["); this.phase = "element"; this.afterComma = false;
+      } else this.beginToken(char, this.key === "removeIds" ? "[" : '"');
+    } else if (this.phase === "element") {
+      if (char === "]" && !this.afterComma) { this.cursor++; this.phase = "afterValue"; return; }
+      this.beginToken(char, "{");
+    } else if (this.phase === "afterElement") {
+      if (char === "]") { this.cursor++; this.phase = "afterValue"; }
+      else { this.expect(char, ","); this.phase = "element"; this.afterComma = true; }
+    } else if (this.phase === "afterValue") {
+      if (char === "}") { this.cursor++; this.phase = "done"; }
+      else { this.expect(char, ","); this.phase = "key"; this.afterComma = true; }
+    } else throw new Error("完整场景后包含额外输出");
+  }
+
+  private expect(actual: string, expected: string) {
+    if (actual !== expected) throw new Error("模型场景 JSON 结构无效");
+    this.cursor++;
+  }
+  private beginToken(char: string, expected: string) {
+    if (char !== expected) throw new Error("模型场景 JSON 值类型无效");
+    this.tokenStart = this.cursor;
+    this.stack = [];
+    this.inString = false;
+    this.escaped = false;
+  }
+  private scanValue(): unknown | undefined {
+    while (this.cursor < this.buffer.length) {
+      const char = this.buffer[this.cursor++];
+      if (this.inString) {
+        if (this.escaped) this.escaped = false;
+        else if (char === "\\") this.escaped = true;
+        else if (char === '"') this.inString = false;
+      } else if (char === '"') this.inString = true;
+      else if (char === "{" || char === "[") this.stack.push(char === "{" ? "}" : "]");
+      else if (char === "}" || char === "]") {
+        if (this.stack.pop() !== char) throw new Error("模型场景 JSON 括号不匹配");
+      }
+      if (this.stack.length > 20) throw new Error("模型场景嵌套过深");
+      if (this.inString || this.stack.length) continue;
+      const token = this.buffer.slice(this.tokenStart, this.cursor);
+      this.tokenStart = -1;
+      try { return JSON.parse(token); } catch { throw new Error("模型场景 JSON 值无效"); }
+    }
+  }
+  private acceptValue(value: unknown, records: NativeRecord[]) {
+    if (this.phase === "key") {
+      this.key = String(value);
+      if (!["action", "note", "title", "removeIds", "elements"].includes(this.key) || this.keys.has(this.key)) {
+        throw new Error("模型场景包含未知或重复字段");
+      }
+      this.keys.add(this.key);
+      this.phase = "colon";
+      this.afterComma = false;
+    } else if (this.phase === "element") {
+      if (this.requireAction && !this.keys.has("action")) throw new Error("模型必须先声明操作再输出元素");
+      const id=value && typeof value==='object' && 'id' in value ? String(value.id).slice(0,80) : '?';
+      let expanded: unknown[];
+      try { expanded=expandSkeleton(value); }
+      catch (error) { throw new Error(`模型元素格式无效（${id}）：${error instanceof Error ? error.message : '图元展开失败'}`); }
+      const parsed = z.array(skeletonSchema).safeParse(expanded);
+      if (!parsed.success) {
+        const connectionProblem=invalidConnection(value);
+        if(connectionProblem)throw new Error(`模型元素格式无效（${id}）：${connectionProblem}`);
+        const firstIssue=parsed.error.issues[0];
+        const declarative=value && typeof value==='object' && 'connection' in value;
+        const issue=firstIssue?.code==='invalid_union'
+          ? firstIssue.errors[declarative ? 1 : 0]?.[0] ?? firstIssue : firstIssue;
+        throw new Error(`模型元素格式无效（${id} · ${issue?.path.join('.')}）：${issue?.message}`);
+      }
+      const elements = parsed.data;
+      for(const element of elements){
+        if (this.ids.has(element.id)) throw new Error("模型场景包含重复元素 ID");
+        this.ids.add(element.id);
+      }
+      if (this.ids.size > 1500) throw new Error("模型场景元素过多");
+      records.push({ type: "upsert", elements });
+      this.phase = "afterElement";
+      this.afterComma = false;
+    } else {
+      if (this.key === "action") {
+        if (this.ids.size || this.keys.has("removeIds")) throw new Error("模型必须先声明操作再修改场景");
+        records.push(recordSchema.parse({ type: "action", action: value }));
+      }
+      if (this.key === "note") {
+        const record = recordSchema.parse({ type: "note", text: value });
+        this.noteText = String(value);
+        records.push(record);
+      }
+      if (this.key === "removeIds") {
+        const ids = sceneSchema.shape.removeIds.parse(value)!;
+        if (new Set(ids).size !== ids.length) throw new Error("模型场景包含重复删除 ID");
+        const immediate=ids.filter(id=>!this.replaceableDraftIds.has(id));
+        ids.filter(id=>this.replaceableDraftIds.has(id)).forEach(id=>this.pendingDraftRemovals.add(id));
+        for (let index = 0; index < immediate.length; index += 200) records.push({ type: "remove", ids: immediate.slice(index, index + 200) });
+      }
+      if (this.key === "title") this.parsedTitle=sceneSchema.shape.title.parse(value);
+      this.phase = "afterValue";
+    }
+  }
+}

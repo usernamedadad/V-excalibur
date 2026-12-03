@@ -1,0 +1,363 @@
+import { expect, it, vi } from "vitest";
+import { NativeDesign } from "./design";
+import { recordSchema } from "./protocol";
+import { NativeSceneConverter } from "./convert";
+import { inspectNativeReadability } from './inspection';
+import {loadSkeletonFonts} from '@/lib/converter/loadSkeletonFonts';
+
+vi.mock("@/lib/converter/loadSkeletonFonts", () => ({ loadSkeletonFonts: vi.fn() }));
+vi.mock("@excalidraw/excalidraw", () => ({ FONT_FAMILY: {},
+  getCommonBounds: (elements: Array<Record<string, number>>) => [Math.min(...elements.map(e => e.x)), Math.min(...elements.map(e => e.y)),
+    Math.max(...elements.map(e => e.x + e.width)), Math.max(...elements.map(e => e.y + e.height))],
+  restoreElements: (elements: Array<Record<string, unknown>>) => elements,
+  convertToExcalidrawElements: (source: Array<Record<string, unknown>>) => source.flatMap(element => {
+    const start = element.start as { id: string } | undefined;
+    const end = element.end as { id: string } | undefined;
+    const label = element.label as { id: string; text: string } | undefined;
+    const freeText = element.type === "text" && !element.containerId;
+    const horizontal = element.textAlign === "center" ? 100 : element.textAlign === "right" ? 200 : 0;
+    const vertical = element.verticalAlign === "middle" ? 15 : element.verticalAlign === "bottom" ? 30 : 0;
+    return [{ ...element, ...(freeText ? { width:200,height:30,x: Number(element.x) - horizontal, y: Number(element.y) - vertical } : {}),
+      ...(start ? { startBinding: { elementId: start.id } } : {}),
+      ...(end ? { endBinding: { elementId: end.id } } : {}) },
+    ...(label ? [{ ...label, id: label.id, type: "text", text: label.text, originalText: label.text,
+      containerId: element.id, groupIds: element.groupIds }] : [])];
+  }) }));
+
+it('renders one immutable draft while the SSE reader accepts newer elements during font loading',async()=>{
+  let release!:()=>void;
+  vi.mocked(loadSkeletonFonts).mockImplementationOnce(()=>new Promise<void>(resolve=>{release=resolve;}));
+  const design=new NativeDesign();
+  design.accept(recordSchema.parse({type:'upsert',elements:[{id:'a',type:'rectangle',x:0,y:0,width:100,height:80}]}));
+  const converter=new NativeSceneConverter(design),pending=converter.render();
+  await vi.waitFor(()=>expect(release).toBeTypeOf('function'));
+  design.accept(recordSchema.parse({type:'upsert',elements:[{id:'b',type:'rectangle',x:200,y:0,width:100,height:80}]}));
+  release();expect((await pending).map(e=>e.id)).toEqual(['a']);
+  expect((await converter.render()).map(e=>e.id)).toEqual(['a','b']);
+});
+
+it('streams connected mind-map branches without publishing overlapping orphan topics', async () => {
+  const design = new NativeDesign(), converter = new NativeSceneConverter(design, 'Draw a mind map');
+  const topics = ['root', 'a', 'b', 'c'];
+  design.accept(recordSchema.parse({ type: 'upsert', elements: topics.flatMap(id => [
+    { id, type: 'rectangle', x: 200, y: 200, width: 140, height: 80, children: [id + '-text'] },
+    { id: id + '-text', type: 'text', x: 210, y: 220, text: id, fontSize: 20, width: 100, height: 25 },
+  ]) }));
+  expect(await converter.render()).toEqual([]);
+  const edge = (id: string) => ({ id: `edge-${id}`, type: 'arrow', connection: { start: { id: 'root' }, end: { id } } });
+  design.accept(recordSchema.parse({ type: 'upsert', elements: ['a', 'b'].map(edge) }));
+  const preview = await converter.render();
+  expect(preview.some(e => e.id === 'a')).toBe(true);
+  expect(preview.some(e => e.id === 'c' || e.id === 'c-text')).toBe(false);
+  design.accept(recordSchema.parse({ type: 'upsert', elements: [edge('c')] }));
+  const grown = await converter.render();
+  design.accept(recordSchema.parse({ type: 'finish', title: 'Mind map' }));
+  const final = await converter.render(true);
+  for (const id of topics) {
+    const before = grown.find(e => e.id === id)!, after = final.find(e => e.id === id)!;
+    expect([after.x, after.y, after.width, after.height]).toEqual([before.x, before.y, before.width, before.height]);
+  }
+});
+
+it('renders a declared inner convergence as measured rows and follows the actual subjects with their links', async () => {
+  const design = new NativeDesign();
+  const records = [
+    { id: 'scope', type: 'rectangle', x: 0, y: 100, width: 600, height: 300,
+      children: ['a', 'b', 'shared'], contentRows: [['a', 'b'], ['shared']] },
+    { id: 'a', type: 'rectangle', x: 30, y: 180, width: 100, height: 60 },
+    { id: 'b', type: 'rectangle', x: 180, y: 180, width: 100, height: 60 },
+    { id: 'shared', type: 'rectangle', x: 330, y: 180, width: 220, height: 60 },
+    { id: 'note', type: 'rectangle', x: 700, y: 120, width: 180, height: 160 },
+    ...['a', 'b'].map(id => ({ id: `edge-${id}`, type: 'arrow', connection: {
+      start: { id, side: 'bottom' }, end: { id: 'shared', side: 'top' } } })),
+  ];
+  design.accept(recordSchema.parse({ type: 'upsert', elements: records }));
+  design.accept({ type: 'finish', title: '范围内的汇聚结构' });
+  const result = await new NativeSceneConverter(design).render(true);
+  const byId = new Map(result.map(e => [e.id, e])), hub = byId.get('shared')!;
+  expect(byId.get('a')!.y).toBe(byId.get('b')!.y);
+  expect(Number(hub.y)).toBeGreaterThan(Number(byId.get('a')!.y) + 60);
+  expect(byId.get('note')).toMatchObject(records[4]);
+  expect(result.filter(e => e.type === 'arrow')).toHaveLength(2);
+  for (const id of ['a', 'b']) {
+    const edge = byId.get(`edge-${id}`)!;
+    expect(edge.startBinding).toMatchObject({ elementId: id });
+    expect(edge.endBinding).toMatchObject({ elementId: 'shared' });
+    const last = (edge.points as number[][]).at(-1)!;
+    expect(Number(edge.y) + last[1]).toBeCloseTo(Number(hub.y), -1);
+  }
+});
+it('preserves an explicit top contact through the complete measured routing pipeline',async()=>{
+  const design=new NativeDesign();
+  design.accept(recordSchema.parse({type:'upsert',elements:[
+    {id:'a',type:'rectangle',x:0,y:0,width:100,height:80},{id:'b',type:'rectangle',x:240,y:0,width:100,height:80},
+    {id:'edge',type:'arrow',connection:{start:{id:'a',side:'top'},end:{id:'b'}}},
+  ]}));
+  design.accept({type:'finish',title:'固定顶侧连接'});
+  const result=await new NativeSceneConverter(design).render(true),edge=result.find(e=>e.id==='edge')!;
+  expect([edge.x,edge.y]).toEqual([50,0]);
+});
+it('coordinates sequence lifelines before the finish record arrives',async()=>{
+  const design=new NativeDesign();
+  design.accept(recordSchema.parse({type:'upsert',elements:[
+    {id:'a',type:'rectangle',x:0,y:0,width:100,height:40},{id:'b',type:'rectangle',x:200,y:0,width:100,height:40},
+    {id:'life-a',type:'line',x:50,y:40,points:[[0,0],[0,100]],strokeStyle:'dashed'},
+    {id:'life-b',type:'line',x:250,y:40,points:[[0,0],[0,100]],strokeStyle:'dashed'},
+    {id:'message',type:'arrow',x:50,y:160,points:[[0,0],[200,0]],start:{id:'life-a'},end:{id:'life-b'}},
+  ]}));
+  const converter=new NativeSceneConverter(design,'绘制请求时序图');
+  const before=await converter.render();design.accept({type:'finish',title:'请求时序图'});
+  const after=await converter.render(true);
+  expect(before.find(e=>e.id==='life-a')?.height).toBe(152);
+  const geometry=(scene:typeof before)=>scene.map(({id,x,y,width,height,points})=>({id,x,y,width,height,points}));
+  expect(geometry(before)).toEqual(geometry(after));
+});
+it('keeps a model-selected sequence title effective when the user describes messages without naming the notation',async()=>{
+  const design=new NativeDesign();
+  design.title='登录时序图';
+  design.accept(recordSchema.parse({type:'upsert',elements:[
+    {id:'a',type:'rectangle',x:0,y:0,width:100,height:40},{id:'b',type:'rectangle',x:200,y:0,width:100,height:40},
+    {id:'life-a',type:'line',x:50,y:40,points:[[0,0],[0,100]],strokeStyle:'dashed'},
+    {id:'life-b',type:'line',x:250,y:40,points:[[0,0],[0,100]],strokeStyle:'dashed'},
+    {id:'message',type:'arrow',x:50,y:160,points:[[0,0],[200,0]],start:{id:'life-a'},end:{id:'life-b'}},
+  ]}));
+  expect((await new NativeSceneConverter(design,'画客户端发请求、服务端确认的交互过程').render())
+    .find(e=>e.id==='life-a')?.height).toBe(152);
+});
+
+it('recovers impossible declared faces without dropping a relationship or moving its subjects', async () => {
+  const design = new NativeDesign();
+  design.accept({ type: 'upsert', elements: [
+    { id: 'a', type: 'rectangle', x: 0, y: 0, width: 100, height: 80 },
+    { id: 'b', type: 'rectangle', x: 50, y: 0, width: 100, height: 80 },
+    { id: 'edge', type: 'arrow', x: 0, y: 0, connection: { start: { id: 'a', side: 'right' }, end: { id: 'b', side: 'left' } } },
+  ] });
+  design.accept({ type: 'finish', title: '概览' });
+  const converter = new NativeSceneConverter(design);
+  const preview=await converter.render(),final=await converter.render(true);
+  expect(final.map(e=>e.id)).toEqual(['a','b','edge']);
+  expect(final.find(e=>e.id==='edge')?.points).toEqual(preview.find(e=>e.id==='edge')?.points);
+  expect(final.find(e=>e.id==='a')).toMatchObject({x:0,y:0});
+  expect(final.find(e=>e.id==='b')).toMatchObject({x:50,y:0});
+  expect([...converter.omittedConnections]).toEqual([]);
+});
+
+it('defers a preview connector until forward-referenced children are measurable, but rejects unfinished geometry', async () => {
+  const design = new NativeDesign();
+  design.accept({ type: 'upsert', elements: [
+    { id: 'a', type: 'rectangle', x: 0, y: 0, width: 100, height: 80, children: ['late'] },
+    { id: 'b', type: 'rectangle', x: 0, y: 220, width: 100, height: 80 },
+    { id: 'edge', type: 'arrow', x: 0, y: 0, connection: { start: { id: 'a', side: 'bottom' }, end: { id: 'b', side: 'top' } } },
+  ] });
+  const converter = new NativeSceneConverter(design);
+  expect((await converter.render()).some(e => e.id === 'edge')).toBe(false);
+  await expect(converter.render(true)).rejects.toThrow();
+  design.accept({ type: 'upsert', elements: [{ id: 'late', type: 'ellipse', x: 20, y: 20, width: 20, height: 20 }] });
+  design.accept({ type: 'finish', title: '前向引用' });
+  expect((await converter.render(true)).find(e => e.id === 'edge')).toMatchObject({ startBinding: { elementId: 'a' }, endBinding: { elementId: 'b' } });
+});
+
+it('keeps explicitly declared outer channels outside final port coordination', async () => {
+  const design = new NativeDesign();
+  design.accept({ type: 'upsert', elements: [
+    { id: 'a', type: 'rectangle', x: 0, y: 0, width: 100, height: 80 },
+    { id: 'b', type: 'rectangle', x: 0, y: 220, width: 100, height: 80 },
+    { id: 'edge', type: 'arrow', x: 0, y: 0, connection: { start: { id: 'a', side: 'right' }, end: { id: 'b', side: 'right' },
+      channels: [{ axis: 'x', side: 'max', of: ['a', 'b'], gap: 40 }] } },
+  ] });
+  design.accept({ type: 'finish', title: '声明通道' });
+  const converter = new NativeSceneConverter(design);
+  const preview = (await converter.render()).find(e => e.id === 'edge');
+  expect((await converter.render(true)).find(e => e.id === 'edge')?.points).toEqual(preview?.points);
+});
+
+it('routes new obstructed arrows identically in previews and final output and leaves manual paths intact', async () => {
+  const nodes = [
+    { id: 'a', type: 'rectangle' as const, x: 0, y: 0, width: 80, height: 60 },
+    { id: 'b', type: 'rectangle' as const, x: 400, y: 0, width: 80, height: 60 },
+    { id: 'block', type: 'rectangle' as const, x: 180, y: -20, width: 100, height: 100 },
+  ];
+  const arrow = { id: 'edge', type: 'arrow' as const, x: 80, y: 30, points: [[0, 0], [320, 0]] as [number, number][],
+    start: { id: 'a' }, end: { id: 'b' } };
+  const design = new NativeDesign();design.accept({ type: 'upsert', elements: [...nodes, arrow] });
+  design.accept({ type: 'finish', title: '路径' });
+  const converter = new NativeSceneConverter(design), preview = await converter.render(), final = await converter.render(true);
+  expect(preview.find(element => element.id === 'edge')?.points).toEqual(final.find(element => element.id === 'edge')?.points);
+  expect(final.find(element => element.id === 'edge')?.points).not.toEqual(arrow.points);
+  expect(inspectNativeReadability(final)).toEqual([]);
+  expect(final.filter(element => element.type !== 'arrow')).toEqual(preview.filter(element => element.type !== 'arrow'));
+  expect(await converter.render(true)).toEqual(final);
+  const manual = new NativeDesign(preview);manual.accept({ type: 'finish', title: '手动路径' });
+  expect((await new NativeSceneConverter(manual).render(true)).find(element => element.id === 'edge')).toEqual(preview.find(element => element.id === 'edge'));
+});
+
+it.each([['left', 'top'], ['center', 'middle'], ['right', 'bottom']] as const)(
+  "keeps upper-left free-text bounds on %s/%s edits and new text", async (textAlign, verticalAlign) => {
+    const existing = { id: "heading", type: "text", x: 400, y: 120, width: 200, height: 30,
+      text: "旧标题", textAlign, verticalAlign, seed: 4, versionNonce: 9 };
+    const design = new NativeDesign([existing]);
+    design.accept(recordSchema.parse({ type: "upsert", elements: [
+      { id: "heading", type: "text", x: 400, y: 120, text: "改过的标题", textAlign, verticalAlign },
+      { id: "new", type: "text", x: 400, y: 120, text: "新文字", textAlign: "center" },
+    ] }));
+    design.accept({ type: "finish", title: "改字" });
+    const result = await new NativeSceneConverter(design).render(true);
+    expect(result.find(element => element.id === "heading")).toMatchObject({ x: 400, y: 120, text: "改过的标题", seed: 4 });
+    expect(result.find(element => element.id === "new")?.x).toBe(400);
+    expect(design.base.get("heading")).toEqual(existing);
+  });
+it("aligns newly measured text inside its declared box rather than shifting the entire box",async()=>{
+  const design=new NativeDesign();design.accept({type:"upsert",elements:[{id:"box-label",type:"text",x:40,y:50,width:300,height:60,text:"说明",textAlign:"center",verticalAlign:"middle"}]});
+  design.accept({type:"finish",title:"文字框"});
+  expect((await new NativeSceneConverter(design).render(true))[0]).toMatchObject({x:90,y:65,width:200,height:30});
+});
+
+it("keeps text and its native editing source synchronized while preserving untouched elements", async () => {
+  const untouched = { id: "card", type: "rectangle", x: 60, y: 40, width: 200, height: 100, seed: 7, versionNonce: 10 };
+  const design = new NativeDesign([
+    { id: "title", type: "text", x: 20, y: 10, text: "旧标题", originalText: "旧标题", seed: 4, versionNonce: 9 }, untouched,
+  ]);
+  design.accept({ type: "upsert", elements: [{ id: "title", type: "text", x: 20, y: 10, text: "新标题", fontFamily: 5 }] });
+  design.accept({ type: "finish", title: "新标题" });
+  const converter = new NativeSceneConverter(design);
+  const first = await converter.render(true);
+  expect(first.find(element => element.id === "title")).toMatchObject({ text: "新标题", originalText: "新标题", seed: 4 });
+  expect(first.find(element => element.id === "card")).toEqual(untouched);
+  expect(first.find(element => element.id === "title")?.versionNonce).not.toBe(9);
+  expect(await converter.render(true)).toEqual(first);
+});
+
+it("keeps newly generated bound arrows and their labels out of draggable groups without changing relationships", async () => {
+  const design = new NativeDesign();
+  design.accept({ type: "upsert", elements: [
+    { id: "a", type: "rectangle", x: 0, y: 0, width: 100, height: 100, groupIds: ["region"] },
+    { id: "b", type: "rectangle", x: 300, y: 0, width: 100, height: 100, groupIds: ["region"] },
+    { id: "edge", type: "arrow", x: 100, y: 50, points: [[0, 0], [200, 0]],
+      start: { id: "a" }, end: { id: "b" }, groupIds: ["region"], label: { text: "调用" } },
+    { id: "decorative", type: "arrow", x: 0, y: 200, points: [[0, 0], [200, 0]], groupIds: ["region"] },
+  ] });
+  design.accept({ type: "finish", title: "分组" });
+  const converter = new NativeSceneConverter(design);
+  const result = await converter.render(true);
+  expect(result.find(element => element.id === "a")?.groupIds).toEqual(["region"]);
+  expect(result.find(element => element.id === "edge")).toMatchObject({ id: "edge", groupIds: [],
+    startBinding: { elementId: "a" }, endBinding: { elementId: "b" } });
+  expect(result.find(element => element.id === "edge__label")).toMatchObject({ groupIds: [], containerId: null, text: "调用",
+    customData: { autoFlowConnectorCaption: { arrowId: 'edge', captionId: 'edge__label' } } });
+  expect(result.find(element => element.id === "decorative")?.groupIds).toEqual(["region"]);
+  expect(await converter.render(true)).toEqual(result);
+});
+
+it("preserves existing manual connector groups during unrelated and explicit AI edits", async () => {
+  const arrow = { id: "edge", type: "arrow", x: 100, y: 50, points: [[0, 0], [200, 0]],
+    startBinding: { elementId: "a" }, endBinding: { elementId: "b" }, groupIds: ["manual"], seed: 7 };
+  const base = [arrow,
+    { id: "a", type: "rectangle", x: 0, y: 0, width: 100, height: 100 },
+    { id: "b", type: "rectangle", x: 300, y: 0, width: 100, height: 100 },
+  ];
+  const untouched = new NativeDesign(base);
+  untouched.accept({ type: "finish", title: "旧文档" });
+  expect((await new NativeSceneConverter(untouched).render(true)).find(element => element.id === "edge")).toEqual(arrow);
+  const edited = new NativeDesign(base);
+  edited.accept({ type: "upsert", elements: [{ id: "edge", type: "arrow", x: 100, y: 50,
+    points: [[0, 0], [200, 0]], start: { id: "a" }, end: { id: "b" }, strokeColor: "#123456" }] });
+  edited.accept({ type: "finish", title: "改色" });
+  expect((await new NativeSceneConverter(edited).render(true)).find(element => element.id === "edge"))
+    .toMatchObject({ groupIds: ["manual"], seed: 7, strokeColor: "#123456" });
+});
+
+it.each([false, true])("reflows an existing bound label once when its card is resized (label update: %s)", async updateLabel => {
+  const label = { id: "owned-text", type: "text", x: 100, y: 100, text: "说明", originalText: "说明",
+    containerId: "card", fontSize: 18, textAlign: "center", verticalAlign: "middle", strokeColor: "#123456", groupIds: [], seed: 8 };
+  const untouched = { id: "note", type: "text", x: 700, y: 900, text: "手动说明", groupIds: ["manual"], seed: 4 };
+  const design = new NativeDesign([label, untouched, { id: "card", type: "rectangle", x: 60, y: 80, width: 400, height: 100,
+    boundElements: [{ id: label.id, type: "text" }] }]);
+  design.accept({ type: "upsert", elements: [{ id: "card", type: "rectangle", x: 300, y: 120, width: 140, height: 100 },
+    ...(updateLabel ? [{ id: label.id, type: "text" as const, x: 320, y: 140, text: "更新后的完整说明", fontSize: 16 }] : [])] });
+  design.accept({ type: "finish", title: "尺寸修改" });
+  const converter = new NativeSceneConverter(design), result = await converter.render(true);
+  expect(result.filter(element => element.id === label.id)).toHaveLength(1);
+  expect(result.find(element => element.id === "card")).toMatchObject({ x: 300, y: 120, width: 140,
+    label: { id: label.id, text: updateLabel ? "更新后的完整说明" : "说明" } });
+  expect(result.find(element => element.id === label.id)).toMatchObject({ containerId: "card", seed: 8,
+    text: updateLabel ? "更新后的完整说明" : "说明", strokeColor: "#123456", groupIds: [], fontSize: updateLabel ? 16 : 18 });
+  expect(result.find(element => element.id === untouched.id)).toEqual(untouched);
+  expect(await converter.render(true)).toEqual(result);
+});
+
+it("preserves an existing label during a card style-only edit", async () => {
+  const label = { id: "owned-text", type: "text", x: 100, y: 100, text: "手工标签", containerId: "card", seed: 8 };
+  const design = new NativeDesign([label, { id: "card", type: "rectangle", x: 60, y: 80, width: 400, height: 100,
+    boundElements: [{ id: label.id, type: "text" }] }]);
+  design.accept({ type: "upsert", elements: [{ id: "card", type: "rectangle", x: 60, y: 80, width: 400, height: 100,
+    backgroundColor: "#ffffff" }] });
+  design.accept({ type: "finish", title: "改色" });
+  expect((await new NativeSceneConverter(design).render(true)).find(element => element.id === label.id)).toEqual(label);
+});
+
+it("accepts a free arrow end and explicitly unbinds only the requested end on edits", async () => {
+  const base = [
+    { id: "a", type: "rectangle", x: 0, y: 0, width: 100, height: 100 },
+    { id: "b", type: "rectangle", x: 300, y: 0, width: 100, height: 100 },
+    { id: "edge", type: "arrow", x: 100, y: 50, points: [[0, 0], [200, 0]],
+      startBinding: { elementId: "a" }, endBinding: { elementId: "b" } },
+  ];
+  const design = new NativeDesign(base);
+  design.accept(recordSchema.parse({ type: "upsert", elements: [{ id: "edge", type: "arrow", x: 100, y: 50,
+    points: [[0, 0], [200, 0]], start: null }] }));
+  design.accept({ type: "finish", title: "解绑一端" });
+  const edge = (await new NativeSceneConverter(design).render(true)).find(element => element.id === "edge");
+  expect(edge).toMatchObject({ startBinding: null, endBinding: { elementId: "b" } });
+  expect(base[2].startBinding).toEqual({ elementId: "a" });
+});
+
+it("updates bound text through its existing owner without replacing a fitting untouched card", async () => {
+  const card = { id: "card", type: "rectangle", x: 60, y: 80, width: 400, height: 100, seed: 5,
+    boundElements: [{ id: "owned-text", type: "text" }] };
+  const design = new NativeDesign([card, { id: "owned-text", type: "text", x: 100, y: 100, text: "旧内容",
+    originalText: "旧内容", containerId: "card", fontSize: 18, textAlign: "center", verticalAlign: "middle" }]);
+  design.accept({ type: "upsert", elements: [{ id: "owned-text", type: "text", x: 100, y: 100, text: "新的说明" }] });
+  design.accept({ type: "finish", title: "改标签" });
+  const result = await new NativeSceneConverter(design).render(true);
+  expect(result.find(element => element.id === "card")).toEqual(card);
+  expect(result.filter(element => element.id === "owned-text")).toHaveLength(1);
+  expect(result.find(element => element.id === "owned-text"))
+    .toMatchObject({ text: "新的说明", originalText: "新的说明", containerId: "card", fontSize: 18, textAlign: "center" });
+});
+
+it("lets existing AI-redesigned connectors follow cards instead of moving with visual groups", async () => {
+  const design = new NativeDesign([
+    { id: "a", type: "rectangle", x: 0, y: 0, width: 100, height: 100 },
+    { id: "b", type: "rectangle", x: 300, y: 0, width: 100, height: 100 },
+    { id: "edge", type: "arrow", x: 100, y: 50, points: [[0, 0], [200, 0]], groupIds: ["region"],
+      startBinding: { elementId: "a" }, endBinding: { elementId: "b" } },
+  ]);
+  design.accept({ type: "upsert", elements: [{ id: "edge", type: "arrow", x: 110, y: 50, points: [[0, 0], [190, 0]],
+    start: { id: "a" }, end: { id: "b" }, groupIds: ["region"] }] });
+  design.accept({ type: "finish", title: "重排" });
+  expect((await new NativeSceneConverter(design).render(true)).find(element => element.id === "edge"))
+    .toMatchObject({ groupIds: [], startBinding: { elementId: "a" }, endBinding: { elementId: "b" } });
+});
+
+it('follows a locally moved target with its existing arrow and owned label while preserving unrelated geometry', async () => {
+  const untouched = { id: 'unrelated', type: 'ellipse', x: 900, y: 600, width: 80, height: 80, seed: 6 };
+  const design = new NativeDesign([
+    { id: 'a', type: 'rectangle', x: 0, y: 0, width: 100, height: 100 },
+    { id: 'b', type: 'rectangle', x: 400, y: 0, width: 100, height: 100 },
+    { id: 'edge', type: 'arrow', x: 100, y: 50, width: 300, height: 0, points: [[0, 0], [300, 0]],
+      startBinding: { elementId: 'a' }, endBinding: { elementId: 'b' }, groupIds: ['manual'],
+      strokeColor: '#1971c2', seed: 7, versionNonce: 9, boundElements: [{ id: 'edge-label', type: 'text' }] },
+    { id: 'edge-label', type: 'text', x: 220, y: 30, text: '请求', originalText: '请求',
+      containerId: 'edge', fontSize: 18, strokeColor: '#1971c2', seed: 4, versionNonce: 8 }, untouched,
+  ]);
+  design.accept({ type: 'upsert', elements: [{ id: 'b', type: 'rectangle', x: 650, y: 0, width: 100, height: 100 }] });
+  design.accept({ type: 'finish', title: '局部移动' });
+  const converter = new NativeSceneConverter(design), result = await converter.render(true);
+  expect(result.find(element => element.id === 'edge')).toMatchObject({ points: [[0, 0], [550, 0]],
+    groupIds: ['manual'], strokeColor: '#1971c2', seed: 7, endBinding: { elementId: 'b' } });
+  expect(result.find(element => element.id === 'edge')?.versionNonce).not.toBe(9);
+  expect(result.filter(element => element.id === 'edge-label')).toHaveLength(1);
+  expect(result.find(element => element.id === 'edge-label')).toMatchObject({ text: '请求', containerId: 'edge', strokeColor: '#1971c2' });
+  expect(result.find(element => element.id === untouched.id)).toEqual(untouched);
+  expect(await converter.render(true)).toEqual(result);
+});

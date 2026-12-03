@@ -1,0 +1,15 @@
+{
+  "layers": [
+    { "id": "five-point-silhouette", "box": [0, 0, 107, 127], "color": "foreground", "fill": "#d88717", "minArea": 150 },
+    { "id": "front-face", "parent": "five-point-silhouette", "role": "structure", "box": [17, 0, 107, 110], "color": "light-gold", "fill": "#ffb331", "minArea": 30 },
+    { "id": "extruded-side", "parent": "five-point-silhouette", "role": "structure", "box": [0, 45, 107, 100], "color": "red", "fill": "#b96d12", "minArea": 25 }
+  ],
+  "relations": [
+    { "kind": "occludes", "front": "front-face", "back": "five-point-silhouette" },
+    { "kind": "occludes", "front": "extruded-side", "back": "front-face" }
+  ],
+  "topology": [
+    { "fact": "five-point silhouette remains one continuous body", "basis": "observed" },
+    { "fact": "front and extruded side meet along a shared crease", "basis": "observed" }
+  ]
+}

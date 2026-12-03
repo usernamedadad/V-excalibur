@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: v-excalibur
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: PUBLIC_API_PROTECTION
+        value: redis
+      - key: PUBLIC_API_TRUSTED_IP_HEADER
+        value: cf-connecting-ip
+      - key: EXPERIENCE_TRUSTED_IP_HEADER
+        value: cf-connecting-ip
+      - key: EXPERIENCE_ENABLED
+        value: "true"
+      - key: EXPERIENCE_PROVIDER
+        value: openrouter-free
+      - key: EXPERIENCE_PERSONAL_DAILY_REQUEST_LIMIT
+        value: "15"
+      - key: EXPERIENCE_DAILY_REQUEST_LIMIT
+        value: "0"
+      - key: EXPERIENCE_IP_DAILY_REQUEST_LIMIT
+        value: "0"
+      - key: EXPERIENCE_IP_CONCURRENCY
+        value: "0"
+      - key: EXPERIENCE_COOKIE_SECRET
+        generateValue: true
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

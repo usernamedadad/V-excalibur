@@ -1,0 +1,401 @@
+"use client";
+import { nativeGenerationTimeoutMs, type ReasoningEffort } from "@/lib/shared/reasoning";
+import { modelFetch } from "@/lib/modelConfig";
+import { generationResponseError } from '@/lib/generationResponseError';
+import { availableLibraryItems } from "@/lib/excalidraw/library/personal";
+import {usedLibraryItems} from '@/lib/excalidraw/library/activity';
+import type {LibraryToolCall} from '@/lib/shared/libraryActivity';
+import { needsLibraryLookup } from '@/lib/excalidraw/library/subjectPlanning';
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { readDrawingPreferences } from '@/lib/drawingPreferences';
+import { composeDrawingPrompt } from '@/lib/savedInstructions';
+import { instructionFor, finishInstruction } from '@/lib/stores/instructionStore';
+import { useChatStore } from "@/lib/stores/chatStore";
+import { sceneEditSignature } from "@/lib/diagram/planning/draftScene";
+import { createGenerationDeadline } from "@/lib/diagram/planning/generationDeadline";
+import { nativeRepairContext, assertRepairResult } from "@/lib/excalidraw/native/repairContext";
+import { NativeDesign, type SceneElement } from "@/lib/excalidraw/native/design";
+import { NativeSceneConverter } from "@/lib/excalidraw/native/convert";
+import { NativePreview } from "@/lib/excalidraw/native/preview";
+import {NativePreviewQueue} from '@/lib/excalidraw/native/previewQueue';
+import {nativeFailure,nativeFailureMessage,type NativeFailure} from '@/lib/excalidraw/native/failure';
+import {previewFitsViewport} from '@/lib/excalidraw/native/previewViewport';
+import {currentComposition} from "@/lib/excalidraw/composition/document";
+import { recordSchema, type NativeEvent, type NativeTiming,type NativeGenerationContext } from "@/lib/excalidraw/native/protocol";
+import { readSse } from "@/lib/excalidraw/native/sse";
+import type { DiagramDocument, DiagramDetailLevel } from "@/lib/diagram/ir/types";
+import type { VisualDocument } from "@/lib/visual/types";
+import type { FlowBuildController } from "@/lib/flowBuild/controller";
+import type { ProjectRecord } from "@/lib/projectApi";
+import type { ExcalidrawApi, Message } from "../types";
+import { applySceneAppearance, unstyleAppearance } from '@/lib/excalidraw/style/appearance';
+import { isStyleDecoration, type StyleElement } from '@/lib/excalidraw/style/metadata';
+import type { RectCorners } from '@/lib/excalidraw/style/corners';
+import { profiles, type SceneStyle } from '@/lib/excalidraw/style/profiles';
+
+interface Options {
+  sceneStyle?: SceneStyle;
+  rectCorners?: RectCorners;
+  adoptGeneratedAppearance: (style: SceneStyle, corners: RectCorners, paper: string) => void;
+  projectId: string;
+  flowBuild: FlowBuildController;
+  abortControllerRef: React.MutableRefObject<AbortController | null>;
+  interactionLockRef: React.MutableRefObject<boolean>;
+  cancelPendingSceneSave: (elements: any[]) => void;
+  flushSnapshot: (signal: AbortSignal) => Promise<ProjectRecord>;
+  diagramDocumentRef: React.MutableRefObject<DiagramDocument | undefined>;
+  visualDocumentRef: React.MutableRefObject<VisualDocument | undefined>;
+  sourceRef: React.MutableRefObject<ProjectRecord["excalidrawSource"]>;
+  detailLevel: DiagramDetailLevel;
+  excalidrawAPI: ExcalidrawApi;
+  ignoreSceneSaveRef: React.MutableRefObject<boolean>;
+  inputValue: string;
+  reasoningEffort: ReasoningEffort;
+  isChatLoading: boolean;
+  persistProject: (updates: Record<string, any>, strict?: boolean, signal?: AbortSignal) => Promise<void>;
+  setInputValue: (value: string) => void;
+  setIsChatLoading: (loading: boolean) => void;
+  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+}
+
+const PREVIEW_INTERVAL_MS = 160;
+
+function versionReplacement(elements: SceneElement[], original: readonly SceneElement[]) {
+  if (!original.length) return elements;
+  const originalById = new Map(original.map(element => [element.id, element]));
+  return elements.map(element => {
+    const previous = originalById.get(element.id);
+    if (!previous) return element;
+    // A fresh diagram can reuse IDs. Excalidraw needs a different nonce to record the replacement in undo history.
+    return {
+      ...element,
+      version: Math.max(Number(element.version ?? 0), Number(previous.version ?? 0)) + 1,
+      versionNonce: (Number(previous.versionNonce ?? 0) + 1) % 2_147_483_647,
+    };
+  });
+}
+
+export function useNativeExcalidrawGeneration(options: Options) {
+  const latest = useRef(options);
+  latest.current = options;
+  const mounted = useRef(true);
+  const committing = useRef<AbortController | null>(null);
+  const [isCommitting, setIsCommitting] = useState(false);
+  const [reasoning, setReasoning] = useState({text: "", streaming: false});
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; latest.current.abortControllerRef.current?.abort(); };
+  }, [options.projectId]);
+
+  const run = useCallback(async (prompt: string, mode: "generate" | "edit") => {
+    const current = latest.current;
+    const api = current.excalidrawAPI;
+    if (!api || current.abortControllerRef.current || current.interactionLockRef.current) return;
+    const instruction = instructionFor(current.projectId, 'excalidraw');
+    const controller = new AbortController();
+    current.abortControllerRef.current = controller;
+    setIsCommitting(false);
+    setReasoning({text: "", streaming: true});
+    const runId = crypto.randomUUID();
+    const ticket = current.flowBuild.reserve();
+    current.flowBuild.beginLive(ticket);
+    const timing: NativeTiming = { requestedAt: Date.now() };
+    const original = structuredClone(api.getSceneElementsIncludingDeleted());
+    const originalState = { ...api.getAppState() };
+    const originalDocument = current.diagramDocumentRef.current;
+    const originalVisualDocument = current.visualDocumentRef.current;
+    const originalSource = current.sourceRef.current;
+    let signature = sceneEditSignature(api.getSceneElements());
+    let previewVisible = false;
+    let previewFailure: unknown;
+    let failureContext:NativeFailure|undefined, generationContext:NativeGenerationContext|undefined;
+    let outcomeStage:'model'|'render'|'save'='model';
+    const previewQueue=new NativePreviewQueue(PREVIEW_INTERVAL_MS,error=>{
+      if(controller.signal.aborted||!live())return;
+      previewFailure=error;controller.abort();
+    });
+    const notes: string[] = [];
+    let partialNote = "";
+    let sourceText = '', sourcePublishedAt = 0, currentProgress = '';
+    let correcting = false, correctedNote = '';
+    const previousAttempts: Array<{ reason: string; records: unknown[];sourceTail:string;diagnostic?:NativeFailure }> = [];
+    const records: unknown[] = [];
+    let libraryCalls:LibraryToolCall[]=[];
+    const live = () => mounted.current && latest.current.projectId === current.projectId
+      && current.abortControllerRef.current === controller;
+    const assertLive = (verifyScene = true) => {
+      controller.signal.throwIfAborted();
+      if (!live()) throw new DOMException("Stale generation", "AbortError");
+      if (verifyScene && sceneEditSignature(api.getSceneElements()) !== signature) throw new Error("画布已被其他操作修改，未覆盖当前内容");
+    };
+    const status = (text: string) => {
+      if (!live()) return;
+      currentProgress = text;
+      current.setMessages(previous => [...previous.filter(message => !message.pending),
+        { role: "assistant", content: notes.length ? notes.join("\n\n") : partialNote, progress: text, pending: true,
+          ...(libraryCalls.length?{libraryActivity:{calls:libraryCalls,used:[]}}:{}),
+          ...(sourceText ? { code: sourceText, codeLanguage: 'Excalidraw stream' } : {}) }]);
+    };
+    current.setIsChatLoading(true);
+    current.setInputValue("");
+    current.setMessages(previous => [...previous, { role: "user", content: prompt }]);
+    const deadline = createGenerationDeadline(controller, nativeGenerationTimeoutMs(current.reasoningEffort));
+    try {
+      status("正在保存当前画布并准备请求");
+      const snapshot = await current.flushSnapshot(controller.signal);
+      assertLive();
+      current.interactionLockRef.current = true;
+      current.ignoreSceneSaveRef.current = true;
+      current.cancelPendingSceneSave(original);
+      api.updateScene({ appState: { viewModeEnabled: true }, captureUpdate: "NEVER" });
+      const selected = originalState.selectedElementIds || {};
+      const explicitIds = mode === "edit" ? Object.keys(selected).filter(id => selected[id]
+        && !original.some((element: SceneElement) => element.id === id && isStyleDecoration(element))) : [];
+      const base = mode === "edit" ? unstyleAppearance(original as StyleElement[]).filter(element => !element.isDeleted) : [];
+      const preferences = readDrawingPreferences();
+      const useDefaults = mode === 'generate' && original.length === 0
+        && !snapshot.excalidrawOriginalBackground && !originalDocument && !originalVisualDocument;
+      const style = useDefaults ? preferences.style : current.sceneStyle || 'original';
+      const corners = useDefaults ? preferences.corners : current.rectCorners || 'original';
+      const originalPaper = snapshot.excalidrawOriginalBackground || originalState.viewBackgroundColor || '#ffffff';
+      const paper = useDefaults && style !== 'original' ? profiles[style].paper : originalState.viewBackgroundColor;
+      const present = (elements: SceneElement[]) => applySceneAppearance(elements as StyleElement[], style, corners, originalPaper);
+      const repair = nativeRepairContext(base, prompt, explicitIds);
+      const selectedIds = repair.scope;
+      const libraryCatalogue = needsLibraryLookup(prompt) || needsLibraryLookup(preferences.instructions) || needsLibraryLookup(instruction?.text || '');
+      // Matching local metadata costs no model turn. Even ordinary drawings can
+      // reuse a suitable object without the user having to ask for the library.
+      const libraryItems = await availableLibraryItems([prompt, instruction?.text].filter(Boolean).join('\n'), base, { catalogue: libraryCatalogue });
+      assertLive();
+      let action: "create" | "replace" | "edit" = mode === "edit" ? "edit" : "create";
+      let design = new NativeDesign(base, selectedIds, libraryItems.map(item => item.libraryItemId));
+      let converter = new NativeSceneConverter(design, prompt);
+      const preview = new NativePreview();
+      const publishPreview = async (render:()=>Promise<SceneElement[]>,edit:boolean,isCurrent:()=>boolean) => {
+        // The compiler can temporarily lack data needed to lay out this draft.
+        const draft = await render().catch(() => undefined);
+        if(!isCurrent())return;
+        assertLive();
+        if (!draft || (!draft.length && !edit)) return;
+        const elements = preview.accept(present(draft), edit ? original : []);
+        if (!elements) return;
+        api.updateScene({ elements, captureUpdate: 'NEVER' });
+        timing.firstPreviewAt ??= Date.now();
+        timing.previewFrames=(timing.previewFrames||0)+1;
+        signature = sceneEditSignature(api.getSceneElements());
+        const firstPreview = !previewVisible;
+        previewVisible = true;
+        if (!edit) {
+          const {getCommonBounds}=await import('@excalidraw/excalidraw');
+          if(!isCurrent())return;
+          assertLive();
+          if(firstPreview||!previewFitsViewport(getCommonBounds(elements as never),api.getAppState()))
+            api.scrollToContent(elements, { fitToContent: true, viewportZoomFactor: 0.85, animate: false });
+        }
+      };
+      const schedulePreview = (render = () => converter.render(), edit = action === 'edit') => {
+        previewQueue.schedule(isCurrent=>publishPreview(render,edit,isCurrent));
+      };
+      const response = await modelFetch("/api/excalidraw/stream", {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+        body: JSON.stringify({ conversation:snapshot.messages?.filter(message => !message.pending).slice(-6).map(({role,content}) => ({role,content:content.slice(0,2000)})), projectId: current.projectId, runId, mode, selectedIds, elements: base, availableLibraryItems: libraryItems,libraryCatalogue,
+          baseRevision: sceneEditSignature(snapshot.excalidrawData?.elements || []),
+          prompt: composeDrawingPrompt(prompt, useChatStore.getState().contextSources, preferences.instructions, instruction, 60_000), intentPrompt: prompt,
+          reasoningEffort: current.reasoningEffort,nativeComposition:mode==='edit'?currentComposition(base,snapshot.nativeComposition):null }),
+      });
+      if (!response.ok || !response.body) throw await generationResponseError(response);
+      let completed = false;
+      for await (const data of readSse(response.body, controller.signal)) {
+        const event = JSON.parse(data) as NativeEvent;
+        assertLive(!['source-delta', 'note-delta', 'reasoning-delta','library-tool'].includes(event.type));
+        if (event.type === "error") {failureContext=event.diagnostic;throw new Error(event.message);}
+        if (event.type === "started") {
+          if (event.runId !== runId) throw new Error("生成请求标识不匹配");
+          status("模型请求已发出，等待实际输出");
+        } else if(event.type==='context'){
+          generationContext=event.context;
+        } else if(event.type==='title'){
+          design.title=event.title;
+          if(!correcting&&design.changes.size)schedulePreview();
+        } else if(event.type==='library-tool'){
+          libraryCalls=[...libraryCalls.filter(call=>call.id!==event.call.id),event.call];
+          status(event.call.state==='running'?'正在查询素材库':'素材查询完成，继续绘制');
+        } else if (event.type === "composition") {
+          design.composition = event.plan;
+          design.title = event.plan.title;
+          current.flowBuild.applyLive(ticket);
+          status('已组织图中主体与关系，正在生成图表');
+          schedulePreview();
+        } else if (event.type === "first-token") {
+          timing.firstTokenAt = Date.now();
+          current.flowBuild.receiveLive(ticket);
+          status("模型已开始输出");
+        } else if (event.type === "reasoning-delta") {
+          setReasoning(previous => ({text: (previous.text + event.text).slice(0, 60_000), streaming: true}));
+        } else if (event.type === 'source-delta') {
+          sourceText = (sourceText + event.text).slice(-64_000);
+          // Keep React and the canvas responsive when a provider emits tiny chunks.
+          if (Date.now() - sourcePublishedAt >= 100) { sourcePublishedAt = Date.now(); status(currentProgress); }
+        } else if (event.type === "note-delta") {
+          if (!correcting) { partialNote += event.text; status("模型正在输出设计说明"); }
+        } else if (event.type === 'generation-reset') {
+          previewQueue.invalidate();
+          previousAttempts.push({ reason: event.reason, records: [...records],sourceTail:sourceText,diagnostic:event.diagnostic });
+          sourceText='';
+          correcting = true;
+          design = new NativeDesign(base, [...selectedIds], libraryItems.map(item => item.libraryItemId));
+          converter = new NativeSceneConverter(design, prompt);
+          records.length = 0; correctedNote = '';
+          action = mode === 'edit' ? 'edit' : 'create';
+          status(event.reason === 'presentation' ? '正在调整跨区连线'
+            : event.reason === 'format' ? '正在修正格式与引用' : '正在补全图表要求');
+        } else if (event.type === 'repair-preview') {
+          if (currentProgress !== '正在整理修正内容') status('正在整理修正内容');
+          const previewAction = event.records.find(record => record.type === 'action');
+          const previewEdit = previewAction?.action === 'edit';
+          schedulePreview(async () => {
+            const candidate = new NativeDesign(previewEdit ? base : [], previewEdit ? selectedIds : [], libraryItems.map(item => item.libraryItemId));
+            for (const record of event.records) candidate.accept(recordSchema.parse(record));
+            return new NativeSceneConverter(candidate, prompt).render();
+          }, previewEdit);
+        } else if (event.type === 'validation-status') {
+          if (event.stage === 'presentation') converter.overview = true;
+          status(event.stage === 'expression' ? event.state === 'fallback' ? '表达方案未完成，正在继续直接绘制'
+            : event.state === 'ready' ? '表达方案已就绪，正在绘制' : '正在组织主体与图案表达'
+            : event.stage === 'presentation' ? '正在整理分层关系的呈现方式' : '正在核对图表内容是否完整');
+        }
+        else if (event.type === "record") {
+          const record = recordSchema.parse(event.record);
+          records.push(record);
+          if (record.type === "action") {
+            action = record.action;
+            if (action !== "edit" && explicitIds.length) throw new Error("选区修改不能替换整个画布");
+            if (action === "replace") {
+              previewQueue.invalidate();
+              design = new NativeDesign([], [], libraryItems.map(item => item.libraryItemId));
+              converter = new NativeSceneConverter(design, prompt);
+            }
+          }
+          design.accept(record);
+          if (record.type === "note") {
+            if (correcting) { correctedNote = record.text; status('修正结果已返回，正在校验与保存'); }
+            else { notes.push(record.text); status("已收到模型设计说明"); }
+          }
+          if (!correcting && (record.type === "upsert" || record.type === "remove")) {
+            if (current.flowBuild.getSnapshot().status === 'preparing') {
+              current.flowBuild.applyLive(ticket);
+              status('正在逐步绘制图表');
+            }
+            schedulePreview();
+          }
+        } else if (event.type === "complete") {
+          await previewQueue.settle();
+          assertLive();
+          completed = true;
+          if (event.presentation) converter.overview = true;
+          if (action === 'edit' && !design.changes.size && !design.removed.size) throw new Error('模型没有返回可执行的修改，原画布已保留。请明确要修改的文字、节点或关系后重试。');
+          status("正在排版并检查完整图表");
+          outcomeStage='render';
+          const rawElements = await converter.render(true);
+          const styledElements = present(rawElements);
+          const elements = action === "edit" ? styledElements : versionReplacement(styledElements, original);
+          assertLive();
+          if (action === "edit") assertRepairResult(base, rawElements, repair);
+          assertLive();
+          committing.current = controller;
+          setIsCommitting(true);
+          // Model output is complete. The local transaction must finish atomically.
+          deadline.dispose();
+          status("设计已完成，正在保存完整场景");
+          outcomeStage='save';
+          current.sourceRef.current = "native";
+          current.diagramDocumentRef.current = undefined;
+          current.visualDocumentRef.current = undefined;
+          await current.persistProject({ nativeComposition:currentComposition(rawElements,mode==='edit'?snapshot.nativeComposition:null),lastMode: "excalidraw", activeProjection: "excalidraw", excalidrawSource: "native",
+            excalidrawStyle: style,
+            excalidrawCorners: corners,
+            ...(useDefaults && (style !== 'original' || corners !== 'original') ? { excalidrawOriginalBackground: originalPaper } : {}),
+            expectedSceneRevision: sceneEditSignature(snapshot.excalidrawData?.elements || []),
+            prompt, generatedTitle: action !== "edit" ? design.title : undefined, startNewDraft: action !== 'edit',
+            excalidrawData: { elements, appState: { viewBackgroundColor: paper, gridSize: originalState.gridSize }, files: api.getFiles() } }, true);
+          if (!live()) return;
+          // Only the validated and saved scene enters the editor's undo history.
+          if (previewVisible) {
+            flushSync(() => {
+              api.updateScene({ elements: [], captureUpdate: "EVENTUALLY" });
+              api.updateScene({ elements: original, captureUpdate: "NEVER" });
+            });
+          }
+          if (useDefaults) current.adoptGeneratedAppearance(style, corners, originalPaper);
+          api.updateScene({ elements, appState: { viewModeEnabled: false, viewBackgroundColor: paper }, captureUpdate: "IMMEDIATELY" });
+          if (action !== "edit") api.scrollToContent(elements, { fitToContent: true, viewportZoomFactor: 0.85, animate: false });
+          current.cancelPendingSceneSave(api.getSceneElementsIncludingDeleted());
+          timing.completedAt = Date.now();
+          finishInstruction(current.projectId, instruction);
+          current.setMessages(previous => [...previous.filter(message => !message.pending), {
+            role: "assistant", content: [...notes, ...(event.warnings || [])].filter(Boolean).join("\n\n")
+              || (action === "edit" ? "修改已完成并保存" : "图表已生成并保存"),
+            code: JSON.stringify({ runId, context:generationContext,outcome:'saved', records, previousAttempts,correctedNote,libraryCalls, presentation: event.presentation, warnings: event.warnings, diagnostics:event.diagnostics,
+              omittedConnections: [...converter.omittedConnections], timing, elements }), codeLanguage: "Excalidraw generation record",
+            durationMs: Date.now() - timing.requestedAt,
+            libraryActivity:{calls:libraryCalls,used:usedLibraryItems(records,elements,libraryItems)},
+          }]);
+          break;
+        }
+      }
+      if (!completed) throw new Error("生成连接提前结束，原画布已保留");
+    } catch (error) {
+      previewQueue.dispose();
+      if (!live()) return;
+      if (previewVisible && sceneEditSignature(api.getSceneElements()) === signature) {
+        api.updateScene({ elements: original, appState: { viewBackgroundColor: originalState.viewBackgroundColor,
+          scrollX: originalState.scrollX, scrollY: originalState.scrollY, zoom: originalState.zoom }, captureUpdate: 'NEVER' });
+        current.cancelPendingSceneSave(original);
+      }
+      current.diagramDocumentRef.current = originalDocument;
+      current.visualDocumentRef.current = originalVisualDocument;
+      current.sourceRef.current = originalSource;
+      const failure = previewFailure ?? error;
+      const message = controller.signal.aborted && !previewFailure ? deadline.timedOut
+          ? "本次生成已超时，原画布已保留，可以重试"
+          : "本次生成已停止，原画布已保留"
+          : nativeFailureMessage(failureContext || nativeFailure(failure)) || (failure instanceof Error ? failure.message : "生成失败");
+      current.setMessages(previous => [...previous.filter(item => !item.pending), { role: "assistant",
+        content: message, libraryActivity:{calls:libraryCalls.map(call=>call.state==='running'?{...call,state:'cancelled' as const}:call),used:[]},
+        code: JSON.stringify({ runId, context:generationContext,
+          outcome:controller.signal.aborted&&!previewFailure?(deadline.timedOut?'timed-out':'cancelled'):`${outcomeStage}-failed`,
+          diagnostic:failureContext||nativeFailure(failure),
+          sourceTail:sourceText,libraryCalls,records, previousAttempts, timing,
+          notes:notes.length ? notes : [partialNote].filter(Boolean), error: message }), codeLanguage: "Excalidraw generation record" }]);
+      current.setInputValue(prompt);
+    } finally {
+      previewQueue.dispose();
+      deadline.dispose();
+      if (committing.current === controller) committing.current = null;
+      if (live()) {
+        setIsCommitting(false);
+        setReasoning(previous => ({...previous, streaming: false}));
+        api.updateScene({ appState: { viewModeEnabled: false }, captureUpdate: "NEVER" });
+        current.interactionLockRef.current = false;
+        current.ignoreSceneSaveRef.current = false;
+        current.abortControllerRef.current = null;
+        current.flowBuild.stop();
+        current.setIsChatLoading(false);
+      }
+    }
+  }, []);
+
+  const handleGenerateFromPrompt = useCallback((prompt: string) => run(prompt, "generate"), [run]);
+  const handleSendMessage = useCallback(async () => {
+    const current = latest.current;
+    const prompt = current.inputValue.trim();
+    if (!prompt || current.isChatLoading) return;
+    await run(prompt, current.excalidrawAPI?.getSceneElements().length ? "edit" : "generate");
+  }, [run]);
+  const cancelGeneration = useCallback(() => {
+    const controller = latest.current.abortControllerRef.current;
+    if (controller && committing.current !== controller) controller.abort();
+  }, []);
+  return { handleGenerateFromPrompt, handleSendMessage, cancelGeneration, isCommitting, reasoning };
+}

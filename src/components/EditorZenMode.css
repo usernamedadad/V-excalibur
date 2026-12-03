@@ -1,0 +1,42 @@
+.editor-shell[data-zen="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  width: 100vw;
+  height: 100dvh;
+}
+.editor-shell[data-zen="true"] #editor-ai-panel {
+  display: none !important;
+}
+.editor-shell[data-zen="true"] .editor-canvas-surface { padding: 0; }
+.editor-shell[data-zen="true"] .excalidraw-wrapper {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.editor-zen-button {
+  z-index: 30;
+  display: inline-flex;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: #f0f0f2;
+  color: #393b44;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 160ms,color 160ms;
+}
+.editor-zen-button:hover { background: #e3e3e8; }
+.editor-zen-button[aria-pressed="true"] { background: #292a30; color: #fff; border-color: #292a30; }
+.dark .editor-zen-button{background:#34353c;color:#ededf0}
+.dark .editor-zen-button:hover{background:#41424a}
+.dark .editor-zen-button[aria-pressed=true]{background:#ededf0;color:#292a30;border-color:#ededf0}
+.editor-zen-button:focus-visible { outline: 2px solid #777d8c; outline-offset: 3px; }
+@media(prefers-reduced-motion:reduce){.editor-zen-button{transition:none}}

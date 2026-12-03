@@ -1,0 +1,62 @@
+# Direct public entry point. If adding a CDN, configure its trusted IP ranges first.
+limit_req_zone $binary_remote_addr zone=api_rate:10m rate=30r/s;
+limit_conn_zone $binary_remote_addr zone=api_connections:10m;
+upstream workspace_app {
+    zone workspace_app 64k;
+    resolver 127.0.0.11 valid=5s ipv6=off;
+    server app:7860 resolve;
+}
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+server {
+    listen 80;
+    server_name ${DOMAIN};
+    return 308 https://${DOMAIN}$request_uri;
+}
+server {
+    listen 443 ssl default_server;
+    ssl_reject_handshake on;
+}
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 8m;
+    client_body_timeout 20s;
+    client_header_timeout 15s;
+    send_timeout 360s;
+    limit_req_status 429;
+    limit_conn_status 429;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host ${DOMAIN};
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Connection "";
+    proxy_read_timeout 360s;
+    proxy_send_timeout 360s;
+    # Streaming must never be replayed against another upstream.
+    proxy_next_upstream off;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    location /api/ {
+        limit_req zone=api_rate burst=60 nodelay;
+        limit_conn api_connections 32;
+        # Query strings contain lease identifiers; do not keep them in access logs.
+        access_log off;
+        proxy_pass http://workspace_app;
+    }
+    location / {
+        proxy_pass http://workspace_app;
+    }
+}

@@ -1,0 +1,7 @@
+.source-reveal{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 260ms cubic-bezier(.2,.75,.25,1),opacity 180ms ease}
+.source-reveal[data-open=true]{grid-template-rows:1fr;opacity:1}
+.source-reveal-content{min-height:0;overflow:hidden}
+.source-reveal-content>pre{margin:0}
+.source-chevron{transition:transform 220ms cubic-bezier(.2,.75,.25,1)}
+[aria-expanded=true]>.source-chevron{transform:rotate(180deg)}
+@media(prefers-reduced-motion:reduce){.source-reveal,.source-chevron{transition:none}}

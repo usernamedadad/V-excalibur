@@ -1,0 +1,55 @@
+import "fake-indexeddb/auto";
+import {beforeEach,expect,it,vi} from "vitest";
+import {workspace} from "./database";
+import {createProject,getProject,updateProject,deleteProject,getProjectHistory,restoreProjectVersion,listProjects} from "../projectApi";
+import {exportWorkspace,importWorkspace} from "./backup";
+import {sceneEditSignature} from "../diagram/planning/draftScene";
+import {commitLocalContext} from "./attachmentContext";
+import {attachmentContextRevision} from "../attachments/context";
+beforeEach(async()=>{await Promise.all(workspace.tables.map(t=>t.clear()));vi.restoreAllMocks();});
+it("stores scenes and versions locally without fetch",async()=>{
+  const network=vi.spyOn(globalThis,"fetch");const p=await createProject({name:"本地图"});
+  const updated=await updateProject(p.id,{excalidrawSource:"native",excalidrawData:{elements:[{id:"a",type:"text",text:"中文",x:4,y:8,fontFamily:5}]}});
+  expect(await getProject(p.id)).toEqual(updated);expect((await getProjectHistory(p.id)).length).toBe(2);expect(network).not.toHaveBeenCalled();
+});
+it("arbitrates simultaneous scene writes in an IndexedDB transaction",async()=>{
+  const p=await createProject();const input={expectedSceneRevision:sceneEditSignature([])};
+  const result=await Promise.allSettled([updateProject(p.id,{...input,excalidrawData:{elements:[{id:"a",version:1}]}}),updateProject(p.id,{...input,excalidrawData:{elements:[{id:"b",version:1}]}})]);
+  expect(result.filter(r=>r.status==="fulfilled")).toHaveLength(1);expect(result.filter(r=>r.status==="rejected")).toHaveLength(1);
+});
+it("rejects cancelled creation before storing anything",async()=>{await expect(createProject({}, {signal:AbortSignal.abort()})).rejects.toThrow();expect(await listProjects()).toHaveLength(0);});
+it("restores a previous scene and leaves a recovery history",async()=>{
+  const p=await createProject();await updateProject(p.id,{mermaidCode:"graph LR\nA-->B"});const version=(await getProjectHistory(p.id)).at(-1)!;
+  expect((await restoreProjectVersion(p.id,version.id)).mermaidCode).toBe("");expect(await getProjectHistory(p.id)).toHaveLength(3);
+});
+it("roundtrips complete backups and imports conflicts as copies",async()=>{
+  const p=await createProject({name:"原图"});await updateProject(p.id,{mermaidCode:"graph TD\nA-->B"});
+  await workspace.libraryItems.add({id:"personal",elements:[]});const backup=await exportWorkspace();
+  expect(JSON.stringify(backup)).not.toContain("apiKey");expect(await importWorkspace(JSON.stringify(backup))).toBe(1);
+  const projects=await listProjects();expect(projects).toHaveLength(2);expect(new Set(projects.map(p=>p.id)).size).toBe(2);
+  await deleteProject(p.id);expect(await workspace.versions.where("projectId").equals(p.id).count()).toBe(0);
+});
+it("rejects incomplete backup references without partial inserts",async()=>{
+  const p=await createProject();const backup=await exportWorkspace();backup.versions[0].projectId="missing";
+  await expect(importWorkspace(JSON.stringify(backup))).rejects.toThrow();expect(await listProjects()).toEqual([p]);
+});
+it("preserves an intentionally empty library in a backup without exporting credentials",async()=>{
+  await workspace.settings.put({id:"library-initialized",value:true});
+  await workspace.settings.put({id:"library-seed-version",value:2});
+  await workspace.settings.put({id:"model",value:{apiKey:"must-not-export"}});
+  const backup=await exportWorkspace();await workspace.settings.clear();
+  expect(JSON.stringify(backup)).not.toContain("must-not-export");
+  await importWorkspace(JSON.stringify(backup));expect(await workspace.settings.get("library-initialized")).toBeTruthy();
+  expect((await workspace.settings.get("library-seed-version"))?.value).toBe(2);
+  await importWorkspace(JSON.stringify({...backup,librarySeedVersion:1}));
+  expect((await workspace.settings.get("library-seed-version"))?.value).toBe(2);
+});
+it("commits context against content rather than overwriting newer references",async()=>{
+  const p=await createProject(),revision=await attachmentContextRevision(p);
+  await commitLocalContext(p.id,revision,{contextSources:[{id:"s",type:"file",name:"n",content:"notes"}],referenceImages:[]},new AbortController().signal);
+  await expect(commitLocalContext(p.id,revision,{contextSources:[],referenceImages:[]},new AbortController().signal)).rejects.toThrow();
+});
+it("rolls back project writes when recording a version fails",async()=>{
+  const p=await createProject();vi.spyOn(workspace.versions,"add").mockRejectedValueOnce(new Error("QuotaExceededError"));
+  await expect(updateProject(p.id,{mermaidCode:"graph TD\nA-->B"})).rejects.toThrow();expect((await getProject(p.id)).mermaidCode).toBe("");
+});

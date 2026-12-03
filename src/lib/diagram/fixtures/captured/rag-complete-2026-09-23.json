@@ -1,0 +1,309 @@
+{
+  "schemaVersion": 2,
+  "id": "diagram_939498c39a5149ee80d4",
+  "revision": 0,
+  "kind": "architecture",
+  "supportLevel": "experimental",
+  "intent": {
+    "title": "RAG 检索增强生成架构图",
+    "kind": "architecture",
+    "direction": "LR",
+    "detailLevel": "detailed",
+    "confidence": 1,
+    "userSelectedKind": true
+  },
+  "semantic": {
+    "nodes": [
+      {
+        "id": "raw_docs",
+        "kind": "datastore",
+        "label": "文档/知识库",
+        "parentId": "offline_stage",
+        "importance": "secondary",
+        "data": {}
+      },
+      {
+        "id": "parser",
+        "kind": "process",
+        "label": "文档解析",
+        "parentId": "offline_stage",
+        "importance": "secondary",
+        "data": {}
+      },
+      {
+        "id": "splitter",
+        "kind": "process",
+        "label": "文本分割",
+        "parentId": "offline_stage",
+        "importance": "secondary",
+        "data": {}
+      },
+      {
+        "id": "embedding_model",
+        "kind": "service",
+        "label": "嵌入模型",
+        "parentId": "model_services",
+        "importance": "secondary",
+        "data": {}
+      },
+      {
+        "id": "vector_db",
+        "kind": "datastore",
+        "label": "向量数据库",
+        "parentId": "storage_infra",
+        "importance": "primary",
+        "data": {}
+      },
+      {
+        "id": "user_query",
+        "kind": "input",
+        "label": "用户查询",
+        "parentId": "online_stage",
+        "importance": "primary",
+        "data": {}
+      },
+      {
+        "id": "retriever",
+        "kind": "process",
+        "label": "向量检索",
+        "parentId": "online_stage",
+        "importance": "primary",
+        "data": {}
+      },
+      {
+        "id": "post_processor",
+        "kind": "process",
+        "label": "检索后处理",
+        "parentId": "online_stage",
+        "importance": "secondary",
+        "data": {
+          "description": "含重排序、过滤等步骤"
+        }
+      },
+      {
+        "id": "context_assembler",
+        "kind": "process",
+        "label": "上下文组装",
+        "parentId": "online_stage",
+        "importance": "secondary",
+        "data": {}
+      },
+      {
+        "id": "llm",
+        "kind": "service",
+        "label": "大语言模型 (LLM)",
+        "parentId": "model_services",
+        "importance": "primary",
+        "data": {}
+      },
+      {
+        "id": "response",
+        "kind": "output",
+        "label": "生成回答",
+        "parentId": "online_stage",
+        "importance": "primary",
+        "data": {}
+      }
+    ],
+    "containers": [
+      {
+        "id": "offline_stage",
+        "kind": "zone",
+        "label": "离线索引构建",
+        "data": {}
+      },
+      {
+        "id": "online_stage",
+        "kind": "zone",
+        "label": "在线查询服务",
+        "data": {}
+      },
+      {
+        "id": "model_services",
+        "kind": "service-layer",
+        "label": "模型服务",
+        "data": {}
+      },
+      {
+        "id": "storage_infra",
+        "kind": "infrastructure",
+        "label": "存储层",
+        "data": {}
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "kind": "data",
+        "sourceId": "raw_docs",
+        "targetId": "parser",
+        "label": "原始文档",
+        "directed": true,
+        "importance": "secondary",
+        "data": {
+          "relationRole": "data"
+        }
+      },
+      {
+        "id": "e2",
+        "kind": "data",
+        "sourceId": "parser",
+        "targetId": "splitter",
+        "label": "结构化文本",
+        "directed": true,
+        "importance": "secondary",
+        "data": {
+          "relationRole": "data"
+        }
+      },
+      {
+        "id": "e3",
+        "kind": "data",
+        "sourceId": "splitter",
+        "targetId": "embedding_model",
+        "label": "文本块",
+        "directed": true,
+        "importance": "secondary",
+        "data": {
+          "relationRole": "data"
+        }
+      },
+      {
+        "id": "e4",
+        "kind": "data",
+        "sourceId": "embedding_model",
+        "targetId": "vector_db",
+        "label": "向量",
+        "directed": true,
+        "importance": "secondary",
+        "data": {
+          "relationRole": "data"
+        }
+      },
+      {
+        "id": "e5",
+        "kind": "data",
+        "sourceId": "user_query",
+        "targetId": "embedding_model",
+        "label": "查询文本",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data"
+        }
+      },
+      {
+        "id": "e6",
+        "kind": "data",
+        "sourceId": "embedding_model",
+        "targetId": "retriever",
+        "label": "查询向量",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data"
+        }
+      },
+      {
+        "id": "e7",
+        "kind": "data",
+        "sourceId": "vector_db",
+        "targetId": "retriever",
+        "label": "Top-K 相似文档",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data"
+        }
+      },
+      {
+        "id": "e8",
+        "kind": "data",
+        "sourceId": "retriever",
+        "targetId": "post_processor",
+        "label": "候选文档",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data"
+        }
+      },
+      {
+        "id": "e9",
+        "kind": "data",
+        "sourceId": "post_processor",
+        "targetId": "context_assembler",
+        "label": "重排结果",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data"
+        }
+      },
+      {
+        "id": "e10",
+        "kind": "data",
+        "sourceId": "context_assembler",
+        "targetId": "llm",
+        "label": "提示词+上下文",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data"
+        }
+      },
+      {
+        "id": "e11",
+        "kind": "data",
+        "sourceId": "llm",
+        "targetId": "response",
+        "label": "生成文本",
+        "directed": true,
+        "importance": "primary",
+        "data": {
+          "relationRole": "data"
+        }
+      }
+    ]
+  },
+  "constraints": {
+    "direction": "LR",
+    "horizontalGap": 80,
+    "verticalGap": 80,
+    "containerPadding": 40,
+    "locks": []
+  },
+  "projections": {},
+  "provenance": [
+    {
+      "id": "source_0b6ce9f4477740d28b03",
+      "type": "model",
+      "name": "deepseek-v4-pro",
+      "accessedAt": "2026-09-23T02:42:54.080Z"
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "嵌入模型同时用于离线索引和在线查询，共享同一服务实例，未区分批处理与在线推理的部署差异"
+    },
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "检索后处理包含重排序和过滤，未单独拆分为重排序模型节点"
+    },
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "用户查询与最终回答的展示界面未在图中显式表达，以 user_query 和 response 节点代表交互边界"
+    },
+    {
+      "code": "model-assumption",
+      "severity": "info",
+      "message": "向量数据库存储索引及元数据，原始文档未纳入存储层"
+    }
+  ],
+  "createdAt": "2026-09-23T02:42:54.080Z",
+  "updatedAt": "2026-09-23T02:42:54.080Z"
+}

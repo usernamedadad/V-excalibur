@@ -1,0 +1,362 @@
+{
+  "prompt": "用 Excalidraw 画一个产品功能头脑风暴白板，中心是 AI 绘图助手，周围分为输入、生成、编辑、导出四组想法。",
+  "document": {
+    "schemaVersion": 2,
+    "id": "diagram_63209446a15644bf8aab",
+    "revision": 0,
+    "kind": "mindmap",
+    "supportLevel": "experimental",
+    "intent": {
+      "title": "AI 绘图助手功能头脑风暴",
+      "kind": "mindmap",
+      "direction": "TD",
+      "detailLevel": "standard",
+      "confidence": 0.9,
+      "userSelectedKind": false
+    },
+    "semantic": {
+      "nodes": [
+        {
+          "id": "ai_assistant",
+          "kind": "root",
+          "label": "AI 绘图助手",
+          "importance": "primary"
+        },
+        {
+          "id": "input_group",
+          "kind": "category",
+          "label": "输入",
+          "importance": "primary"
+        },
+        {
+          "id": "input_natural_language",
+          "kind": "feature",
+          "label": "自然语言描述",
+          "importance": "secondary"
+        },
+        {
+          "id": "input_sketch_upload",
+          "kind": "feature",
+          "label": "草图上传",
+          "importance": "secondary"
+        },
+        {
+          "id": "input_style_reference",
+          "kind": "feature",
+          "label": "风格参考",
+          "importance": "secondary"
+        },
+        {
+          "id": "input_existing_canvas",
+          "kind": "feature",
+          "label": "现有画布导入",
+          "importance": "supporting"
+        },
+        {
+          "id": "generation_group",
+          "kind": "category",
+          "label": "生成",
+          "importance": "primary"
+        },
+        {
+          "id": "generation_text_to_sketch",
+          "kind": "feature",
+          "label": "文生草图",
+          "importance": "secondary"
+        },
+        {
+          "id": "generation_image_to_image",
+          "kind": "feature",
+          "label": "图生图",
+          "importance": "secondary"
+        },
+        {
+          "id": "generation_multi_candidates",
+          "kind": "feature",
+          "label": "多候选择",
+          "importance": "secondary"
+        },
+        {
+          "id": "generation_inpainting",
+          "kind": "feature",
+          "label": "局部重绘",
+          "importance": "supporting"
+        },
+        {
+          "id": "generation_layout_preset",
+          "kind": "feature",
+          "label": "布局预设",
+          "importance": "supporting"
+        },
+        {
+          "id": "editing_group",
+          "kind": "category",
+          "label": "编辑",
+          "importance": "primary"
+        },
+        {
+          "id": "editing_select_drag",
+          "kind": "feature",
+          "label": "选择与拖拽",
+          "importance": "secondary"
+        },
+        {
+          "id": "editing_text_annotation",
+          "kind": "feature",
+          "label": "文字标注",
+          "importance": "secondary"
+        },
+        {
+          "id": "editing_style_tune",
+          "kind": "feature",
+          "label": "样式微调",
+          "importance": "secondary"
+        },
+        {
+          "id": "editing_layer_undo",
+          "kind": "feature",
+          "label": "图层与撤销重做",
+          "importance": "supporting"
+        },
+        {
+          "id": "export_group",
+          "kind": "category",
+          "label": "导出",
+          "importance": "primary"
+        },
+        {
+          "id": "export_png_svg",
+          "kind": "feature",
+          "label": "导出 PNG/SVG",
+          "importance": "secondary"
+        },
+        {
+          "id": "export_editable_source",
+          "kind": "feature",
+          "label": "导出可编辑源文件",
+          "importance": "supporting"
+        },
+        {
+          "id": "export_share_link",
+          "kind": "feature",
+          "label": "分享协作链接",
+          "importance": "supporting"
+        },
+        {
+          "id": "export_clipboard",
+          "kind": "feature",
+          "label": "复制到剪贴板",
+          "importance": "supporting"
+        }
+      ],
+      "containers": [],
+      "edges": [
+        {
+          "id": "e_root_input",
+          "kind": "hierarchy",
+          "sourceId": "ai_assistant",
+          "targetId": "input_group",
+          "directed": true,
+          "importance": "primary"
+        },
+        {
+          "id": "e_root_generation",
+          "kind": "hierarchy",
+          "sourceId": "ai_assistant",
+          "targetId": "generation_group",
+          "directed": true,
+          "importance": "primary"
+        },
+        {
+          "id": "e_root_editing",
+          "kind": "hierarchy",
+          "sourceId": "ai_assistant",
+          "targetId": "editing_group",
+          "directed": true,
+          "importance": "primary"
+        },
+        {
+          "id": "e_root_export",
+          "kind": "hierarchy",
+          "sourceId": "ai_assistant",
+          "targetId": "export_group",
+          "directed": true,
+          "importance": "primary"
+        },
+        {
+          "id": "e_input_natural_language",
+          "kind": "hierarchy",
+          "sourceId": "input_group",
+          "targetId": "input_natural_language",
+          "directed": true,
+          "importance": "secondary"
+        },
+        {
+          "id": "e_input_sketch_upload",
+          "kind": "hierarchy",
+          "sourceId": "input_group",
+          "targetId": "input_sketch_upload",
+          "directed": true,
+          "importance": "secondary"
+        },
+        {
+          "id": "e_input_style_reference",
+          "kind": "hierarchy",
+          "sourceId": "input_group",
+          "targetId": "input_style_reference",
+          "directed": true,
+          "importance": "secondary"
+        },
+        {
+          "id": "e_input_existing_canvas",
+          "kind": "hierarchy",
+          "sourceId": "input_group",
+          "targetId": "input_existing_canvas",
+          "directed": true,
+          "importance": "supporting"
+        },
+        {
+          "id": "e_generation_text_to_sketch",
+          "kind": "hierarchy",
+          "sourceId": "generation_group",
+          "targetId": "generation_text_to_sketch",
+          "directed": true,
+          "importance": "secondary"
+        },
+        {
+          "id": "e_generation_image_to_image",
+          "kind": "hierarchy",
+          "sourceId": "generation_group",
+          "targetId": "generation_image_to_image",
+          "directed": true,
+          "importance": "secondary"
+        },
+        {
+          "id": "e_generation_multi_candidates",
+          "kind": "hierarchy",
+          "sourceId": "generation_group",
+          "targetId": "generation_multi_candidates",
+          "directed": true,
+          "importance": "secondary"
+        },
+        {
+          "id": "e_generation_inpainting",
+          "kind": "hierarchy",
+          "sourceId": "generation_group",
+          "targetId": "generation_inpainting",
+          "directed": true,
+          "importance": "supporting"
+        },
+        {
+          "id": "e_generation_layout_preset",
+          "kind": "hierarchy",
+          "sourceId": "generation_group",
+          "targetId": "generation_layout_preset",
+          "directed": true,
+          "importance": "supporting"
+        },
+        {
+          "id": "e_editing_select_drag",
+          "kind": "hierarchy",
+          "sourceId": "editing_group",
+          "targetId": "editing_select_drag",
+          "directed": true,
+          "importance": "secondary"
+        },
+        {
+          "id": "e_editing_text_annotation",
+          "kind": "hierarchy",
+          "sourceId": "editing_group",
+          "targetId": "editing_text_annotation",
+          "directed": true,
+          "importance": "secondary"
+        },
+        {
+          "id": "e_editing_style_tune",
+          "kind": "hierarchy",
+          "sourceId": "editing_group",
+          "targetId": "editing_style_tune",
+          "directed": true,
+          "importance": "secondary"
+        },
+        {
+          "id": "e_editing_layer_undo",
+          "kind": "hierarchy",
+          "sourceId": "editing_group",
+          "targetId": "editing_layer_undo",
+          "directed": true,
+          "importance": "supporting"
+        },
+        {
+          "id": "e_export_png_svg",
+          "kind": "hierarchy",
+          "sourceId": "export_group",
+          "targetId": "export_png_svg",
+          "directed": true,
+          "importance": "secondary"
+        },
+        {
+          "id": "e_export_editable_source",
+          "kind": "hierarchy",
+          "sourceId": "export_group",
+          "targetId": "export_editable_source",
+          "directed": true,
+          "importance": "supporting"
+        },
+        {
+          "id": "e_export_share_link",
+          "kind": "hierarchy",
+          "sourceId": "export_group",
+          "targetId": "export_share_link",
+          "directed": true,
+          "importance": "supporting"
+        },
+        {
+          "id": "e_export_clipboard",
+          "kind": "hierarchy",
+          "sourceId": "export_group",
+          "targetId": "export_clipboard",
+          "directed": true,
+          "importance": "supporting"
+        }
+      ]
+    },
+    "constraints": {
+      "direction": "TD",
+      "horizontalGap": 80,
+      "verticalGap": 80,
+      "containerPadding": 40,
+      "locks": []
+    },
+    "projections": {},
+    "provenance": [
+      {
+        "id": "source_79600c45ea844afab824",
+        "type": "model",
+        "name": "deepseek-v4.1-flash",
+        "accessedAt": "2026-10-06T11:08:02.314Z"
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "model-assumption",
+        "severity": "info",
+        "message": "中心主题作为根节点，四组想法作为一级分支。"
+      },
+      {
+        "code": "model-assumption",
+        "severity": "info",
+        "message": "具体功能点为常见 AI 绘图助手能力候选，未指定产品版本或技术实现。"
+      },
+      {
+        "code": "model-assumption",
+        "severity": "info",
+        "message": "导出格式与分享方式属于头脑风暴候选，不代表最终确定范围。"
+      }
+    ],
+    "createdAt": "2026-10-06T11:08:02.314Z",
+    "updatedAt": "2026-10-06T11:08:03.888Z"
+  },
+  "nativeNodeCount": 65,
+  "projectId": "proj_7485ea4c56b9452fb645"
+}

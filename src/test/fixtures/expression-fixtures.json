@@ -1,0 +1,383 @@
+{
+  "purpose": "Zero-model SDK capability checks, not model quality samples",
+  "fixtures": [
+    {
+      "id": "native-curves",
+      "scene": {
+        "action": "create",
+        "note": "受控原生能力核对，不是模型质量样本",
+        "title": "曲线能力",
+        "elements": [
+          {
+            "id": "heading-0",
+            "type": "text",
+            "x": 50,
+            "y": 35,
+            "text": "straight / null",
+            "fontSize": 20
+          },
+          {
+            "id": "wave-0",
+            "type": "line",
+            "x": 50,
+            "y": 150,
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                45,
+                -55
+              ],
+              [
+                100,
+                15
+              ],
+              [
+                155,
+                -40
+              ],
+              [
+                210,
+                5
+              ]
+            ],
+            "roundness": null,
+            "strokeColor": "#1971c2",
+            "strokeWidth": 3,
+            "roughness": 0
+          },
+          {
+            "id": "shape-0",
+            "type": "line",
+            "x": 65,
+            "y": 330,
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                60,
+                -40
+              ],
+              [
+                145,
+                -10
+              ],
+              [
+                170,
+                75
+              ],
+              [
+                90,
+                125
+              ],
+              [
+                15,
+                85
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "roundness": null,
+            "strokeColor": "#2f9e44",
+            "backgroundColor": "#d3f9d8",
+            "fillStyle": "solid",
+            "strokeWidth": 2,
+            "roughness": 0
+          },
+          {
+            "id": "heading-1",
+            "type": "text",
+            "x": 350,
+            "y": 35,
+            "text": "roundness 2",
+            "fontSize": 20
+          },
+          {
+            "id": "wave-1",
+            "type": "line",
+            "x": 350,
+            "y": 150,
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                45,
+                -55
+              ],
+              [
+                100,
+                15
+              ],
+              [
+                155,
+                -40
+              ],
+              [
+                210,
+                5
+              ]
+            ],
+            "roundness": {
+              "type": 2
+            },
+            "strokeColor": "#1971c2",
+            "strokeWidth": 3,
+            "roughness": 0
+          },
+          {
+            "id": "shape-1",
+            "type": "line",
+            "x": 365,
+            "y": 330,
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                60,
+                -40
+              ],
+              [
+                145,
+                -10
+              ],
+              [
+                170,
+                75
+              ],
+              [
+                90,
+                125
+              ],
+              [
+                15,
+                85
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "roundness": {
+              "type": 2
+            },
+            "strokeColor": "#2f9e44",
+            "backgroundColor": "#d3f9d8",
+            "fillStyle": "solid",
+            "strokeWidth": 2,
+            "roughness": 0
+          },
+          {
+            "id": "heading-2",
+            "type": "text",
+            "x": 650,
+            "y": 35,
+            "text": "roundness 3",
+            "fontSize": 20
+          },
+          {
+            "id": "wave-2",
+            "type": "line",
+            "x": 650,
+            "y": 150,
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                45,
+                -55
+              ],
+              [
+                100,
+                15
+              ],
+              [
+                155,
+                -40
+              ],
+              [
+                210,
+                5
+              ]
+            ],
+            "roundness": {
+              "type": 3
+            },
+            "strokeColor": "#1971c2",
+            "strokeWidth": 3,
+            "roughness": 0
+          },
+          {
+            "id": "shape-2",
+            "type": "line",
+            "x": 665,
+            "y": 330,
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                60,
+                -40
+              ],
+              [
+                145,
+                -10
+              ],
+              [
+                170,
+                75
+              ],
+              [
+                90,
+                125
+              ],
+              [
+                15,
+                85
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "roundness": {
+              "type": 3
+            },
+            "strokeColor": "#2f9e44",
+            "backgroundColor": "#d3f9d8",
+            "fillStyle": "solid",
+            "strokeWidth": 2,
+            "roughness": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "native-text",
+      "scene": {
+        "action": "create",
+        "note": "受控文字容纳核对，不是模型质量样本",
+        "title": "文字容纳",
+        "elements": [
+          {
+            "id": "kind-rectangle",
+            "type": "text",
+            "x": 40,
+            "y": 30,
+            "text": "rectangle",
+            "fontSize": 20
+          },
+          {
+            "id": "text-host-rectangle",
+            "type": "rectangle",
+            "x": 40,
+            "y": 120,
+            "width": 180,
+            "height": 100,
+            "label": {
+              "text": "确认请求有效",
+              "fontSize": 18
+            },
+            "backgroundColor": "#e7f5ff",
+            "fillStyle": "solid"
+          },
+          {
+            "id": "kind-ellipse",
+            "type": "text",
+            "x": 340,
+            "y": 30,
+            "text": "ellipse",
+            "fontSize": 20
+          },
+          {
+            "id": "text-host-ellipse",
+            "type": "ellipse",
+            "x": 340,
+            "y": 120,
+            "width": 180,
+            "height": 100,
+            "label": {
+              "text": "确认请求有效",
+              "fontSize": 18
+            },
+            "backgroundColor": "#e7f5ff",
+            "fillStyle": "solid"
+          },
+          {
+            "id": "kind-diamond",
+            "type": "text",
+            "x": 640,
+            "y": 30,
+            "text": "diamond",
+            "fontSize": 20
+          },
+          {
+            "id": "text-host-diamond",
+            "type": "diamond",
+            "x": 640,
+            "y": 120,
+            "width": 180,
+            "height": 100,
+            "label": {
+              "text": "确认请求有效",
+              "fontSize": 18
+            },
+            "backgroundColor": "#e7f5ff",
+            "fillStyle": "solid"
+          },
+          {
+            "id": "free-outline",
+            "type": "rectangle",
+            "x": 40,
+            "y": 340,
+            "width": 180,
+            "height": 60,
+            "strokeStyle": "dashed"
+          },
+          {
+            "id": "free-unwrapped",
+            "type": "text",
+            "x": 40,
+            "y": 340,
+            "width": 180,
+            "height": 60,
+            "text": "自由文字不会因为提供宽度就自动换行",
+            "fontSize": 18
+          },
+          {
+            "id": "manual-outline",
+            "type": "rectangle",
+            "x": 40,
+            "y": 445,
+            "width": 180,
+            "height": 100,
+            "strokeStyle": "dashed"
+          },
+          {
+            "id": "free-manual",
+            "type": "text",
+            "x": 40,
+            "y": 445,
+            "width": 180,
+            "height": 100,
+            "text": "自由文字需要\n明确的分行",
+            "fontSize": 18
+          }
+        ]
+      }
+    }
+  ]
+}
