@@ -7,7 +7,7 @@ import { guideSections } from '@/app/help/content';
 import { useLanguage } from '@/components/LanguageProvider';
 
 const repositoryUrl = process.env.NEXT_PUBLIC_GITHUB_REPOSITORY_URL?.trim()
-  || 'https://github.com/search?q=V-excalibur&type=repositories';
+  || 'https://github.com/usernamedadad/V-excalibur';
 
 function DocsMenu({ children }: { children: ReactNode }) {
   return <Menu.Portal>
