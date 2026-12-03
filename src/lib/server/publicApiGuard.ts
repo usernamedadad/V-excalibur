@@ -1,3 +1,5 @@
+import { createRequestLifetime } from './requestLifetime';
+
 const windowSeconds = 3600;
 const localCounts = new Map<string, { count: number; expires: number }>();
 const limitScript = `
@@ -56,19 +58,26 @@ export async function publicApiGuard(request: Request): Promise<Response | undef
   // An hourly shared-IP bucket would penalize unrelated campus visitors.
   const shared = pathname === '/api/experience/tasks' || pathname === '/api/experience/generate';
   if (![personal, global].every(n => Number.isSafeInteger(n) && n > 0 && n <= 100000) || global < personal) return unavailable();
+  let lifetime: ReturnType<typeof createRequestLifetime> | undefined;
   try {
+    lifetime = createRequestLifetime(request.signal, 3000);
     const bytes = new TextEncoder().encode(ip);
     const digest = await crypto.subtle.digest('SHA-256', bytes);
     const key = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
     const response = await fetch(url, { method: 'POST', redirect: 'error', cache: 'no-store',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(3000)]),
+      signal: lifetime.signal,
       body: JSON.stringify(['EVAL', limitScript, 2, `{autoflow-api}:${shared?'burst':'ip'}:${key}`, '{autoflow-api}:global',
         shared?240:personal, global, windowSeconds,...(shared?[60]:[])]) });
-    if (!response.ok) return unavailable();
+    if (!response.ok) {
+      lifetime.abort();
+      await response.body?.cancel().catch(() => {});
+      return unavailable();
+    }
     const data = await response.json();
     if (data.error || !Array.isArray(data.result) || ![0, 1].includes(data.result[0])
       || !Number.isSafeInteger(data.result[1]) || data.result[1] < 0) return unavailable();
     if (data.result[0] === 0) return blocked(data.result[1]);
   } catch { return unavailable(); }
+  finally { lifetime?.dispose(); }
 }

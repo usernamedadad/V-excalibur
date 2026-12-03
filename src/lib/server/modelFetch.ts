@@ -1,27 +1,13 @@
-import { lookup } from 'node:dns';
 import { isIP } from 'node:net';
-import type { LookupFunction } from 'node:net';
 import { Agent } from 'undici';
 import { isPrivateNetworkAddress, validateLlmBaseUrl } from './validation';
 import { experienceFreeModelId } from './experience/modelPolicy';
 import { freeOpenRouterRequest } from './experience/openRouter';
+import { publicNetworkLookup } from './publicNetworkLookup';
 
 /** The validated answers are the answers used by the socket, not a separate
  * preflight lookup that can be changed between validation and connection. */
-export const modelLookup: LookupFunction = (hostname, options, callback) => {
-  const local = process.env.NODE_ENV !== 'production' && ['localhost', '127.0.0.1', '::1'].includes(hostname);
-  lookup(hostname, { all: true, verbatim: true }, (error, addresses) => {
-    if (error) return callback(error, '', 4);
-    if (!addresses.length || !local && addresses.some(result => isPrivateNetworkAddress(result.address))) {
-      return callback(new Error('INVALID_MODEL_CONFIG'), '', 4);
-    }
-    const family = typeof options === 'number' ? options : options.family;
-    const choices = addresses.filter(result => !family || result.family === family);
-    if (!choices.length) return callback(new Error('模型地址没有可用的网络地址'), '', 4);
-    if (typeof options === 'object' && options.all) return callback(null, choices);
-    callback(null, choices[0].address, choices[0].family);
-  });
-};
+export const modelLookup = publicNetworkLookup('INVALID_MODEL_CONFIG', true);
 
 const dispatcher = new Agent({ maxOrigins: 128, connections: 4, keepAliveTimeout: 10_000,
   headersTimeout: 0, bodyTimeout: 0, connect: { lookup: modelLookup, timeout: 15_000 } });

@@ -14,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="https://v-excalibur.top"><b>在线体验 ↗</b></a> &nbsp; / &nbsp;
   <a href="#快速开始"><b>快速开始 ↗</b></a> &nbsp; / &nbsp;
   <a href="#画布演示">画布演示</a> &nbsp; / &nbsp;
   <a href="#案例">案例</a> &nbsp; / &nbsp;

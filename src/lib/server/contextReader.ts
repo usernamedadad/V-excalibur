@@ -4,6 +4,7 @@ import { createRequestLifetime } from "./requestLifetime";
 import { awaitWithSignal, readBoundedBody } from "./boundedBody";
 import { boundedReference, extractDocumentText } from './documentText';
 import { extractPageText } from './pageText';
+import { referenceDispatcher } from './referenceTransport';
 
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
@@ -68,7 +69,8 @@ export async function readReferenceUrl(value: string, signal: AbortSignal) {
       if (addresses.some(({ address }) => isPrivateNetworkAddress(address))) throw new ContextInputError("链接地址不受支持");
       response = await fetch(url, {
         redirect: "manual", headers: { "User-Agent": "AutoFlow-ContextReader/1.0" }, signal: lifetime.signal,
-      });
+        dispatcher: referenceDispatcher,
+      } as RequestInit);
       lifetime.signal.throwIfAborted();
       if (response.status < 300 || response.status >= 400) break;
       await response.body?.cancel().catch(() => {});

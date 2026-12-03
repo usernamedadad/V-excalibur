@@ -9,6 +9,17 @@ function configure() {
   vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://test.upstash.io'); vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'server-token');
   vi.stubEnv('PUBLIC_API_TRUSTED_IP_HEADER', 'x-real-ip');
 }
+it('releases a failed Redis response before disposing its deadline', async () => {
+  configure(); const cancel = vi.fn(); let signal: AbortSignal | undefined;
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+    signal = init.signal as AbortSignal;
+    return new Response(new ReadableStream({ cancel }), { status: 503 });
+  }));
+  expect((await publicApiGuard(request({ 'x-real-ip': '8.8.8.8' })))?.status).toBe(503);
+  expect(signal?.aborted).toBe(true);
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
+
 it('blocks missing production protection before work, allowing health reads and local development', async () => {
   vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('PUBLIC_API_PROTECTION', 'redis'); vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
   expect((await publicApiGuard(request()))?.status).toBe(503);
