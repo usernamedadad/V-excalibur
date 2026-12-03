@@ -65,16 +65,11 @@ https://github.com/user-attachments/assets/f3fc15cc-9425-424c-82b3-b24373602b62
 
 These examples were generated with **Qwen4-Max** and are provided for reference.
 
-| Azure AKS microservices |
-| :---: |
-| [![Azure AKS microservices](public/gallery/azure-aks.png)](public/gallery/azure-aks.png) |
-| [Editable file](public/gallery/azure-aks.excalidraw) |
-| **Web shop on Kubernetes** |
-| <a href="public/gallery/kubernetes-shop.svg"><img src="public/readme/case-kubernetes-shop.gif" alt="Web shop on Kubernetes with animated connectors" width="760" /></a> |
-| [Animated SVG](public/gallery/kubernetes-shop.svg) · [Editable file](public/gallery/kubernetes-shop.excalidraw) |
-
-| **Air-quality monitoring platform** | **Product launch mind map** |
+| Azure AKS microservices | Web shop on Kubernetes |
 | :---: | :---: |
+| <a href="public/gallery/azure-aks.png"><img src="public/gallery/azure-aks.png" alt="Azure AKS microservices" width="520" /></a> | <a href="public/gallery/kubernetes-shop.svg"><img src="public/readme/case-kubernetes-shop.gif" alt="Web shop on Kubernetes with animated connectors" width="520" /></a> |
+| [Editable file](public/gallery/azure-aks.excalidraw) | [Animated SVG](public/gallery/kubernetes-shop.svg) · [Editable file](public/gallery/kubernetes-shop.excalidraw) |
+| **Air-quality monitoring platform** | **Product launch mind map** |
 | [![Air-quality monitoring platform](public/readme/case-air-quality-platform.png)](public/gallery/air-quality-platform.png) | [![Product launch mind map](public/readme/case-release-mindmap.png)](public/gallery/release-mindmap.png) |
 | [Editable file](public/gallery/air-quality-platform.excalidraw) | [Editable file](public/gallery/release-mindmap.excalidraw) |
 | **SpongeBob · Creative drawing** | **File upload component** |

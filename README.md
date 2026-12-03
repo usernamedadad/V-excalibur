@@ -64,16 +64,11 @@ https://github.com/user-attachments/assets/f3fc15cc-9425-424c-82b3-b24373602b62
 
 案例使用 **Qwen4-Max** 测试出图，仅供效果参考。
 
-| Azure AKS 微服务架构 |
-| :---: |
-| [![Azure AKS 微服务架构](public/gallery/azure-aks.png)](public/gallery/azure-aks.png) |
-| [可编辑文件](public/gallery/azure-aks.excalidraw) |
-| **Kubernetes 网店部署** |
-| <a href="public/gallery/kubernetes-shop.svg"><img src="public/readme/case-kubernetes-shop.gif" alt="Kubernetes 网店部署：箭头流向动画" width="760" /></a> |
-| [流向动画](public/gallery/kubernetes-shop.svg) · [可编辑文件](public/gallery/kubernetes-shop.excalidraw) |
-
-| **城市空气质量监测平台** | **产品发布规划思维导图** |
+| Azure AKS 微服务架构 | Kubernetes 网店部署 |
 | :---: | :---: |
+| <a href="public/gallery/azure-aks.png"><img src="public/gallery/azure-aks.png" alt="Azure AKS 微服务架构" width="520" /></a> | <a href="public/gallery/kubernetes-shop.svg"><img src="public/readme/case-kubernetes-shop.gif" alt="Kubernetes 网店部署：箭头流向动画" width="520" /></a> |
+| [可编辑文件](public/gallery/azure-aks.excalidraw) | [流向动画](public/gallery/kubernetes-shop.svg) · [可编辑文件](public/gallery/kubernetes-shop.excalidraw) |
+| **城市空气质量监测平台** | **产品发布规划思维导图** |
 | [![城市空气质量监测平台](public/readme/case-air-quality-platform.png)](public/gallery/air-quality-platform.png) | [![产品发布规划思维导图](public/readme/case-release-mindmap.png)](public/gallery/release-mindmap.png) |
 | [可编辑文件](public/gallery/air-quality-platform.excalidraw) | [可编辑文件](public/gallery/release-mindmap.excalidraw) |
 | **海绵宝宝 · 创意绘图** | **文件上传组件** |
