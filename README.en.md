@@ -26,7 +26,7 @@ If, like me, you enjoy the **Excalidraw “game”**—drawing, experimenting, a
 
 <p align="center"><em>Now, step up your V-Excalibur game.</em></p>
 
-<p align="center"><sub>⭐ If you find it useful, a Star is welcome. So are <a href="https://github.com/usernamedadad/V-excalibur/issues/new">suggestions and bug reports</a>, and <a href="https://github.com/usernamedadad/V-excalibur/issues/new?title=Showcase">your creations</a>.</sub></p>
+<p align="center"><sub>⭐ If you find it useful, a Star is welcome. So are <a href="https://github.com/usernamedadad/V-excalibur/issues/new">suggestions and bug reports</a>, <a href="https://github.com/usernamedadad/V-excalibur/issues/new?title=Showcase">your creations</a>, and <a href="https://github.com/usernamedadad/V-excalibur/compare">improvements through a PR</a>.</sub></p>
 
 ![V-excalibur overview: freeform canvas, AI assistance, document layout, Mermaid diagrams, reusable assets, and a local workspace](public/brand/readme-overview-v3.png)
 
