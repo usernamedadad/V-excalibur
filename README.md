@@ -64,16 +64,16 @@ https://github.com/user-attachments/assets/f3fc15cc-9425-424c-82b3-b24373602b62
 
 案例使用 **Qwen4-Max** 测试出图，仅供效果参考。
 
-| Azure AKS 微服务架构 | Kubernetes 网店部署 |
-| :---: | :---: |
-| [![Azure AKS 微服务架构](public/readme/case-azure-aks.png)](public/gallery/azure-aks.png) | [![Kubernetes 网店部署](public/readme/case-kubernetes-shop.gif)](public/gallery/kubernetes-shop.svg) |
-| [可编辑文件](public/gallery/azure-aks.excalidraw) | [流向动画](public/gallery/kubernetes-shop.svg) · [可编辑文件](public/gallery/kubernetes-shop.excalidraw) |
-| **城市空气质量监测平台** | **产品发布规划思维导图** |
-| [![城市空气质量监测平台](public/readme/case-air-quality-platform.png)](public/gallery/air-quality-platform.png) | [![产品发布规划思维导图](public/readme/case-release-mindmap.png)](public/gallery/release-mindmap.png) |
-| [可编辑文件](public/gallery/air-quality-platform.excalidraw) | [可编辑文件](public/gallery/release-mindmap.excalidraw) |
-| **海绵宝宝 · 创意绘图** | **文件上传组件** |
-| [![海绵宝宝 · 创意绘图](public/readme/case-sponge-character.png)](public/templates/cases/sponge-character.png) | [![文件上传组件](public/readme/case-upload-widget.png)](public/templates/cases/upload-widget.png) |
-| [查看大图](public/templates/cases/sponge-character.png) | [查看大图](public/templates/cases/upload-widget.png) |
+<table width="100%"><tr><th align="center" width="50%">Azure AKS 微服务架构</th><th align="center" width="50%">城市空气质量监测平台</th></tr>
+<tr><td align="center" valign="middle" width="50%"><a href="public/gallery/azure-aks.png"><img alt="Azure AKS 微服务架构" src="public/readme/case-azure-aks.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/air-quality-platform.png"><img alt="城市空气质量监测平台" src="public/readme/case-air-quality-platform.png" width="480"/></a></td></tr>
+<tr><td align="center" width="50%"><a href="public/gallery/azure-aks.excalidraw">可编辑文件</a></td><td align="center" width="50%"><a href="public/gallery/air-quality-platform.excalidraw">可编辑文件</a></td></tr>
+<tr><th align="center" width="50%">海绵宝宝 · 创意绘图</th><th align="center" width="50%">Kubernetes 网店部署</th></tr>
+<tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/sponge-character.png"><img alt="海绵宝宝 · 创意绘图" src="public/readme/case-sponge-character.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/kubernetes-shop.svg"><img alt="Kubernetes 网店部署" src="public/readme/case-kubernetes-shop.gif" width="480"/></a></td></tr>
+<tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png">查看大图</a></td><td align="center" width="50%"><a href="public/gallery/kubernetes-shop.svg">流向动画</a> · <a href="public/gallery/kubernetes-shop.excalidraw">可编辑文件</a></td></tr>
+<tr><th align="center" width="50%">文件上传组件</th><th align="center" width="50%">产品发布规划思维导图</th></tr>
+<tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/upload-widget.png"><img alt="文件上传组件" src="public/readme/case-upload-widget.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/release-mindmap.png"><img alt="产品发布规划思维导图" src="public/readme/case-release-mindmap.png" width="480"/></a></td></tr>
+<tr><td align="center" width="50%"><a href="public/templates/cases/upload-widget.png">查看大图</a></td><td align="center" width="50%"><a href="public/gallery/release-mindmap.excalidraw">可编辑文件</a></td></tr>
+</table>
 
 ### 文档手绘排版
 
