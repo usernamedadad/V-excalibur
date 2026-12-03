@@ -73,6 +73,14 @@
 | [![海绵宝宝 · 创意绘图](public/readme/case-sponge-character.png)](public/templates/cases/sponge-character.png) | [![文件上传组件](public/readme/case-upload-widget.png)](public/templates/cases/upload-widget.png) |
 | [查看大图](public/templates/cases/sponge-character.png) | [查看大图](public/templates/cases/upload-widget.png) |
 
+### 文档手绘排版
+
+将 Markdown 的正文、代码和表格排成可编辑的手绘笔记。
+
+![文档手绘排版：Python 类与对象](public/readme/document-notes.png)
+
+[原始 Markdown](public/readme/document-notes.md) · [可编辑文件](public/readme/document-notes.excalidraw)
+
 <a id="快速开始"></a>
 
 ## 🚀 快速开始

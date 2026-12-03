@@ -74,6 +74,14 @@ Browse cloud platforms, development tools, interface components, and professiona
 | [![SpongeBob · Creative drawing](public/readme/case-sponge-character.png)](public/templates/cases/sponge-character.png) | [![File upload component](public/readme/case-upload-widget.png)](public/templates/cases/upload-widget.png) |
 | [Full image](public/templates/cases/sponge-character.png) | [Full image](public/templates/cases/upload-widget.png) |
 
+### Handwritten document layout
+
+Lay out Markdown text, code, and tables as editable handwritten notes.
+
+![Handwritten document layout: Python classes and objects](public/readme/document-notes.png)
+
+[Source Markdown](public/readme/document-notes.md) · [Editable file](public/readme/document-notes.excalidraw)
+
 <a id="quick-start"></a>
 
 ## 🚀 Quick start
