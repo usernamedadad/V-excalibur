@@ -65,44 +65,16 @@ https://github.com/user-attachments/assets/f3fc15cc-9425-424c-82b3-b24373602b62
 
 These examples were generated with **Qwen4-Max** and are provided for reference.
 
-<table width="100%">
-  <tr>
-    <th width="50%" align="center">Azure AKS microservices</th>
-    <th width="50%" align="center">Web shop on Kubernetes</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><a href="public/gallery/azure-aks.png"><img src="public/gallery/azure-aks.png" alt="Azure AKS microservices" width="480" /></a></td>
-    <td width="50%" align="center"><a href="public/gallery/kubernetes-shop.svg"><img src="public/readme/case-kubernetes-shop.gif" alt="Web shop on Kubernetes" width="480" /></a></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><a href="public/gallery/azure-aks.excalidraw">Editable file</a></td>
-    <td width="50%" align="center"><a href="public/gallery/kubernetes-shop.svg">Animated SVG</a> · <a href="public/gallery/kubernetes-shop.excalidraw">Editable file</a></td>
-  </tr>
-  <tr>
-    <th width="50%" align="center">Air-quality monitoring platform</th>
-    <th width="50%" align="center">Product launch mind map</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><a href="public/gallery/air-quality-platform.png"><img src="public/readme/case-air-quality-platform.png" alt="Air-quality monitoring platform" width="480" /></a></td>
-    <td width="50%" align="center"><a href="public/gallery/release-mindmap.png"><img src="public/readme/case-release-mindmap.png" alt="Product launch mind map" width="480" /></a></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><a href="public/gallery/air-quality-platform.excalidraw">Editable file</a></td>
-    <td width="50%" align="center"><a href="public/gallery/release-mindmap.excalidraw">Editable file</a></td>
-  </tr>
-  <tr>
-    <th width="50%" align="center">SpongeBob · Creative drawing</th>
-    <th width="50%" align="center">File upload component</th>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><a href="public/templates/cases/sponge-character.png"><img src="public/readme/case-sponge-character.png" alt="SpongeBob · Creative drawing" width="480" /></a></td>
-    <td width="50%" align="center"><a href="public/templates/cases/upload-widget.png"><img src="public/readme/case-upload-widget.png" alt="File upload component" width="480" /></a></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><a href="public/templates/cases/sponge-character.png">Full image</a></td>
-    <td width="50%" align="center"><a href="public/templates/cases/upload-widget.png">Full image</a></td>
-  </tr>
-</table>
+| Azure AKS microservices | Web shop on Kubernetes |
+| :---: | :---: |
+| [![Azure AKS microservices](public/readme/case-azure-aks.png)](public/gallery/azure-aks.png) | [![Web shop on Kubernetes](public/readme/case-kubernetes-shop.gif)](public/gallery/kubernetes-shop.svg) |
+| [Editable file](public/gallery/azure-aks.excalidraw) | [Animated SVG](public/gallery/kubernetes-shop.svg) · [Editable file](public/gallery/kubernetes-shop.excalidraw) |
+| **Air-quality monitoring platform** | **Product launch mind map** |
+| [![Air-quality monitoring platform](public/readme/case-air-quality-platform.png)](public/gallery/air-quality-platform.png) | [![Product launch mind map](public/readme/case-release-mindmap.png)](public/gallery/release-mindmap.png) |
+| [Editable file](public/gallery/air-quality-platform.excalidraw) | [Editable file](public/gallery/release-mindmap.excalidraw) |
+| **SpongeBob · Creative drawing** | **File upload component** |
+| [![SpongeBob · Creative drawing](public/readme/case-sponge-character.png)](public/templates/cases/sponge-character.png) | [![File upload component](public/readme/case-upload-widget.png)](public/templates/cases/upload-widget.png) |
+| [Full image](public/templates/cases/sponge-character.png) | [Full image](public/templates/cases/upload-widget.png) |
 
 ### Handwritten document layout
 
