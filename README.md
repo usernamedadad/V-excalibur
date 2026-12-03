@@ -1,7 +1,7 @@
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <img src="public/brand/v-excalibur.svg" alt="V-excalibur Logo" width="80" height="86" />
+  <img src="public/brand/v-excalibur-blue.svg" alt="V-excalibur Logo" width="80" height="86" />
 </p>
 
 <h1 align="center">V-excalibur</h1>
