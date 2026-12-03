@@ -25,7 +25,7 @@
 如果你也是一个 **Excalidraw 游戏的爱好者**，喜欢随手画、反复改，也希望 AI 能帮忙起稿和调整，欢迎试试这个项目。让 AI 画出草稿，再继续自由编辑、复用素材。
 <p align="center"><em>Now, step up your V-Excalibur game.</em></p>
 
-<p align="center"><sub>⭐ 喜欢这个项目，欢迎 <a href="https://github.com/usernamedadad/V-excalibur">Star</a>。也欢迎<a href="https://github.com/usernamedadad/V-excalibur/issues/new">提出意见、反馈问题</a>，或<a href="https://github.com/usernamedadad/V-excalibur/issues/new?title=%E4%BD%9C%E5%93%81%E5%88%86%E4%BA%AB">分享你的作品</a>。</sub></p>
+<p align="center"><sub>⭐ 喜欢这个项目，欢迎 Star。也欢迎<a href="https://github.com/usernamedadad/V-excalibur/issues/new">提出意见、反馈问题</a>，或<a href="https://github.com/usernamedadad/V-excalibur/issues/new?title=%E4%BD%9C%E5%93%81%E5%88%86%E4%BA%AB">分享你的作品</a>。</sub></p>
 
 ![V-excalibur 功能概览：自由画布、AI 辅助、文档排版、源码绘图、素材复用与本地工作区](public/brand/readme-overview-v3.png)
 
