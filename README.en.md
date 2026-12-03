@@ -57,9 +57,9 @@ Browse cloud platforms, development tools, interface components, and professiona
 
 ## Canvas walkthrough
 
-[![V-excalibur · Product film](public/readme/product-demo-cover.png)](public/showcase/product-demo.mp4)
+https://github.com/user-attachments/assets/f3fc15cc-9425-424c-82b3-b24373602b62
 
-[Watch demo](public/showcase/product-demo.mp4) · [English subtitles](public/showcase/product-demo.en.vtt) · [Guide](docs/README.md)
+[English subtitles](public/showcase/product-demo.en.vtt) · [Guide](docs/README.md)
 
 ## Examples
 
