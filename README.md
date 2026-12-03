@@ -108,6 +108,10 @@ npm run dev             # 开发服务，默认端口 3000
 npm test                # 自动测试
 npx tsc --noEmit        # 类型检查
 npm run lint            # ESLint
+
+https://github.com/user-attachments/assets/f3fc15cc-9425-424c-82b3-b24373602b62
+
+
 npm run build           # 生产构建
 ```
 
@@ -130,3 +134,4 @@ npm run build           # 生产构建
 项目代码采用 [MIT](LICENSE) 许可证。
 
 感谢 [Excalidraw](https://github.com/excalidraw/excalidraw)、[Mermaid](https://github.com/mermaid-js/mermaid) 及素材作者；也感谢 [Next AI Draw.io](https://github.com/dayuanjiang/next-ai-draw-io) 在 AI 绘图交互与素材使用上的启发，以及 [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid) 在 Mermaid 外观设计上提供的启发。第三方依赖、字体与素材保留各自许可；内置素材来源见[素材目录](public/libraries/catalog.json)与[素材许可](public/libraries/LICENSE)。
+
