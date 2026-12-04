@@ -153,7 +153,8 @@ it('carries legacy reservations into the first monthly budget and resets at Beij
   const account={...config.accounts[0],budget:CALL_COST_MICRO,expiresAt:Date.parse('2027-06-01')};
   const legacy={...config,accounts:[account]};
   await run('enqueue','u',{id:'legacy',target:'mermaid'},legacy);await run('poll','u',{id:'legacy'},legacy);
-  await run('begin','u',{id:'legacy',target:'mermaid'},legacy);await run('settle','u',{id:'legacy',outcome:'succeeded'},legacy);
+  await run('begin','u',{id:'legacy',target:'mermaid'},legacy);await run('attempt','u',{id:'legacy'},legacy);
+  await run('settle','u',{id:'legacy',outcome:'succeeded'},legacy);
   const monthly={...legacy,accounts:[{...account,budgetPeriod:'monthly'}]};
   expect(await run('status','another',{},monthly)).toHaveProperty('available',false);
   expect(Number(await redis.hget('test','spent:a:2026-10'))).toBe(CALL_COST_MICRO);
@@ -194,6 +195,7 @@ it('does not charge a queue cancellation; dispatched failures count once and ret
   expect(await run('cancel','u',{id:'cancel'})).toMatchObject({remaining:10});
   await run('enqueue','u',{id:'fail',target:'mermaid'});await run('poll','u',{id:'fail'});
   await run('begin','u',{id:'fail',target:'mermaid'});
+  await run('attempt','u',{id:'fail'});
   expect(await run('settle','u',{id:'fail',outcome:'failed'})).toMatchObject({remaining:9});
   expect(await run('settle','u',{id:'fail',outcome:'failed'})).toMatchObject({remaining:9});
   expect(Number(await redis.hget('test','spent:a'))).toBe(CALL_COST_MICRO);
@@ -270,7 +272,8 @@ it('resets personal and global counts at Beijing midnight but never resets the a
   const limited={...config,dailyRequests:2,personalDailyRequests:1,
     accounts:[{...config.accounts[0],budget:CALL_COST_MICRO,expiresAt:Date.parse('2027-01-01')}]};
   await run('enqueue','u',{id:'today',target:'mermaid'},limited);await run('poll','u',{id:'today'},limited);
-  await run('begin','u',{id:'today',target:'mermaid'},limited);await run('settle','u',{id:'today',outcome:'succeeded'},limited);
+  await run('begin','u',{id:'today',target:'mermaid'},limited);await run('attempt','u',{id:'today'},limited);
+  await run('settle','u',{id:'today',outcome:'succeeded'},limited);
   expect(await run('status','u',{},limited)).toMatchObject({dailyRequests:1,personalDailyRequests:1,remaining:0,globalRemaining:1});
   vi.setSystemTime(new Date('2026-10-16T16:00:00Z'));
   expect(await run('status','u',{},limited)).toMatchObject({dailyRequests:0,personalDailyRequests:0,remaining:1,globalRemaining:2,available:false});

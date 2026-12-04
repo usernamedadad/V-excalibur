@@ -1,0 +1,30 @@
+import type { ExperienceAccount } from './config';
+import { DEFAULT_EXPERIENCE_MODEL, DEFAULT_EXPERIENCE_PRICING, type ExperienceModel } from './models';
+
+// Stable account identity: rotating a key must never reset the lifetime ledger.
+export const ALIYUN_SHARED_ACCOUNT = 'aliyun-shared';
+export const ALIYUN_SHARED_OUTPUT_LIMIT = 16_000;
+
+export function aliyunSharedConfig(enabled: boolean) {
+  if (!enabled || process.env.ALIYUN_SHARED_ENABLED !== 'true') return undefined;
+  const apiKey = process.env.ALIYUN_SHARED_API_KEY?.trim();
+  const baseUrl = process.env.ALIYUN_SHARED_BASE_URL?.trim() || 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+  const url = new URL(baseUrl);
+  if (!apiKey || apiKey.length < 10 || apiKey.length > 4096) throw new Error('请配置阿里云共享专用 API Key');
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash
+    || !(url.hostname === 'dashscope.aliyuncs.com' || /^[a-z0-9-]+\.cn-beijing\.maas\.aliyuncs\.com$/.test(url.hostname))
+    || url.pathname !== '/compatible-mode/v1') throw new Error('阿里云共享仅支持北京百炼固定接入地址');
+  const daily = Number(process.env.ALIYUN_SHARED_DAILY_BUDGET_CNY || 20);
+  const total = Number(process.env.ALIYUN_SHARED_TOTAL_BUDGET_CNY || 200);
+  if (![daily, total].every(value => Number.isFinite(value) && value > 0)
+    || daily > 20 || total > 200) throw new Error('阿里云共享预算不能超过每日20元、累计200元');
+  const account: ExperienceAccount = {
+    id: ALIYUN_SHARED_ACCOUNT, apiKey, baseUrl: url.href, budget: Math.floor(total * 1_000_000),
+    budgetPeriod: 'total', accountGroup: ALIYUN_SHARED_ACCOUNT, expiresAt: Date.parse('2099-01-01T00:00:00Z'),
+  };
+  const model: ExperienceModel = {
+    id: DEFAULT_EXPERIENCE_MODEL, label: 'Qwen3.8-Flash', accountIds: [ALIYUN_SHARED_ACCOUNT],
+    supportsThinking: true, ...DEFAULT_EXPERIENCE_PRICING,
+  };
+  return { account, model, dailyBudget: Math.floor(daily * 1_000_000) };
+}

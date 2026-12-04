@@ -208,6 +208,7 @@ if a.op=='attempt' and t.state=='running' then
  local providerAccount=nil
  for _,entry in ipairs(cfg.accounts) do if entry.id==t.account then providerAccount=entry end end
  if not providerAccount or providerAccount.expiresAt<=now then return reply({error='体验额度已暂停'}) end
+ if t.cost>0 and day~=t.billingDay then return reply({error='请求跨日，请重新提交'}) end
  local nextSpent=nil;local nextDaily=nil
  if (t.attempts or 0)>0 then
   if day~=t.billingDay then return reply({error='请求跨日，请重新提交'}) end
@@ -244,6 +245,11 @@ if a.op=='usage' and t.state=='running' then
  return reply({state=t.state})
 end
 if a.op=='settle' and t.state=='running' then
+ -- Explicitly finished before any provider attempt: no money left the service.
+ if t.cost>0 and (t.attempts or 0)==0 and t.reserved then
+  inc(t.accountSpentField,-t.reserved);inc(t.dailySpentField,-t.reserved)
+  t.finalCost=0
+ end
  -- A free request rejected before its first upstream call used no drawing allowance.
  if t.providerLimited and (t.attempts or 0)==0 then
   if user.requestDay==t.billingDay then user.requests=math.max(0,(user.requests or 0)-1);set('u:'..a.uid,user) end

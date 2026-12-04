@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { configuredExperienceModels, DEFAULT_EXPERIENCE_PRICING } from './models';
 import { OPENROUTER_BASE_URL, openRouterFreeModels } from './openRouter';
+import { aliyunSharedConfig } from './aliyunShared';
 
 const accountSchema = z.object({id:z.string().regex(/^[a-z0-9_-]{1,32}$/),apiKey:z.string().min(10),
   baseUrl:z.string().url(), verifiedBudgetCny:z.number().positive().max(10000),expiresAt:z.string().datetime(),
@@ -34,7 +35,9 @@ export function experienceConfig() {
       accounts.push({...account,accountGroup:account.accountGroup || account.id,baseUrl:url.href,budget:Math.floor(account.verifiedBudgetCny * 1_000_000),expiresAt:Date.parse(account.expiresAt)});
     }
   }
-  const rawDaily = free ? 0 : Number(process.env.EXPERIENCE_DAILY_BUDGET_CNY || 50);
+  const aliyun = free ? aliyunSharedConfig(enabled) : undefined;
+  if (aliyun) accounts.push(aliyun.account);
+  const rawDaily = free ? (aliyun ? aliyun.dailyBudget / 1_000_000 : 0) : Number(process.env.EXPERIENCE_DAILY_BUDGET_CNY || 50);
   const dailyRequests = Number(process.env.EXPERIENCE_DAILY_REQUEST_LIMIT || 400);
   const personalDailyRequests = Number(process.env.EXPERIENCE_PERSONAL_DAILY_REQUEST_LIMIT || 15);
   const accountConcurrency = Number(process.env.EXPERIENCE_ACCOUNT_CONCURRENCY || 4);
@@ -49,7 +52,8 @@ export function experienceConfig() {
     || !Number.isSafeInteger(ipDailyRequests) || ipDailyRequests < 0 || ipDailyRequests > 10000
     || !Number.isSafeInteger(ipConcurrency) || ipConcurrency < 0 || ipConcurrency > 8) throw new Error('体验预算配置无效');
   const groups=new Set(accounts.map(account=>account.accountGroup));
-  const models = free ? openRouterFreeModels() : configuredExperienceModels(enabled, accounts.map(account => account.id));
+  const models = free ? [...openRouterFreeModels(), ...(aliyun ? [aliyun.model] : [])]
+    : configuredExperienceModels(enabled, accounts.map(account => account.id));
   return {enabled,accounts,models,dailyRequests,personalDailyRequests,accountConcurrency,ipDailyRequests,ipConcurrency,requestTimeoutMs,globalConcurrency:groups.size*accountConcurrency,
     dailyBudget:Math.floor(rawDaily * 1_000_000),cost:free ? 0 : CALL_COST_MICRO,imageCost:free ? 0 : IMAGE_CALL_COST_MICRO};
 }

@@ -13,7 +13,8 @@ import { readBoundedBody } from '@/lib/server/boundedBody';
 import { experienceIpHash } from '@/lib/server/experience/requestLimits';
 
 import { DEFAULT_EXPERIENCE_MODEL, experienceModelId, sharedModelForRequest } from '@/lib/server/experience/models';
-import { OPENROUTER_OUTPUT_LIMIT } from '@/lib/server/experience/openRouter';
+import { OPENROUTER_BASE_URL, OPENROUTER_OUTPUT_LIMIT } from '@/lib/server/experience/openRouter';
+import { ALIYUN_SHARED_ACCOUNT, ALIYUN_SHARED_OUTPUT_LIMIT } from '@/lib/server/experience/aliyunShared';
 
 export const runtime='nodejs';
 export const maxDuration=300;
@@ -34,7 +35,7 @@ export async function POST(request:Request) {
     const config=experienceConfig();
     const selection = sharedModelForRequest(config.models, parsed.data.modelId, parsed.data.target);
     if ('error' in selection) return Response.json({message:selection.error},{status:422});
-    if(parsed.data.thinking!=='default'&&(!selection.model.supportsThinking||image))
+    if(parsed.data.thinking!=='default'&&!selection.model.supportsThinking)
       return Response.json({message:'此内置模型的思考开关尚未确认，请使用默认模式。'},{status:422});
     // The native request includes locally enabled graphic-library metadata.
     // This is not model context: each actual model call retains the independent
@@ -42,8 +43,13 @@ export async function POST(request:Request) {
     const jsonLimit=parsed.data.target==='excalidraw'?1_024_000:96_000;
     const json=image ? null : z.record(z.string(),z.unknown()).safeParse(await readJsonBody(request,jsonLimit));
     if(json&&!json.success)return Response.json({message:'体验请求格式不正确'},{status:400});
-    const body=image ? await readBoundedBody(request.body,4*1024*1024+64_000,request.signal)
-      : JSON.stringify({...json?.data,reasoningEffort:parsed.data.thinking});
+    let body: BodyInit;
+    if (image) {
+      const bytes=await readBoundedBody(request.body,4*1024*1024+64_000,request.signal);
+      const form=await new Response(bytes,{headers:{'content-type':request.headers.get('content-type') || ''}}).formData();
+      form.set('reasoningEffort',parsed.data.thinking);
+      body=form;
+    } else body=JSON.stringify({...json?.data,reasoningEffort:parsed.data.thinking});
     const grant=await experienceLedger('begin',uid,{id,target:parsed.data.target,modelId:selection.model.id,ip:experienceIpHash(request)});
     dispatched=true;
     const account=config.accounts.find(account=>account.id===grant.account);
@@ -53,7 +59,9 @@ export async function POST(request:Request) {
     }
     const headers=new Headers({'Content-Type':image ? request.headers.get('content-type') || '' : 'application/json','host':request.headers.get('host') || url.host,
       'x-autoflow-model':encodeURIComponent(JSON.stringify({apiKey:account.apiKey,baseUrl:account.baseUrl,modelId:grant.modelId || DEFAULT_EXPERIENCE_MODEL,
-        ...(account.dailyCallLimit ? {maxOutputTokens:OPENROUTER_OUTPUT_LIMIT} : {})}))});
+        ...(account.baseUrl === OPENROUTER_BASE_URL ? {maxOutputTokens:OPENROUTER_OUTPUT_LIMIT}
+          : account.id === ALIYUN_SHARED_ACCOUNT ? {maxOutputTokens:ALIYUN_SHARED_OUTPUT_LIMIT} : {})}))});
+    if (image) headers.delete('content-type'); // Request supplies the rebuilt multipart boundary.
     if (request.headers.get('origin')) headers.set('origin',request.headers.get('origin')!);
     if (image && request.headers.get('accept')?.includes('text/event-stream')) headers.set('accept','text/event-stream');
     // Only these trusted handlers receive an operator key. Client credentials are never forwarded.
@@ -63,7 +71,7 @@ export async function POST(request:Request) {
     const handler=image ? imagePrepare : parsed.data.target==='excalidraw' ? nativeGenerate : mermaidGenerate;
     const response=await withExperienceModelPolicy(()=>handler(local),
       (promptTokens,completionTokens)=>experienceLedger('usage',uid,{id,promptTokens,completionTokens}).then(()=>{}),image,
-      ()=>experienceLedger('attempt',uid,{id}).then(()=>{}),account.dailyCallLimit ? selection.model.id : undefined);
+      ()=>experienceLedger('attempt',uid,{id}).then(()=>{}),account.baseUrl === OPENROUTER_BASE_URL ? selection.model.id : undefined);
     if (!response.ok || !response.body) {
       await experienceLedger('settle',uid,{id,outcome:'failed'});
       if (image) return response;

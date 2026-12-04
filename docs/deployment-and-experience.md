@@ -49,7 +49,7 @@ docker run --rm -p 7860:7860 -e PUBLIC_API_PROTECTION=single-instance v-excalibu
 
 Ultra 可在模型卡片上选择思考模式。两款内置模型均仅支持文字输入；图片转图请连接支持图片的自定义 API。免费服务可能临时限流。
 
-在服务端环境变量中填写以下配置，重启后即可在「设置 → 模型」中选择内置模型。此模式只连接固定免费型号，不使用付费账户。
+在服务端环境变量中填写以下配置，重启后即可在「设置 → 模型」中选择内置模型。默认只连接固定免费型号。
 
 ```dotenv
 EXPERIENCE_PROVIDER=openrouter-free
@@ -61,6 +61,24 @@ EXPERIENCE_COOKIE_SECRET=至少32个随机字符
 ```
 
 模型调用额度由全站共用；一张图可能需要多次调用。凭据只配置在服务端，无需让访问者填写。部署到公网时，仍需按上文配置访问保护与可信来源请求头。
+
+### 可选的阿里云共享模型
+
+在上述免费服务上添加 Qwen3.8-Flash，使用北京地域的百炼专用 API Key：
+
+```dotenv
+ALIYUN_SHARED_ENABLED=true
+ALIYUN_SHARED_API_KEY=你的_北京百炼专用_Key
+ALIYUN_SHARED_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+ALIYUN_SHARED_DAILY_BUDGET_CNY=20
+ALIYUN_SHARED_TOTAL_BUDGET_CNY=200
+```
+
+支持文字、图片输入和思考模式切换。模型需要用户主动选择；不会从免费型号自动回退到付费型号。自定义 API 的优先级保持不变。
+
+每日预算按北京时间重置，累计预算不按月重置，换 Key 也不重置。服务端在每次调用及重试前原子预扣最高费用；成功且有可靠用量时结算，已发出的失败请求或缺少用量时保留预扣；明确结束且尚未调用模型的请求退回费用预扣。预算数值可调低，上限为每日 20 元、累计 200 元；预算不足时仅停用阿里云共享，免费型号继续可用。不要删除 Redis 账本或修改固定账户标识，否则会丢失累计计数。
+
+计价使用[北京地域公开价格](https://help.aliyun.com/en/model-studio/qwen3-8-flash)，文本每百万输入/输出 Token 为 0.8/2.7 元，思考和图片按保守上限预留。服务商调整价格时应先暂停共享并更新计价。建议为专用 Key 只授权此型号，设置服务器出口 IP 白名单，并在百炼设置预算停用作为第二层保护。密钥不能使用 `NEXT_PUBLIC_` 前缀。
 
 ## 托管平台
 

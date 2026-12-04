@@ -2,18 +2,23 @@ import type { ModelThinkingMode } from './modelConfig';
 import { ULTRA_FREE_MODEL } from './shared/freeModelPresets';
 
 export const SHARED_THINKING_KEY = 'autoflow:sharedModelThinking';
+const thinkingModels = [ULTRA_FREE_MODEL, 'qwen3.8-flash'];
 export function getSharedThinkingModes(): Record<string, ModelThinkingMode> {
   try {
-    const value = JSON.parse(localStorage.getItem(SHARED_THINKING_KEY) || '{}')?.[ULTRA_FREE_MODEL];
-    return value === 'on' || value === 'none' ? { [ULTRA_FREE_MODEL]: value } : {};
+    const values = JSON.parse(localStorage.getItem(SHARED_THINKING_KEY) || '{}');
+    return Object.fromEntries(thinkingModels.filter(id => values?.[id] === 'on' || values?.[id] === 'none')
+      .map(id => [id, values[id]]));
   } catch { return {}; }
 }
 export function getSharedModelThinkingMode(modelId: string): ModelThinkingMode {
   return getSharedThinkingModes()[modelId] ?? 'default';
 }
 export function saveSharedModelThinkingMode(modelId: string, mode: ModelThinkingMode) {
-  if (modelId !== ULTRA_FREE_MODEL || !['default', 'on', 'none'].includes(mode)) {
+  if (!thinkingModels.includes(modelId) || !['default', 'on', 'none'].includes(mode)) {
     throw new Error('此内置模型的思考开关尚未确认');
   }
-  localStorage.setItem(SHARED_THINKING_KEY, JSON.stringify(mode === 'default' ? {} : { [modelId]: mode }));
+  const values = getSharedThinkingModes();
+  if (mode === 'default') delete values[modelId];
+  else values[modelId] = mode;
+  localStorage.setItem(SHARED_THINKING_KEY, JSON.stringify(values));
 }
