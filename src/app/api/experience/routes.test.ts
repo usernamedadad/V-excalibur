@@ -3,7 +3,7 @@ const mocks=vi.hoisted(()=>({ledger:vi.fn(),redis:vi.fn()}));
 vi.mock('@/lib/server/experience/ledger',()=>({experienceLedger:mocks.ledger,ExperienceError:class extends Error{}}));
 vi.mock('@/lib/server/experience/redis',()=>({redisCommand:mocks.redis}));
 import { GET as status } from './route';
-import { POST as enqueue } from './tasks/route';
+import { POST as enqueue, GET as poll } from './tasks/route';
 import { identityHash, newVisitor } from '@/lib/server/experience/identity';
 
 beforeEach(()=>{
@@ -20,7 +20,7 @@ const headers={'origin':'https://example.com','x-real-ip':'203.0.113.1','x-forwa
 it('rate limits new credentials and associates them with the server-trusted address',async()=>{
   const response=await status(new Request('https://example.com/api/experience',{headers}));
   expect(response.status).toBe(200);expect(response.headers.get('set-cookie')).toContain('HttpOnly');
-  expect(mocks.redis).toHaveBeenCalledTimes(1);
+  expect(mocks.redis).toHaveBeenCalledTimes(2);
   expect(mocks.ledger).toHaveBeenCalledWith('status',expect.any(String),{ip:identityHash('ip:203.0.113.1')});
   expect(JSON.stringify(mocks.redis.mock.calls)).not.toContain('203.0.113.1');
 });
@@ -30,7 +30,52 @@ it('uses the same network identity after a new cookie is issued',async()=>{
   await status(new Request('https://example.com/api/experience',{headers}));
   expect(mocks.ledger.mock.calls[0][1]).not.toBe(mocks.ledger.mock.calls[1][1]);
   expect(mocks.ledger.mock.calls[0][2].ip).toBe(mocks.ledger.mock.calls[1][2].ip);
-  expect(mocks.redis.mock.calls[0][0][3]).toBe(mocks.redis.mock.calls[1][0][3]);
+  expect(mocks.redis.mock.calls[0][0][3]).toBe(mocks.redis.mock.calls[2][0][3]);
+});
+
+it.each(['status','poll'])('blocks excessive signed %s reads before touching the task ledger',async endpoint=>{
+  const visitor=newVisitor(new Request('https://example.com'));
+  mocks.redis.mockResolvedValueOnce(0);
+  const path=endpoint==='status'?'/api/experience':'/api/experience/tasks?id=6f3fe204-9cb2-4e7a-8399-788e5759d7fb';
+  const response=await (endpoint==='status'?status:poll)(new Request('https://example.com'+path,
+    {headers:{...headers,cookie:visitor.cookie.split(';')[0]}}));
+  expect(response.status).toBe(429);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  expect((await response.json()).message).toContain('查询过于频繁');
+  expect(mocks.ledger).not.toHaveBeenCalled();
+  expect(mocks.redis.mock.calls[0][0].slice(-3)).toEqual([3000,120,6000]);
+});
+
+it('uses one read bucket for status and queue polling with the same signed credential',async()=>{
+  const visitor=newVisitor(new Request('https://example.com'));
+  const signedHeaders={...headers,cookie:visitor.cookie.split(';')[0]};
+  expect((await status(new Request('https://example.com/api/experience',{headers:signedHeaders}))).status).toBe(200);
+  expect((await poll(new Request('https://example.com/api/experience/tasks?id=6f3fe204-9cb2-4e7a-8399-788e5759d7fb',
+    {headers:signedHeaders}))).status).toBe(200);
+  expect(mocks.redis.mock.calls[0][0]).toEqual(mocks.redis.mock.calls[1][0]);
+});
+
+it('does not consume shared query allowance when an anonymous credential request is already blocked',async()=>{
+  mocks.redis.mockResolvedValueOnce(0);
+  const rejected=await status(new Request('https://example.com/api/experience',{headers}));
+  expect(rejected.status).toBe(429);
+  expect(mocks.redis).toHaveBeenCalledTimes(1);
+  expect(mocks.redis.mock.calls[0][0][3]).toContain(':identity:');
+  expect(mocks.ledger).not.toHaveBeenCalled();
+  const visitor=newVisitor(new Request('https://example.com'));
+  const accepted=await status(new Request('https://example.com/api/experience',
+    {headers:{...headers,cookie:visitor.cookie.split(';')[0]}}));
+  expect(accepted.status).toBe(200);
+  expect(mocks.redis.mock.calls[1][0][3]).toContain(':read:');
+});
+
+it('short-circuits queued reads when shared service is disabled without touching Redis',async()=>{
+  vi.stubEnv('EXPERIENCE_ENABLED','false');
+  const visitor=newVisitor(new Request('https://example.com'));
+  const response=await poll(new Request('https://example.com/api/experience/tasks?id=6f3fe204-9cb2-4e7a-8399-788e5759d7fb',
+    {headers:{...headers,cookie:visitor.cookie.split(';')[0]}}));
+  expect(response.status).toBe(503);
+  expect(mocks.redis).not.toHaveBeenCalled();expect(mocks.ledger).not.toHaveBeenCalled();
 });
 
 it('passes only the trusted network identity to the queue when a client supplies a forged forwarding header',async()=>{

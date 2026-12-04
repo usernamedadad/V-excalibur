@@ -40,15 +40,20 @@ end
 return 1`;
 
 /** Limit new credentials too: deleting cookies must not create an unlimited issuance endpoint. */
-export async function assertExperienceRate(request: Request, operation: 'identity' | 'enqueue') {
+export async function assertExperienceRate(request: Request, operation: 'identity' | 'enqueue' | 'read') {
   if (!experienceConfig().enabled) return;
   const ip = experienceIpHash(request);
-  const uid = operation === 'enqueue' ? visitorId(request) : undefined;
+  const uid = operation !== 'identity' ? visitorId(request) : undefined;
   if (operation === 'enqueue' && !uid) throw new ExperienceError('浏览器体验凭证已失效，请重试并允许本站 Cookie');
   const prefix = `autoflow:{experience-rate}:${operation}`;
   // The network ceiling catches floods; ordinary users have separate minute limits.
   const keys = [`${prefix}:${ip}`, ...(uid ? [`${prefix}:visitor:${identityHash(uid)}`] : [])];
+  // One queue polls at most ~50 times/minute. Leave room for status refreshes,
+  // while sharing a separate flood ceiling across campus/company exits.
+  const limits = operation === 'read' ? [3000, ...(uid ? [120] : []), 6000]
+    : [operation === 'identity' ? 60 : 120, ...(uid ? [12] : [])];
+  if (operation === 'read') keys.push(`${prefix}:global`);
   const allowed = await redisCommand<number>(['EVAL', experienceRateScript, keys.length,
-    ...keys, operation === 'identity' ? 60 : 120, ...(uid ? [12] : [])]);
-  if (allowed !== 1) throw new ExperienceError('请求提交过于频繁，请稍后再试');
+    ...keys, ...limits]);
+  if (allowed !== 1) throw new ExperienceError(operation === 'read' ? '查询过于频繁，请稍后再试' : '请求提交过于频繁，请稍后再试');
 }

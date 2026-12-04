@@ -14,6 +14,7 @@ export async function GET(request:Request) {
     if (!config.enabled) return Response.json({enabled:false,available:false,models:[]},{headers:{'Cache-Control':'no-store'}});
     let id=visitorId(request);
     if (!id) await assertExperienceRate(request, 'identity');
+    await assertExperienceRate(request, 'read');
     const visitor=id ? undefined : newVisitor(request);id ||= visitor!.id;
     const status=await experienceLedger('status',id,{ip:experienceIpHash(request)});
     const activeAccounts = config.accounts.filter(account => account.expiresAt > Date.now());
@@ -23,6 +24,6 @@ export async function GET(request:Request) {
         available:status.modelAvailability?.[id] ?? status.available}));
     return Response.json({...status,models},{headers:{'Cache-Control':'no-store',...(visitor ? {'Set-Cookie':visitor.cookie} : {})}});
   } catch(error) {
-    return requestErrorResponse(error) || Response.json({message:error instanceof ExperienceError ? error.message : '体验服务暂不可用，可使用自己的模型配置'}, {status:error instanceof ExperienceError ? 429 : 503});
+    return requestErrorResponse(error) || Response.json({message:error instanceof ExperienceError ? error.message : '体验服务暂不可用，可使用自己的模型配置'}, {status:error instanceof ExperienceError ? 429 : 503,headers:{'Cache-Control':'no-store'}});
   }
 }

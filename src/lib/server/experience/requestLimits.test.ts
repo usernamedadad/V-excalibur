@@ -84,3 +84,35 @@ it('atomically limits each browser without consuming peers allowances when that 
     vi.advanceTimersByTime(60001);expect(await run('one')).toBe(1);
   }finally{redis.close();}
 });
+
+it('keeps query buckets independent of submission and credential issuance limits',async()=>{
+  const req=request();
+  await assertExperienceRate(req,'read');await assertExperienceRate(req,'enqueue');
+  const read=mocks.redis.mock.calls[0][0],write=mocks.redis.mock.calls[1][0];
+  expect(read[2]).toBe(3);expect(read.slice(-3)).toEqual([3000,120,6000]);
+  expect(read[3]).toContain(':read:');expect(read[3]).not.toBe(write[3]);
+  expect(read[5]).toBe('autoflow:{experience-rate}:read:global');
+});
+
+it('allows ordinary queue polling and blocks abusive readers without spending peers query allowance',async()=>{
+  const redis=new LuaLedgerHarness();vi.useFakeTimers();
+  const run=(user:string,network='network')=>redis.eval(experienceRateScript,3,network,user,'global','3000','120','6000');
+  try {
+    for(let i=0;i<120;i++)expect(await run('one')).toBe(1);
+    for(let i=0;i<150;i++)expect(await run('one')).toBe(0);
+    // A different browser sharing the exit can still perform a full minute of polling.
+    for(let i=0;i<50;i++)expect(await run('two')).toBe(1);
+    vi.advanceTimersByTime(60001);expect(await run('one')).toBe(1);
+  }finally{redis.close();}
+});
+
+it('enforces both network and site query ceilings even when browser identities change',async()=>{
+  const redis=new LuaLedgerHarness();
+  try {
+    const run=(ip:string,user:string)=>redis.eval(experienceRateScript,3,ip,user,'global','2','2','3');
+    expect(await run('network-one','one')).toBe(1);expect(await run('network-one','two')).toBe(1);
+    expect(await run('network-one','new-cookie')).toBe(0);
+    expect(await run('network-two','three')).toBe(1);
+    expect(await run('network-three','four')).toBe(0);
+  }finally{redis.close();}
+});
