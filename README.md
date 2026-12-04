@@ -42,23 +42,6 @@
 
 **不配置 API，也能自由绘图、查看与导出 Mermaid 源码、排版文档、管理素材和本地项目。** AI 功能支持接入自己的 OpenAI 兼容服务或 Anthropic 官方接口。
 
-## 为什么选择 V-excalibur
-
-**把资料整理、AI 起稿、手动修改和动态演示放在同一个网页里。** 你可以让 AI 画出系统草稿，选中数据库换成素材，再切换整图风格；也可以把一篇文档直接排成保留正文、代码和表格的手绘笔记。
-
-| 你关心的事 | V-excalibur | Excalidraw 官方 MCP（开源 App / Plus） | Excalidraw 网页 AI / Plus |
-| --- | --- | --- | --- |
-| 使用流程 | 网页内对话、选区 AI 修改与手动编辑 | 在 AI 客户端中连接 MCP，用现有对话上下文绘图；可打开编辑器 | 在官方白板中生成并继续编辑 |
-| 资料处理 | 文档、图片、链接作为绘图参考；原文也能直接排成可编辑手绘笔记 | 由宿主 AI 读取资料，再调用绘图工具 | 文字生成图表，也可借助 Agent / MCP 使用外部资料 |
-| 素材与外观 | 内置与个人素材供 AI 复用；一键切换整图风格和框形 | 通过 AI 指令生成、调整画布内容 | 公共与个人素材库、画布样式编辑 |
-| Mermaid 怎么用 | 独立源码模式，可持续修改、预览、切换外观与导出 | Plus MCP 可从 Mermaid 或语义描述生成图表 | 将 Mermaid 转为可编辑的 Excalidraw 图元 |
-| 演示与交付 | 连线流向、对象动画，可导出独立播放的动画 SVG | 开源 App 支持流式绘图展示；Plus 支持演示稿与逐步显现 | Plus 支持帧演示，以及 PDF / PPTX 导出 |
-| 模型与工作区 | 免登录试用内置模型（限额）或接入自己的 API；本地项目与备份，可自行部署 | 使用宿主 AI 客户端的模型；Plus MCP 可管理云工作区 | 免费版预设 AI；Plus 支持 BYOK、云保存与团队协作 |
-
-如果你希望在画图时随时调用 AI、复用自己的素材，并把图稿继续做成笔记或动态演示，可以直接从 V-excalibur 开始。
-
-对比依据：截至 2026-12-04 的官方公开资料。[开源 MCP App](https://github.com/excalidraw/excalidraw-mcp) 与 [Plus MCP](https://plus.excalidraw.com/docs/mcp) 是不同入口，Plus 的图表与演示能力见[工具说明](https://plus.excalidraw.com/docs/mcp/tools)；网页 AI 及模型配置见[官方介绍](https://plus.excalidraw.com/ai)。
-
 ## 选哪种画布
 
 | 模式 | 适合的图与创作方式 |
@@ -100,6 +83,20 @@ https://github.com/user-attachments/assets/f3fc15cc-9425-424c-82b3-b24373602b62
 ![文档手绘排版：Python 类与对象](public/readme/document-notes.png)
 
 [原始 Markdown](public/readme/document-notes.md) · [可编辑文件](public/readme/document-notes.excalidraw)
+
+## 为什么选择 V-excalibur
+
+**换风格不用重新生成，换图标可以选中后让 AI 替换，文档能保留全文排成笔记，动画能导出后独立播放。** 这些操作都有现成入口，可以直接用上面的案例体验。
+
+| 好在哪 | V-excalibur 的具体体验 | 官方 AI / MCP 的对应方式 |
+| --- | --- | --- |
+| **整图换风格，不再花一次模型调用** | 手绘、浓彩漫画、波普、简洁、现代卡片一键切换，也能统一圆角或直角；在本地完成，继续编辑原图 | 官方画布可编辑图形样式，MCP 可按指令调整图形 |
+| **AI 改图时，直接复用你的素材** | 选中数据库，让 AI 换成素材库图标；自己的图形也能存为素材并设为 AI 优先使用，反复画同类图时直接复用 | 官方有公共与个人素材库；MCP 通过所连接的 AI 客户端调用绘图工具 |
+| **文档直接变笔记，保留全文和代码** | Markdown、源码、DOCX 可按章节排成可编辑手绘笔记，保留正文、代码、表格；这一步不需要调用 AI | 官方 AI 介绍侧重从描述或资料生成图表；MCP 由宿主 AI 理解资料后绘图 |
+| **图能动，导出后也能播放** | 播放连线流向，让对象沿路径移动、缩放或淡入淡出；导出动画 SVG 后可独立播放，用于解释过程 | 开源 MCP App 可流式展示绘图过程；Plus 支持演示稿与逐步显现 |
+| **接自己的模型，无需 Plus 订阅** | 直接配置 OpenAI 兼容服务或 Anthropic 官方 API；已确认支持的模型可切换思考模式，也有免登录限额试用入口 | 官方网页 BYOK 属于 Plus；开源 MCP App 则使用宿主客户端的模型 |
+
+对比参考官方[网页 AI 介绍](https://plus.excalidraw.com/ai)、[开源 MCP App](https://github.com/excalidraw/excalidraw-mcp) 与 [Plus MCP 工具说明](https://plus.excalidraw.com/docs/mcp/tools)，核对日期为 2026-12-04。开源 MCP App 与 Plus MCP 是不同入口。
 
 <a id="快速开始"></a>
 

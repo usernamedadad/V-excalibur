@@ -43,23 +43,6 @@ If, like me, you enjoy the **Excalidraw “game”**—drawing, experimenting, a
 
 **No API is needed for manual drawing, Mermaid source viewing and export, document layout, assets, or local projects.** AI features accept your own OpenAI-compatible service or the official Anthropic API.
 
-## Why choose V-excalibur?
-
-**Work with reference material, draft with AI, edit by hand, and animate the result in one web workspace.** Draft a system diagram, select its database and replace it with a library asset, then switch the diagram's style. Or turn a document into editable handwritten notes while preserving its text, code, and tables.
-
-| What matters to you | V-excalibur | Official Excalidraw MCP (open-source App / Plus) | Excalidraw web AI / Plus |
-| --- | --- | --- | --- |
-| Workflow | Chat, selected-element AI edits, and manual drawing in one web app | Connect an AI client and draw from its existing context; open the editor to refine | Generate and refine drawings in the official whiteboard |
-| Reference material | Draw from documents, images, and links; also lay out the original document as editable notes | The host AI reads the material and calls drawing tools | Generate diagrams from text; agents / MCP can supply external context |
-| Assets and appearance | AI reuse of built-in and personal assets; whole-diagram style and corner controls | Generate and adjust canvas content through AI instructions | Public and personal libraries, plus canvas style controls |
-| Mermaid | A dedicated source mode for editing, previewing, styling, and exporting | Plus MCP builds diagrams from Mermaid or semantic descriptions | Convert Mermaid into editable Excalidraw elements |
-| Presenting and exporting | Connector flows and object animation, with standalone animated SVG export | Streaming drawing in the open-source App; presentations and stepwise reveals in Plus | Frame presentations and PDF / PPTX export in Plus |
-| Models and workspace | Shared models with usage limits and no login, or your own API; local projects, backups, and self-hosting | Use the host AI client's model; Plus MCP can manage a cloud workspace | Preset AI in the free editor; BYOK, cloud storage, and team collaboration in Plus |
-
-Choose V-excalibur when you want AI assistance throughout drawing, reusable personal assets, and a path from a diagram to notes or an animated explainer.
-
-Sources: official public information checked on 2026-12-04. The [open-source MCP App](https://github.com/excalidraw/excalidraw-mcp) and [Plus MCP](https://plus.excalidraw.com/docs/mcp) are separate entry points. See the [Plus tool reference](https://plus.excalidraw.com/docs/mcp/tools) for diagram and presentation features, and the [official AI overview](https://plus.excalidraw.com/ai) for web AI and model configuration.
-
 ## Choose a canvas
 
 | Mode | Best suited for |
@@ -101,6 +84,20 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 ![Handwritten document layout: Python classes and objects](public/readme/document-notes.png)
 
 [Source Markdown](public/readme/document-notes.md) · [Editable file](public/readme/document-notes.excalidraw)
+
+## Why choose V-excalibur?
+
+**Switch styles without regenerating, ask AI to replace a selected icon, keep the full document in editable notes, and export animations that play on their own.** These workflows have built-in controls; try them with the examples above.
+
+| What gets easier | The V-excalibur experience | The corresponding official AI / MCP workflow |
+| --- | --- | --- |
+| **Restyle a whole diagram without another model call** | Switch between hand-drawn, comic, pop-art, clean, and modern-card presets, or change corners. Applied locally while keeping the drawing editable | The official canvas offers shape style controls; MCP can modify shapes through instructions |
+| **Reuse your assets during AI edits** | Select a database and ask AI to replace it with a library icon. Save your own shapes as assets and mark them as preferred for AI reuse | Official public and personal libraries are available; MCP drawing tools are called by the connected AI client |
+| **Turn documents into notes without losing their content** | Lay out Markdown, source files, and DOCX by section, preserving text, code, and tables as editable handwritten notes. This step needs no AI call | The official AI overview focuses on generating diagrams from descriptions or material; MCP relies on the host AI to interpret it |
+| **Keep animations when you export** | Animate connector flows and object motion, scale, or opacity. Export a standalone animated SVG to explain a process | The open-source MCP App streams drawing progress; Plus supports presentations and stepwise reveals |
+| **Use your own model without a Plus subscription** | Configure an OpenAI-compatible service or the official Anthropic API. Toggle thinking on verified models, or try shared models without login, subject to limits | Web-editor BYOK is a Plus feature; the open-source MCP App uses the host client's model |
+
+Checked on 2026-12-04 against the official [web AI overview](https://plus.excalidraw.com/ai), [open-source MCP App](https://github.com/excalidraw/excalidraw-mcp), and [Plus MCP tool reference](https://plus.excalidraw.com/docs/mcp/tools). The open-source App and Plus MCP are separate entry points.
 
 <a id="quick-start"></a>
 
