@@ -96,7 +96,7 @@ https://github.com/user-attachments/assets/f3fc15cc-9425-424c-82b3-b24373602b62
 | **图能动，导出后也能播放** | 播放连线流向，让对象沿路径移动、缩放或淡入淡出；导出动画 SVG 后可独立播放，用于解释过程 | 开源 MCP App 可流式展示绘图过程；Plus 支持演示稿与逐步显现 |
 | **接自己的模型，无需 Plus 订阅** | 直接配置 OpenAI 兼容服务或 Anthropic 官方 API；已确认支持的模型可切换思考模式，也有免登录限额试用入口 | 官方网页 BYOK 属于 Plus；开源 MCP App 则使用宿主客户端的模型 |
 
-对比参考官方[网页 AI 介绍](https://plus.excalidraw.com/ai)、[开源 MCP App](https://github.com/excalidraw/excalidraw-mcp) 与 [Plus MCP 工具说明](https://plus.excalidraw.com/docs/mcp/tools)，核对日期为 2026-12-04。开源 MCP App 与 Plus MCP 是不同入口。
+参考：[官方网页 AI](https://plus.excalidraw.com/ai) · [开源 MCP App](https://github.com/excalidraw/excalidraw-mcp) · [Plus MCP](https://plus.excalidraw.com/docs/mcp/tools)
 
 <a id="快速开始"></a>
 

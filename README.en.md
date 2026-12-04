@@ -97,7 +97,7 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 | **Keep animations when you export** | Animate connector flows and object motion, scale, or opacity. Export a standalone animated SVG to explain a process | The open-source MCP App streams drawing progress; Plus supports presentations and stepwise reveals |
 | **Use your own model without a Plus subscription** | Configure an OpenAI-compatible service or the official Anthropic API. Toggle thinking on verified models, or try shared models without login, subject to limits | Web-editor BYOK is a Plus feature; the open-source MCP App uses the host client's model |
 
-Checked on 2026-12-04 against the official [web AI overview](https://plus.excalidraw.com/ai), [open-source MCP App](https://github.com/excalidraw/excalidraw-mcp), and [Plus MCP tool reference](https://plus.excalidraw.com/docs/mcp/tools). The open-source App and Plus MCP are separate entry points.
+References: [Official web AI](https://plus.excalidraw.com/ai) · [Open-source MCP App](https://github.com/excalidraw/excalidraw-mcp) · [Plus MCP](https://plus.excalidraw.com/docs/mcp/tools)
 
 <a id="quick-start"></a>
 
