@@ -33,6 +33,7 @@ import {assertNativeMaterialIdentity} from './nativeMaterialIdentity';
 import {nativeFailure,NativeSceneFailure} from '@/lib/excalidraw/native/failure';
 import {svgMotionGuidance} from './svgMotionGuidance';
 import {nativeMotionTargets} from '@/lib/svgMotion/native';
+import {nativeFileIconPatches} from './nativeFileIconRepair';
 
 type Input = { prompt: string; intentPrompt?: string; mode: 'generate' | 'edit'; reasoningEffort: ReasoningEffort; libraryCatalogue?:boolean;materialContract?:'subjects'|'composition';nativeComposition?:NativeCompositionDocument|null;
   elements: Record<string, unknown>[]; selectedIds: string[]; conversation?: { role: 'user' | 'assistant'; content: string }[] };
@@ -207,6 +208,13 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
         throw new Error('模型没有返回可执行的修改，原画布已保留。请明确要修改的文字、节点或关系后重试。');
       const composed = draft ? checked(() => draft!.compose(design, base, repair.scope, allowedLibraryIds, note)) : undefined;
       if (composed) design = composed.design;
+      const fileIcons = nativeFileIconPatches([...design.changes.values()], base, input.intentPrompt || input.prompt, design.ids());
+      if (fileIcons.length) {
+        fileIcons.forEach(element => design.changes.set(element.id, element));
+        checked(() => design.assertComplete());
+        if (!attempt) for (let offset = 0; offset < fileIcons.length; offset += 150)
+          publish({type:'upsert',elements:fileIcons.slice(offset,offset+150)});
+      }
       const pictorial=pictorialIssues([...design.changes.values()]);
       if(pictorial.length)throw new SceneRequirementsError(`新增文字含装饰 emoji：${pictorial.slice(0,20).map(i=>`${i.id} [${i.glyphs.join(' ')}]`).join('；')}。只修正这些图案与文字：保留业务文字，把有用图案画成原生图形，普通清单可用正常标点；不要删内容或重排整张图。`);
       if (!base.length) checked(() => assertNativeGraphGeometry([...design.changes.values()]));
