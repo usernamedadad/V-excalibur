@@ -1,0 +1,34 @@
+# Import this file from the Caddyfile. In each site use: import access_logging site
+# Copy the safe_log_fields filters into the global default logger's format filter
+# too. The global block precedes snippets, so it cannot import a later snippet.
+# This also prevents reverse-proxy runtime errors from exposing model credentials.
+(safe_log_fields) {
+  request>headers delete
+  resp_headers delete
+  request>uri regexp "[?].*$" ""
+  request>remote_ip hash
+  request>client_ip hash
+  request>remote_port delete
+  referer regexp "[?].*$" ""
+}
+
+(access_logging) {
+  log {
+    output file /data/access-logs/{args[0]}.log {
+      mode 0600
+      roll_size 10MiB
+      roll_at 00:00
+      roll_keep 14
+      roll_keep_for 336h
+    }
+    format filter {
+      wrap json
+      import safe_log_fields
+    }
+  }
+  log_append <user_agent {http.request.header.User-Agent}
+  log_append <referer {http.request.header.Referer}
+  log_append content_type {http.response.header.Content-Type}
+  log_append <fetch_dest {http.request.header.Sec-Fetch-Dest}
+  log_append <rsc {http.request.header.Rsc}
+}

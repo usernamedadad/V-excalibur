@@ -96,4 +96,19 @@ ALIYUN_SHARED_TOTAL_BUDGET_CNY=200
 
 ## 更新与备份
 
+### 自建服务器访问统计
+
+阿里云实例通过 Caddy 记录完整 HTTP 请求日志，参考配置为 [caddy-access-logging.caddy](../deploy/aliyun/caddy-access-logging.caddy)。在主站及重定向站点分别导入 `access_logging site`、`access_logging www`，并将安全过滤规则复制到全局默认日志编码器，避免代理异常日志保存自定义模型请求头。应用配置前先执行 `caddy validate`，通过后使用 `caddy reload` 热加载。
+
+日志保存在 Caddy 的持久化 `/data/access-logs/` 目录，不对外开放；请求和响应头不保存，仅提取 User-Agent、去掉查询参数的来源地址及页面类型，IP 使用散列标识。日志文件权限为 `600`，每天及达到 10MiB 时滚动，每个站点最多保留 14 份滚动文件，滚动文件最长保留 14 天。低流量下仍会定时滚动，避免当前文件长期累积。
+
+统计脚本复制到服务器后，通过 SSH 执行：
+
+```bash
+/usr/libexec/platform-python /opt/v-excalibur/traffic-report.py
+/usr/libexec/platform-python /opt/v-excalibur/traffic-report.py --date 2026-12-04
+```
+
+源码为 [traffic-report.py](../scripts/traffic-report.py)。统计北京时间当天的 HTML 页面加载量、按 IP 散列与浏览器信息近似去重的访客、热门页面、来源网站、小时分布及错误路径。静态资源、接口查询、已识别爬虫和运维验证不计为页面浏览。共享网络、代理、未知爬虫会影响近似访客数；站内不刷新页面的导航可能不计入，因此这些数据不能代替精确人数、停留时间或转化率。日志只从启用后开始积累，无法补回之前的访问。
+
 更新前备份环境配置。用户图稿保存在浏览器中，迁移域名或设备前，应在「我的项目」中导出工作区备份。
