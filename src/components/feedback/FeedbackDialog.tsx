@@ -25,7 +25,7 @@ export default function FeedbackDialog({ open, onOpenChange, en }: { open: boole
   return <Dialog open={open} onOpenChange={value => { onOpenChange(value); if (!value && sent) setSent(false); }}>
     <DialogContent className="feedback-dialog">
       <DialogTitle>{text('反馈', 'Feedback')}</DialogTitle>
-      <DialogDescription className="sr-only">{text('私密反馈', 'Private feedback')}</DialogDescription>
+      <DialogDescription className="feedback-muted">{text('您的反馈仅作者可见，不会公开。', 'Your feedback is only visible to the author and will not be made public.')}</DialogDescription>
       {sent ? <div className="feedback-success" role="status"><Check size={30}/><p>{text('已收到你的反馈，谢谢。', 'Feedback received. Thank you.')}</p>
         <button className="feedback-primary" onClick={() => { onOpenChange(false); setSent(false); }}>{text('完成', 'Done')}</button></div>
         : <form onSubmit={submit} className="feedback-form">
