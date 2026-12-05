@@ -3,7 +3,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { FolderOpen, LayoutGrid, LibraryBig, Menu, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
+import { FolderOpen, LayoutGrid, LibraryBig, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Logo from '@/components/Logo';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useLanguage } from '@/components/LanguageProvider';
@@ -13,6 +14,9 @@ import { DocumentationPreview, GithubAction, WorkbenchLanguageToggle } from '@/c
 import ModelSettingsDialog, { ModelSettingsTrigger } from '@/app/settings/ModelSettingsDialog';
 import { useWorkbenchSidebar } from './workbench/useWorkbenchSidebar';
 import '@/app/workspace.css';
+import '@/components/feedback/feedback.css';
+
+const FeedbackDialog = dynamic(() => import('./feedback/FeedbackDialog'), { ssr: false });
 
 export default function AppShell({ title, children }: { title: string; children: ReactNode }) {
   const pathname = usePathname();
@@ -21,6 +25,15 @@ export default function AppShell({ title, children }: { title: string; children:
   const { collapsed, toggle } = useWorkbenchSidebar(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackEnabled, setFeedbackEnabled] = useState(false);
+  useEffect(() => {
+    if (pathname !== '/') return;
+    const controller = new AbortController();
+    void fetch('/api/feedback', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.ok ? response.json() : null).then(result => setFeedbackEnabled(result?.enabled === true)).catch(() => {});
+    return () => controller.abort();
+  }, [pathname]);
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('settings') !== 'model') return;
@@ -50,7 +63,7 @@ export default function AppShell({ title, children }: { title: string; children:
           <header>{brand(37)}</header>
           <NewProjectAction className="workbench-rail-create"/>
           {navigation()}
-          <footer><ModelSettingsTrigger/></footer>
+          <footer>{pathname === '/' && feedbackEnabled && <button className="feedback-sidebar-trigger" title={en ? 'Feedback' : '反馈'} onClick={() => setFeedbackOpen(true)}><MessageSquare size={17}/><span>{en ? 'Feedback' : '反馈'}</span></button>}<ModelSettingsTrigger/></footer>
         </aside>
       </div>
       <div className="workbench-surface">
@@ -74,6 +87,7 @@ export default function AppShell({ title, children }: { title: string; children:
             <DocumentationPreview/>
           </div>
           <div className="workbench-top-actions">
+            {pathname === '/' && feedbackEnabled && <button className="workbench-icon feedback-mobile-trigger" aria-label={en ? 'Feedback' : '反馈'} onClick={() => setFeedbackOpen(true)}><MessageSquare size={18}/></button>}
             <GithubAction/>
             <WorkbenchLanguageToggle/>
             <ThemeToggle className="workbench-theme-toggle"/>
@@ -83,5 +97,6 @@ export default function AppShell({ title, children }: { title: string; children:
         <main className={`workbench-main${pathname === '/' ? ' is-creation' : ''}`} aria-label={title}>{children}</main>
       </div>
     </div>
+    {feedbackOpen && <FeedbackDialog open onOpenChange={setFeedbackOpen} en={en}/>}
   </ModelSettingsDialog></NewProject>;
 }

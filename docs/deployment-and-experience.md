@@ -98,6 +98,14 @@ ALIYUN_SHARED_TOTAL_BUDGET_CNY=200
 
 ## 更新与备份
 
+### 私密反馈与管理页
+
+首页提供「反馈」入口，画布不增加入口。维护者在 `/admin/feedback` 登录后查看文字、截图和联系方式，切换待处理／已处理状态。列表、截图及状态更新接口均检查管理员会话，反馈不会发布到 GitHub，也没有公开列表。
+
+服务端启用 `FEEDBACK_ENABLED=true`，配置 `FEEDBACK_PASSWORD_HASH`（随机 16 字节盐的十六进制文本与 scrypt 64 字节摘要，使用冒号连接）和至少 32 字符的 `FEEDBACK_SESSION_SECRET`。登录原始密码仅由维护者保存，不能以 `NEXT_PUBLIC_` 变量提供。需要已有 Upstash Redis 和可信来源请求头配置，用于登录、提交与读取限流以及 8 小时管理员会话；退出登录会撤销会话，修改密码摘要也会使旧会话失效。
+
+将 `FEEDBACK_STORAGE_DIR=/app/feedback` 映射到持久目录，例如 `./feedback-data:/app/feedback`；容器运行用户须能写入该目录。文字与截图不放入静态资源目录。截图只接受不超过 4MB 的 PNG、JPEG、WebP，解码后缩小并重新编码为 JPEG，去除原始图片元数据。最多保存约 500 条反馈，超过 90 天的记录在下次提交时清理；迁移服务器时单独备份此目录。开发默认目录为 `.data/feedback`。
+
 ### 自建服务器访问统计
 
 阿里云实例通过 Caddy 记录完整 HTTP 请求日志，参考配置为 [caddy-access-logging.caddy](../deploy/aliyun/caddy-access-logging.caddy)。在主站及重定向站点分别导入 `access_logging site`、`access_logging www`，并将安全过滤规则复制到全局默认日志编码器，避免代理异常日志保存自定义模型请求头。应用配置前先执行 `caddy validate`，通过后使用 `caddy reload` 热加载。
