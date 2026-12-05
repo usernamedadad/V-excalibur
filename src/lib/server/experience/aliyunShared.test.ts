@@ -24,8 +24,8 @@ it('adds only Qwen with one stable lifetime account while preserving free models
   vi.stubEnv('EXPERIENCE_MODELS', '[{"id":"unapproved-paid-model"}]');
   const config = experienceConfig();
   expect(config.models).toHaveLength(3);
-  expect(config.models[0].textCost).toBe(0);
-  expect(config.models[2]).toMatchObject({ id: 'qwen3.8-flash', accountIds: [ALIYUN_SHARED_ACCOUNT], supportsThinking: true });
+  expect(config.models[1].textCost).toBe(0);
+  expect(config.models[0]).toMatchObject({ id: 'qwen3.8-flash', accountIds: [ALIYUN_SHARED_ACCOUNT], supportsThinking: true });
   expect(config.dailyBudget).toBe(20_000_000);
   expect(config.accounts[1]).toMatchObject({ id: ALIYUN_SHARED_ACCOUNT, budget: 200_000_000, budgetPeriod: 'total' });
   vi.stubEnv('ALIYUN_SHARED_API_KEY', 'another-fixture-key');
@@ -56,7 +56,7 @@ it.each([['ALIYUN_SHARED_DAILY_BUDGET_CNY', '21'], ['ALIYUN_SHARED_TOTAL_BUDGET_
 it.each(['daily', 'total'])('atomically blocks concurrent paid calls at the %s cap while free stays available', async cap => {
   const redis = new LuaLedgerHarness();
   try {
-    const config = experienceConfig(), model = config.models[2];
+    const config = experienceConfig(), model = config.models[0];
     const day = Math.floor((Date.now() + 28_800_000) / 86_400_000);
     const field = cap === 'daily' ? `daily:${day}` : `spent:${ALIYUN_SHARED_ACCOUNT}`;
     const limit = cap === 'daily' ? config.dailyBudget : config.accounts[1].budget;
@@ -77,7 +77,7 @@ it.each(['daily', 'total'])('atomically blocks concurrent paid calls at the %s c
     const status = await run('status', 'fresh');
     expect(status.available).toBe(true);
     expect(status.modelAvailability[model.id]).toBe(false);
-    expect(status.modelAvailability[config.models[0].id]).toBe(true);
+    expect(status.modelAvailability[config.models[1].id]).toBe(true);
     if (cap === 'total') {
       vi.useFakeTimers(); vi.setSystemTime(Date.now() + 32 * 86_400_000);
       expect((await run('status', 'next-month')).modelAvailability[model.id]).toBe(false);
@@ -89,7 +89,7 @@ it('blocks a first paid dispatch that crosses Beijing midnight after its reserva
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-04T15:59:59Z'));
   const redis = new LuaLedgerHarness();
   try {
-    const config = experienceConfig(), model = config.models[2];
+    const config = experienceConfig(), model = config.models[0];
     const run = async (op: string, args = {}) => JSON.parse(await redis.eval(ledgerScript, 1, 'test',
       JSON.stringify({ op, uid: 'user', ip: 'ip', config, id: 'midnight', ...args })));
     await run('enqueue', { target: 'excalidraw', model }); await run('poll');
@@ -103,7 +103,7 @@ it('blocks a first paid dispatch that crosses Beijing midnight after its reserva
 it('refunds an explicitly failed zero-attempt image once without reopening dispatched reservations', async () => {
   const redis = new LuaLedgerHarness();
   try {
-    const config = experienceConfig(), model = config.models[2];
+    const config = experienceConfig(), model = config.models[0];
     const run = async (op: string, args = {}) => JSON.parse(await redis.eval(ledgerScript, 1, 'test',
       JSON.stringify({ op, uid: 'user', ip: 'ip', config, id: 'invalid-image', ...args })));
     await run('enqueue', { target: 'image', model }); await run('poll');

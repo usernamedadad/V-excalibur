@@ -52,7 +52,7 @@ export function experienceConfig() {
     || !Number.isSafeInteger(ipDailyRequests) || ipDailyRequests < 0 || ipDailyRequests > 10000
     || !Number.isSafeInteger(ipConcurrency) || ipConcurrency < 0 || ipConcurrency > 8) throw new Error('体验预算配置无效');
   const groups=new Set(accounts.map(account=>account.accountGroup));
-  const models = free ? [...openRouterFreeModels(), ...(aliyun ? [aliyun.model] : [])]
+  const models = free ? [...(aliyun ? [aliyun.model] : []), ...openRouterFreeModels()]
     : configuredExperienceModels(enabled, accounts.map(account => account.id));
   return {enabled,accounts,models,dailyRequests,personalDailyRequests,accountConcurrency,ipDailyRequests,ipConcurrency,requestTimeoutMs,globalConcurrency:groups.size*accountConcurrency,
     dailyBudget:Math.floor(rawDaily * 1_000_000),cost:free ? 0 : CALL_COST_MICRO,imageCost:free ? 0 : IMAGE_CALL_COST_MICRO};
