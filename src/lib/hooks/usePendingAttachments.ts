@@ -16,6 +16,8 @@ import { attachmentTaskTimeoutMs } from '@/lib/attachments/taskTimeout';
 import type { ImageProgress } from '@/lib/shared/imageWorkflow';
 import type { ReasoningEffort } from '@/lib/shared/reasoning';
 import { instructionFor, finishInstruction } from '../stores/instructionStore';
+import { homeDrafts } from '../homeDraft';
+import { homeImageLaunchId } from '../attachments/homeImageLaunch';
 
 export function usePendingAttachments(options: {
   scope: string; mode: EditorMode; direction: FlowDirection; detailLevel: DiagramDetailLevel;
@@ -26,6 +28,7 @@ export function usePendingAttachments(options: {
   onContextReady?: (prompt: string, source: 'image' | 'document') => void;
   onImagesSubmitted?: (items: PendingAttachment[], batchId: string, prompt: string, signal: AbortSignal) => Promise<void>;
   onImagesSettled?: (batchId: string, status: ImageChatStatus, error?: string) => Promise<void>;
+  homeDiagramCommit?: (code: string, prompt: string, signal: AbortSignal) => Promise<void>;
 }) {
   const router = useRouter();
   const [items, setItems] = useState<PendingAttachment[]>([]);
@@ -38,7 +41,8 @@ export function usePendingAttachments(options: {
   const active = useRef<AttachmentRun | null>(null);
   const finishing = useRef(false);
   const activeImage = useRef<string | undefined>(undefined);
-  const imageBatches = useRef(new Map<string, { items: PendingAttachment[]; prompt: string }>());
+  const homeLaunchRef = useRef(false);
+  const imageBatches = useRef(new Map<string, { items: PendingAttachment[]; prompt: string; homeLaunch: boolean }>());
   const scopeRef = useRef(options.scope);
   scopeRef.current = options.scope;
   const cancel = () => {
@@ -56,6 +60,7 @@ export function usePendingAttachments(options: {
   useEffect(() => {
     setItems([]); setError("");  setRunning(false); setProgress(undefined); setNeedsConfirm(false); setDestination("new");
     imageBatches.current.clear(); activeImage.current = undefined; finishing.current = false;
+    homeLaunchRef.current = false;
     return () => { active.current?.cancel(); active.current?.dispose(); active.current = null; };
   }, [options.scope]);
   const change = (next: PendingAttachment[]) => {
@@ -79,18 +84,20 @@ export function usePendingAttachments(options: {
     try { change(appendAttachmentFiles(items, files, options.en, true)); }
     catch (failure) { setError(failure instanceof Error ? failure.message : '无法粘贴图片'); }
   };
-  const send = async (confirmed = false, selection = items, retryBatch?: string, prompt = options.prompt) => {
+  const send = async (confirmed = false, selection = items, retryBatch?: string, prompt = options.prompt, homeLaunch = homeLaunchRef.current) => {
     if (active.current) return;
     setError(""); 
     let task;
     try { task = resolveAttachmentTask(selection, prompt, options.mode); }
     catch (failure) { setError((failure as Error).message); return; }
     if (!selection.length) { options.onTextSend(); return; }
+    if (homeLaunch) homeLaunchRef.current = true;
     if (options.mode === "excalidraw" && task.kind !== "diagram" && task.kind !== 'document_layout' && !options.target) {
       setError(options.en ? "The current canvas is still loading. Please retry when it is ready." : "当前画布尚未就绪，请加载完成后再发送。");
       return;
     }
     let selected = confirmed ? destination : defaultAttachmentDestination(task, options.target, options.contextTarget);
+    if (homeLaunch && options.mode === 'mermaid' && options.homeDiagramCommit) selected = 'new';
     if (task.kind === 'auto_image' && /替换(?:当前)?画布|replace.*canvas/i.test(prompt) && options.target) selected = 'replace';
     const unavailable = destinationUnavailable(task, selected, options.target, options.en, options.contextTarget);
     if (unavailable) { setError(unavailable); return; }
@@ -101,7 +108,7 @@ export function usePendingAttachments(options: {
     active.current = run; finishing.current = false; setRunning(true); setProgress(undefined);
     const imageBatch = task.kind === 'auto_image' && options.onImagesSubmitted ? retryBatch || crypto.randomUUID() : undefined;
     if (imageBatch) {
-      imageBatches.current.set(imageBatch, { items: selection, prompt }); activeImage.current = imageBatch;
+      imageBatches.current.set(imageBatch, { items: selection, prompt, homeLaunch }); activeImage.current = imageBatch;
       setItems(selection.filter(item => !item.file?.type.startsWith('image/')));
     }
     let ticket: Awaited<ReturnType<AttachmentTarget["capture"]>> | undefined;
@@ -117,6 +124,7 @@ export function usePendingAttachments(options: {
         destination: selected, commit: ticket?.commit, contextCommit: contextTicket?.commit,
         reasoningEffort: options.reasoningEffort,
         drawingInstruction: instruction,
+        homeDiagramCommit: homeLaunch ? options.homeDiagramCommit : undefined,
         onProgress: value => { if (active.current === run && scopeRef.current === scope && !run.signal.aborted) setProgress(value); },
       });
       run.check();
@@ -127,8 +135,10 @@ export function usePendingAttachments(options: {
       setItems([]);
       if (imageBatch) await options.onImagesSettled?.(imageBatch, 'done');
       if (active.current !== run || scopeRef.current !== scope) return;
+      if (homeLaunch) { await homeDrafts.delete(homeImageLaunchId(scope));homeLaunchRef.current = false; }
       if (selected === "context" && !nextUrl && (task.kind === "diagram" || task.kind === 'auto_image')) options.onContextReady?.(task.prompt || '依据图片中的结构完善当前图表', task.kind === 'auto_image' ? 'image' : 'document');
       if (nextUrl) router.push(nextUrl);
+      return true;
     } catch (failure) {
       if (active.current !== run || scopeRef.current !== scope) return;
       const message = run.signal.aborted
@@ -150,10 +160,11 @@ export function usePendingAttachments(options: {
   try { diagramContextTask = Boolean(options.contextTarget) && resolveAttachmentTask(items, options.prompt, options.mode).kind === "diagram"; }
   catch { /* A missing image purpose is explained on send. */ }
   return { items, change, send, cancel, running, progress, error, isDragOver, drop, paste, needsConfirm, destination, setDestination, unavailableFor, diagramContextTask,
+    restoreHomeItems: (selection:PendingAttachment[]) => { homeLaunchRef.current=true;change(selection); },
     activeImageBatchId: activeImage.current,
     cancelDisabled: finishing.current || Boolean(options.target?.canCancel && !options.target.canCancel()),
     canRetryImage: (batchId: string) => imageBatches.current.has(batchId),
-    retryImage: (batchId: string) => { const batch = imageBatches.current.get(batchId); if (batch) void send(false, batch.items, batchId, batch.prompt); },
+    retryImage: (batchId: string) => { const batch = imageBatches.current.get(batchId); if (batch) void send(false, batch.items, batchId, batch.prompt, batch.homeLaunch); },
     confirm: () => send(true), dismiss: () => setNeedsConfirm(false),
     dragOver: (event: DragEvent) => { event.preventDefault(); setIsDragOver(true); },
     dragLeave: (event: DragEvent) => { event.preventDefault(); setIsDragOver(false); } };

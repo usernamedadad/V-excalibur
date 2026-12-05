@@ -55,3 +55,10 @@ it('adds recognized Mermaid structure to current conversation without creating a
   expect(contextCommit).toHaveBeenCalledWith(expect.objectContaining({contextSources:[expect.objectContaining({content:'flowchart LR\nA-->B'})]}),expect.any(AbortSignal));
   expect(createProject).not.toHaveBeenCalled();
 });
+it('commits a homepage Mermaid image to its launched project without opening another project',async()=>{
+  vi.mocked(prepareAutoImage).mockResolvedValue({kind:'diagram',mermaid_code:'flowchart LR\nA-->B',summary:'recognized'});
+  const homeDiagramCommit=vi.fn();
+  expect(await executeAttachmentTask({...task,items:[task.item],mode:'mermaid'}, {...options(),destination:'new',homeDiagramCommit})).toBe('');
+  expect(homeDiagramCommit).toHaveBeenCalledWith('flowchart LR\nA-->B',task.prompt,expect.any(AbortSignal));
+  expect(createProject).not.toHaveBeenCalled();
+});

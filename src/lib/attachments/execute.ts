@@ -20,6 +20,7 @@ export async function executeAttachmentTask(task: AttachmentTask, options: {
   destination?: AttachmentDestination;
   commit?: (prepared: PreparedImage, file: File, destination: "replace" | "insert", signal: AbortSignal) => Promise<void>;
   contextCommit?: (context: AttachmentContext, signal: AbortSignal) => Promise<void>;
+  homeDiagramCommit?: (code: string, prompt: string, signal: AbortSignal) => Promise<void>;
 } & ImageWorkflowOptions): Promise<string> {
   const { signal } = options;
   signal.throwIfAborted();
@@ -39,6 +40,10 @@ export async function executeAttachmentTask(task: AttachmentTask, options: {
     }
     if (prepared.kind === 'diagram' && task.mode === 'mermaid' && destination === 'new') {
       await validateMermaidSource(prepared.mermaid_code,'studio',signal);
+      if (options.homeDiagramCommit) {
+        await options.homeDiagramCommit(prepared.mermaid_code,task.prompt,signal);
+        return '';
+      }
       const project = await createProject({name:task.item.name,lastMode:'mermaid'},{signal});
       try { await updateProject(project.id,{mermaidCode:prepared.mermaid_code,prompt:task.prompt,startNewDraft:true},{signal}); }
       catch(error) { await deleteProject(project.id); throw error; }

@@ -2,6 +2,7 @@ import { workspace } from "./database";
 import { localId, recordVersion, requireProject, writeProject } from "./repository";
 import type { AssetRecord, ProjectRecord } from "../shared/types";
 import { switchLocalDraft } from './drafts';
+import { homeDrafts } from '../homeDraft';
 export async function localRequest(url:string,init?:RequestInit):Promise<unknown> {
   const [, , resource, encodedId, action]=url.split("/"),id=encodedId?decodeURIComponent(encodedId):"";
   const method=init?.method||"GET",signal=init?.signal||undefined;
@@ -31,11 +32,15 @@ export async function localRequest(url:string,init?:RequestInit):Promise<unknown
     if(body.direction && !["TD","LR","BT","RL"].includes(body.direction))throw new Error("方向无效");
     return writeProject(id,body,signal);
   }
-  if(method==="DELETE")return workspace.transaction("rw",workspace.projects,workspace.versions,workspace.images,async()=>{
+  if(method==="DELETE") {
+    if(id)await homeDrafts.delete(`image-launch:${id}`);
+    else await homeDrafts.where('id').startsWith('image-launch:').delete();
+    return workspace.transaction("rw",workspace.projects,workspace.versions,workspace.images,async()=>{
     signal?.throwIfAborted();
     if(id){await workspace.projects.delete(id);await workspace.versions.where("projectId").equals(id).delete();await workspace.images.where("projectId").equals(id).delete();return{id};}
     const deletedCount=await workspace.projects.count();await workspace.projects.clear();await workspace.versions.clear();await workspace.images.clear();return{deletedCount};
-  });
+    });
+  }
   const now=new Date().toISOString();
   if(body.lastMode && !["mermaid","excalidraw"].includes(body.lastMode))throw new Error("不再支持创建此格式");
   if(body.direction && !["TD","LR","BT","RL"].includes(body.direction))throw new Error("方向无效");

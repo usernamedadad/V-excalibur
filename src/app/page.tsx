@@ -13,6 +13,7 @@ import { homeDrafts, type HomeAttachment } from "@/lib/homeDraft";
 import { MAX_HOME_ATTACHMENTS } from '@/lib/attachments/inputFiles';
 import { resolveAttachmentTask } from "@/lib/attachments/task";
 import { executeAttachmentTask } from "@/lib/attachments/execute";
+import { queueHomeImageLaunch } from '@/lib/attachments/homeImageLaunch';
 import { createAttachmentRun, type AttachmentRun } from "@/lib/attachments/run";
 import { useLanguage, type Locale } from "@/components/LanguageProvider";
 import { createProject, type EditorMode } from "@/lib/projectApi";
@@ -155,7 +156,9 @@ export default function HomePage() {
       run.check();
       await homeDrafts.put({ id: draftId.current, prompt: nextPrompt, mode, direction, detailLevel, attachments });
       run.check();
-      let destination = await executeAttachmentTask(task, { signal: run.signal, direction, detailLevel, reasoningEffort, drawingInstruction: instruction,
+      let destination = task.kind === 'auto_image'
+        ? await queueHomeImageLaunch({id:draftId.current,prompt:nextPrompt,mode,direction,detailLevel,attachments},run.signal,instruction)
+        : await executeAttachmentTask(task, { signal: run.signal, direction, detailLevel, reasoningEffort, drawingInstruction: instruction,
         onProgress: value => { if (activeTask.current === run && !run.signal.aborted) setAttachmentProgress(value); } });
       run.check();
       await draftQueue.current;

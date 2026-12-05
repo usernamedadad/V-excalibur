@@ -11,6 +11,7 @@ export interface HomeDraft {
   direction: FlowDirection;
   detailLevel?: DiagramDetailLevel;
   attachments: HomeAttachment[];
+  imageLaunchState?: 'queued' | 'started';
 }
 const database = new Dexie("AutoFlowHomeDrafts") as Dexie & { drafts: Table<HomeDraft, string> };
 database.version(1).stores({ drafts: "id" });

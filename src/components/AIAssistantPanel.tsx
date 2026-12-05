@@ -16,6 +16,7 @@ import type { EditorMode, FlowDirection } from "@/lib/shared/types";
 import type { ReasoningEffort } from "@/lib/shared/reasoning";
 import HomeAttachments from "@/components/HomeAttachments";
 import { usePendingAttachments } from "@/lib/hooks/usePendingAttachments";
+import { useHomeImageLaunch } from '@/lib/hooks/useHomeImageLaunch';
 import type { AttachmentTarget } from "@/lib/attachments/destination";
 import AttachmentDestinationPicker from "@/components/attachments/AttachmentDestinationPicker";
 import { useAttachmentContextTarget } from "@/lib/hooks/useAttachmentContextTarget";
@@ -39,6 +40,7 @@ export interface AIAssistantPanelProps {
   direction: FlowDirection;
   canvasHasContent: boolean;
   attachmentTarget?: AttachmentTarget;
+  homeDiagramCommit?: (code: string, prompt: string, signal: AbortSignal) => Promise<void>;
   fileInputId: string;
   fontFamily?: string;
   messages?: ChatMessage[];
@@ -125,6 +127,7 @@ export default function AIAssistantPanel(props: AIAssistantPanelProps) {
     reasoningEffort: props.reasoningEffort,
     en: locale === "en", onTextSend: props.onSendMessage, target: props.attachmentTarget, contextTarget,
     onImagesSubmitted: imageChat.submitted, onImagesSettled: imageChat.settled,
+    homeDiagramCommit: props.homeDiagramCommit,
     onContextReady: (prompt, source) => {
       if (source !== 'image' && !inputValue.trim()) handleInputChange(prompt);
       const content = locale === "en" ? "References saved to this project." : "资料已保存到当前项目。";
@@ -132,6 +135,10 @@ export default function AIAssistantPanel(props: AIAssistantPanelProps) {
       else addMessage({ role: "assistant", content });
       setFocusRequest(value => value + 1);
     } });
+  useHomeImageLaunch({projectId:props.projectId,
+    ready:!props.disabled && Boolean(contextTarget) && (props.mode==='mermaid' ? Boolean(props.homeDiagramCommit) : Boolean(props.attachmentTarget)),
+    restore:pending.restoreHomeItems,restorePrompt:handleInputChange,
+    send:(items,prompt)=>pending.send(false,items,undefined,prompt,true)});
   const isUploadLoading = pending.running;
   const isDragOver = pending.isDragOver;
   const composerBusy = isChatLoading || pending.running || !contextTarget || Boolean(props.disabled);

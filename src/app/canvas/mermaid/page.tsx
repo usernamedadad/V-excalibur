@@ -2,6 +2,7 @@
 import { modelFetch } from "@/lib/modelConfig";
 import { generationResponseError } from '@/lib/generationResponseError';
 import { getProject } from '@/lib/projectApi';
+import { commitHomeMermaidImage } from '@/lib/local/attachmentImage';
 
 import { supportsMermaidDirection, withMermaidDirection, mermaidSourceDirection } from "@/lib/mermaidDirection";
 import DirectionSelector from "@/components/DirectionSelector";
@@ -308,6 +309,11 @@ function MermaidContent() {
           <AIAssistantPanel
             projectId={projectId}
             mode="mermaid"
+            disabled={!projectLoaded}
+            homeDiagramCommit={async(code,prompt,signal)=>{
+              const updated=await commitHomeMermaidImage(projectId,code,prompt,signal);
+              setMermaidCode(updated.mermaidCode || '');
+            }}
             reasoningEffort={reasoningEffort}
             direction={direction}
             canvasHasContent={Boolean(mermaidCode.trim())}

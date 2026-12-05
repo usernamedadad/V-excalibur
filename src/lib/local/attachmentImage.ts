@@ -26,3 +26,17 @@ export async function commitPreparedImage(id:string,expected:string,prepared:Pre
     await workspace.projects.put(updated);await recordVersion(updated,"user","附件修改");signal.throwIfAborted();return updated;
   });
 }
+
+/** Homepage image handoff owns a blank Mermaid project; never replace a user's later drawing. */
+export async function commitHomeMermaidImage(id:string,code:string,prompt:string,signal:AbortSignal) {
+  signal.throwIfAborted();
+  return workspace.transaction('rw',workspace.projects,workspace.versions,async()=>{
+    const current=await requireProject(id);
+    if(current.lastMode!=='mermaid'||current.mermaidCode?.trim()||current.excalidrawData?.elements?.length)
+      throw new Error('画布已改变，图片结果未覆盖当前内容。');
+    signal.throwIfAborted();
+    const updated={...current,mermaidCode:code,prompt,updatedAt:new Date().toISOString()};
+    await workspace.projects.put(updated);await recordVersion(updated,'ai','图片重绘');
+    signal.throwIfAborted();return updated;
+  });
+}
