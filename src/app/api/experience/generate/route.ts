@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { withExperienceModelPolicy } from '@/lib/server/experience/modelPolicy';
 import { readBoundedBody } from '@/lib/server/boundedBody';
 import { experienceIpHash } from '@/lib/server/experience/requestLimits';
+import { generationFailure, interruptionFailure, recordGenerationFailure, type GenerationFailure } from '@/lib/server/experience/diagnostics';
 
 import { DEFAULT_EXPERIENCE_MODEL, experienceModelId, sharedModelForRequest } from '@/lib/server/experience/models';
 import { OPENROUTER_BASE_URL, OPENROUTER_OUTPUT_LIMIT } from '@/lib/server/experience/openRouter';
@@ -22,6 +23,12 @@ const taskSchema=z.object({id:z.string().uuid(),target:z.enum(['excalidraw','mer
   thinking:z.enum(['default','on','none']).default('default')});
 export async function POST(request:Request) {
   let dispatched=false, uid='', id='';
+  const startedAt=Date.now();
+  let modelId='', target='';
+  const settle=async(outcome:'succeeded'|'failed'|'cancelled',detail?:GenerationFailure)=>{
+    await experienceLedger('settle',uid,{id,outcome});
+    if(outcome!=='succeeded') await recordGenerationFailure({taskId:id,modelId,target,outcome},detail || {category:'internal_error',stage:'request'},startedAt);
+  };
   try {
     assertLocalRequest(request);
     uid=visitorId(request) || '';
@@ -35,6 +42,7 @@ export async function POST(request:Request) {
     const config=experienceConfig();
     const selection = sharedModelForRequest(config.models, parsed.data.modelId, parsed.data.target);
     if ('error' in selection) return Response.json({message:selection.error},{status:422});
+    modelId=selection.model.id;target=parsed.data.target;
     if(parsed.data.thinking!=='default'&&!selection.model.supportsThinking)
       return Response.json({message:'此内置模型的思考开关尚未确认，请使用默认模式。'},{status:422});
     // The native request includes locally enabled graphic-library metadata.
@@ -73,18 +81,21 @@ export async function POST(request:Request) {
       (promptTokens,completionTokens)=>experienceLedger('usage',uid,{id,promptTokens,completionTokens}).then(()=>{}),image,
       ()=>experienceLedger('attempt',uid,{id}).then(()=>{}),account.baseUrl === OPENROUTER_BASE_URL ? selection.model.id : undefined);
     if (!response.ok || !response.body) {
-      await experienceLedger('settle',uid,{id,outcome:'failed'});
+      const problem=await response.clone().json().catch(()=>null);
+      const detail=signal.aborted ? interruptionFailure(signal,'generating') : generationFailure(problem,'request',response.status);
+      await settle(detail.category==='cancelled'?'cancelled':'failed',detail);
       if (image) return response;
       return Response.json({message:'本次体验生成未完成，已发送的模型请求仍计入今日限额，请稍后重试或配置自己的模型'},{status:response.status>=400 ? response.status : 502});
     }
     if (image && !response.headers.get('content-type')?.includes('text/event-stream')) {
-      await experienceLedger('settle',uid,{id,outcome:signal.aborted ? 'cancelled' : 'succeeded'});
+      const detail=signal.aborted ? interruptionFailure(signal,'generating') : undefined;
+      await settle(detail ? detail.category==='timeout'?'failed':'cancelled' : 'succeeded',detail);
       return response;
     }
-    const observed=meteredStream(response.body,signal,outcome=>experienceLedger('settle',uid,{id,outcome}).then(()=>{}));
+    const observed=meteredStream(response.body,signal,settle);
     return new Response(observed,{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'}});
   } catch(error) {
-    if (dispatched) await experienceLedger('settle',uid,{id,outcome:request.signal.aborted ? 'cancelled' : 'failed'}).catch(()=>{});
+    if (dispatched) await settle(request.signal.aborted ? 'cancelled' : 'failed',request.signal.aborted ? interruptionFailure(request.signal,'request') : generationFailure(error)).catch(()=>{});
     return requestErrorResponse(error) || Response.json({message:error instanceof ExperienceError ? error.message : '体验服务暂不可用，原图已保留'}, {status:error instanceof ExperienceError ? 429 : 503});
   }
 }

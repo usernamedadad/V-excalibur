@@ -309,7 +309,7 @@ it('settles streamed errors once and never confuses model reasoning with a compl
   const settle=vi.fn().mockResolvedValue(undefined);
   const source=new Response('data: {"type":"reasoning-delta","text":"complete"}\n\ndata: {"type":"error","message":"failed"}\n\n').body!;
   await new Response(meteredStream(source,new AbortController().signal,settle)).text();
-  expect(settle).toHaveBeenCalledExactlyOnceWith('failed');
+  expect(settle).toHaveBeenCalledExactlyOnceWith('failed',{category:'internal_error',stage:'generating'});
 });
 
 it('binds a model and account to the lease and settles at the chosen model rate', async () => {

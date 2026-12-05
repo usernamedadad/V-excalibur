@@ -1,0 +1,54 @@
+import { getRedisClient } from '@/lib/redis';
+
+const stages = ['request', 'reading', 'generating', 'reviewing', 'refining', 'assembling', 'saving', 'material', 'format', 'render', 'save', 'stream', 'content', 'presentation', 'expression'] as const;
+const categories = ['unsupported_image', 'invalid_image', 'model_output', 'provider_auth', 'provider_rate_limit', 'provider_error', 'timeout', 'connection_error', 'stream_interrupted', 'invalid_stream', 'cancelled', 'internal_error'] as const;
+export type GenerationStage = typeof stages[number];
+export interface GenerationFailure {
+  category: typeof categories[number];
+  stage: GenerationStage;
+  status?: number;
+}
+export function generationStage(value: unknown, fallback: GenerationStage): GenerationStage {
+  return stages.includes(value as GenerationStage) ? value as GenerationStage : fallback;
+}
+
+/** Classify in memory; never retain provider messages, prompts or diagnostic reasons. */
+export function generationFailure(value: unknown, stage: GenerationStage = 'request', status?: number): GenerationFailure {
+  const event = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const message = value instanceof Error ? value.message : typeof event.message === 'string' ? event.message : '';
+  const diagnostic = event.diagnostic && typeof event.diagnostic === 'object' ? event.diagnostic as Record<string, unknown> : {};
+  stage = generationStage(diagnostic.stage, stage);
+  const code = typeof event.status === 'number' ? event.status : status;
+  let category: GenerationFailure['category'] = 'internal_error';
+  if (value instanceof Error && value.name === 'TimeoutError' || /超时|timeout|timed out/i.test(message)) category = 'timeout';
+  else if (/暂不适合重绘/.test(message)) category = 'unsupported_image';
+  else if (/不支持图片输入|图片无法读取|有效图片|图片格式|图片.*4MB/.test(message)) category = 'invalid_image';
+  else if (code === 401 || code === 403 || /密钥无效|密钥.*过期|HTTP (401|403)/.test(message)) category = 'provider_auth';
+  else if (code === 429 || /模型服务繁忙|HTTP 429/.test(message)) category = 'provider_rate_limit';
+  else if (/图形数据不完整|模型未完整输出|模型输出被截断|未能生成有效的 Mermaid|图形结构|连线布局|素材.*不匹配|不可用的素材/.test(message) || ['material', 'format', 'render'].includes(stage)) category = 'model_output';
+  else if (/连接提前结束/.test(message)) category = 'stream_interrupted';
+  else if (/fetch failed|connect|ECONN|ENOTFOUND|网络|连接失败/i.test(message)) category = 'connection_error';
+  else if (/模型.*失败|模型未能|HTTP \d{3}/.test(message) || code && code >= 500) category = 'provider_error';
+  return { category, stage, ...(code && Number.isInteger(code) && code >= 100 && code <= 599 ? { status: code } : {}) };
+}
+
+export function interruptionFailure(signal: AbortSignal, stage: GenerationStage): GenerationFailure {
+  return { category: signal.reason instanceof Error && signal.reason.name === 'TimeoutError' ? 'timeout' : 'cancelled', stage };
+}
+
+/** One bounded record per dispatched task, private Redis only, expires after 14 days. */
+export async function recordGenerationFailure(task: { taskId: string; modelId: string; target: string; outcome: string }, detail: GenerationFailure, startedAt: number) {
+  try {
+    if (!/^[a-f0-9-]{36}$/i.test(task.taskId) || !/^[a-zA-Z0-9/_.:-]{1,120}$/.test(task.modelId)) return;
+    if (!['excalidraw', 'mermaid', 'image'].includes(task.target) || !['failed', 'cancelled'].includes(task.outcome)) return;
+    const now = Date.now();
+    const record = { taskId: task.taskId, modelId: task.modelId, target: task.target, outcome: task.outcome,
+      category: categories.includes(detail.category) ? detail.category : 'internal_error', stage: generationStage(detail.stage, 'request'),
+      ...(detail.status && Number.isInteger(detail.status) && detail.status >= 100 && detail.status <= 599 ? { status: detail.status } : {}),
+      elapsedMs: Math.max(0, Math.min(3_600_000, Math.round(now - startedAt))), at: new Date(now).toISOString() };
+    await getRedisClient().set(`autoflow:experience:diagnostic:v1:${task.taskId}`, JSON.stringify(record), { ex: 14 * 86400, nx: true });
+  } catch {
+    // Diagnostics must never change generation/accounting outcomes. No raw errors in logs.
+    console.warn('[generation-diagnostic] write_failed');
+  }
+}

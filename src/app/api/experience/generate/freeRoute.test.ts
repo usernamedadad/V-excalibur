@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 const mocks=vi.hoisted(()=>({ledger:vi.fn(),handler:vi.fn()}));
+vi.mock('@/lib/redis',()=>({getRedisClient:()=>({set:vi.fn().mockResolvedValue('OK')})}));
 vi.mock('@/lib/server/experience/ledger',()=>({experienceLedger:mocks.ledger,ExperienceError:class extends Error{}}));
 vi.mock('@/lib/server/experience/identity',()=>({visitorId:()=> 'browser'}));
 vi.mock('@/lib/server/experience/requestLimits',()=>({experienceIpHash:()=> 'hashed-network'}));

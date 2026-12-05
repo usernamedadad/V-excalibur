@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-const mocks=vi.hoisted(()=>({ledger:vi.fn(),image:vi.fn(),native:vi.fn(),mermaid:vi.fn(),timeoutMs:300000,models:[
+const mocks=vi.hoisted(()=>({ledger:vi.fn(),diagnosticSet:vi.fn(),image:vi.fn(),native:vi.fn(),mermaid:vi.fn(),timeoutMs:300000,models:[
   {id:'qwen3.8-flash',label:'Qwen3.8-Flash',imageCost:2200000},
   {id:'qwen-fixture',label:'Qwen fixture',accountIds:['a']},
 ]}));
+vi.mock('@/lib/redis',()=>({getRedisClient:()=>({set:mocks.diagnosticSet})}));
 vi.mock('@/lib/server/experience/ledger',()=>({experienceLedger:mocks.ledger,ExperienceError:class extends Error{}}));
 vi.mock('@/lib/server/experience/identity',()=>({visitorId:()=> 'browser'}));
 vi.mock('@/lib/server/experience/requestLimits',()=>({experienceIpHash:()=> 'hashed-network'}));
@@ -20,6 +21,19 @@ const request=()=>{
     method:'POST',body:form,headers:{origin:'https://example.com','x-autoflow-model':'untrusted-client-value'},
   });
 };
+it.each([false,true])('records private failure metadata for image responses (stream=%s)',async stream=>{
+  mocks.ledger.mockResolvedValue({account:'a',modelId:'qwen3.8-flash'});
+  const message='这张图片暂不适合重绘为可编辑图形；private-prompt operator-secret';
+  mocks.image.mockResolvedValue(stream ? new Response(`data: ${JSON.stringify({type:'error',message,status:422})}\n\n`,
+    {headers:{'content-type':'text/event-stream'}}) : Response.json({success:false,message},{status:422}));
+  const response=await POST(request());await response.text();
+  expect(mocks.ledger.mock.calls.filter(call=>call[0]==='settle')).toHaveLength(1);
+  expect(mocks.diagnosticSet).toHaveBeenCalledOnce();
+  const [,body,options]=mocks.diagnosticSet.mock.calls[0];
+  expect(JSON.parse(body)).toMatchObject({modelId:'qwen3.8-flash',target:'image',outcome:'failed',category:'unsupported_image',status:422});
+  expect(body).not.toMatch(/private-prompt|operator-secret|browser|hashed-network/);
+  expect(options).toEqual({ex:1209600,nx:true});
+});
 it('accepts enabled native library metadata without increasing the independent model-context limit',async()=>{
   const body=JSON.stringify({prompt:'画微服务架构图',availableLibraryItems:libraryDesignCatalog()});
   expect(Buffer.byteLength(body)).toBeGreaterThan(96_000);
