@@ -29,7 +29,7 @@ export default function FeedbackDialog({ open, onOpenChange, en }: { open: boole
       {sent ? <div className="feedback-success" role="status"><Check size={30}/><p>{text('已收到你的反馈，谢谢。', 'Feedback received. Thank you.')}</p>
         <button className="feedback-primary" onClick={() => { onOpenChange(false); setSent(false); }}>{text('完成', 'Done')}</button></div>
         : <form onSubmit={submit} className="feedback-form">
-          <label>{text('反馈内容', 'Your feedback')}<textarea autoFocus required minLength={5} maxLength={5000} rows={5} value={content}
+          <label>{text('反馈内容', 'Your feedback')}<textarea autoFocus required maxLength={5000} rows={5} value={content}
             onChange={event => setContent(event.target.value)} placeholder={text('遇到了什么问题，或有什么建议？', 'What went wrong, or what would you improve?')}/></label>
           <label>{text('联系方式（选填）', 'Contact (optional)')}<input maxLength={200} value={contact} onChange={event => setContact(event.target.value)}
             placeholder={text('邮箱或其他方便联系你的方式', 'Email or another way to reach you')}/></label>
@@ -43,7 +43,7 @@ export default function FeedbackDialog({ open, onOpenChange, en }: { open: boole
             {image && <span className="feedback-filename">{image.name}<button type="button" aria-label={text('移除截图', 'Remove screenshot')} onClick={() => setImage(null)}><X size={14}/></button></span>}
           </div>
           {error && <p className="feedback-error" role="alert">{error}</p>}
-          <div className="feedback-actions"><button type="submit" className="feedback-primary" disabled={busy || content.trim().length < 5}>{busy ? text('正在提交…', 'Sending…') : text('提交反馈', 'Send feedback')}</button></div>
+          <div className="feedback-actions"><button type="submit" className="feedback-primary" disabled={busy || !content.trim()}>{busy ? text('正在提交…', 'Sending…') : text('提交反馈', 'Send feedback')}</button></div>
         </form>}
     </DialogContent>
   </Dialog>;
