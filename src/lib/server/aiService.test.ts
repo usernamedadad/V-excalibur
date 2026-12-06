@@ -94,9 +94,9 @@ describe("callLLMText", () => {
     const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify({usage:{prompt_tokens:401,completion_tokens:20},choices:[{finish_reason:'stop',message:{content:'{}'}}]})));
     vi.stubGlobal('fetch',fetchMock);
     const messages=[{role:'user' as const,content:[{type:'image_url' as const,image_url:{url:'data:image/png;base64,'+'a'.repeat(200000)}},{type:'text' as const,text:'Read the diagram'}]}];
-    await withExperienceModelPolicy(()=>callLLMText(messages,{...config,maxTokens:131072},{maxTokens:100000,transportAttempts:1}),usage,true);
+    await withExperienceModelPolicy(()=>callLLMText(messages,{...config,maxTokens:131072},{maxTokens:100000,transportAttempts:1}),usage,true,async()=>1);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).max_tokens).toBe(16000);
-    expect(usage).toHaveBeenCalledExactlyOnceWith(401,20);
+    expect(usage).toHaveBeenCalledExactlyOnceWith(401,20,{attempt:1,complete:true});
     await expect(withExperienceModelPolicy(()=>callLLMText([{role:'user',content:'x'.repeat(131073)}],config),usage,true)).rejects.toThrow('内容过大');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

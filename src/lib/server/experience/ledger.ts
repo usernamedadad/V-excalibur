@@ -10,7 +10,7 @@ export interface ExperienceStatus {
   dailyRequests:number;dailyRequestLimit:number;globalRemaining:number;
   networkRemaining?:number;
   modelAvailability?: Record<string, boolean>;
-  state?:string;account?:string;modelId?:string;error?:string;
+  state?:string;account?:string;modelId?:string;error?:string;attempt?:number;
 }
 export async function experienceLedger(op:string, uid:string, args:Record<string,unknown> = {}) {
   const config=experienceConfig();

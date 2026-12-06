@@ -10,7 +10,8 @@ import { getDiagramEditPrompt } from "@/lib/server/prompts/diagramEdit";
 import { createRequestLifetime, protectResponseStream, waitForRetry } from "./requestLifetime";
 import { outputTokenBudget } from "./outputTokenBudget";
 import { outputLimitSender } from './outputLimitFallback';
-import { enforceExperienceInput, isExperienceModelRequest, recordExperienceUsage, reserveExperienceAttempt, experienceFreeModelId } from './experience/modelPolicy';
+import { observeExperienceUsageStream } from './experience/usageStream';
+import { experienceUsageRecorder, enforceExperienceInput, isExperienceModelRequest, reserveExperienceAttempt, experienceFreeModelId } from './experience/modelPolicy';
 import { ExperienceError } from './experience/ledger';
 import { reasoningOptions } from './reasoningOptions';
 import { nativeGenerationTimeoutMs, type ReasoningEffort } from '../shared/reasoning';
@@ -93,12 +94,13 @@ async function callLLM(
     const timer = setTimeout(abort, timeout);
 
     try {
+      let billedAttempt:number|void=undefined;
       const { response } = await sendWithThinkingCompatibility(config, {
         effort: options.reasoningEffort, initial: payload.providerParameters ?? {}, signal: controller.signal,
         maxTokens: payload.max_tokens ?? config.maxTokens, stream: false,
         send: outputLimitSender(payload.max_tokens, controller.signal, async (parameters, limit) => {
         payload.max_tokens = limit;
-        if (isExperienceModelRequest()) await reserveExperienceAttempt(); return modelFetch(apiUrl(config.baseUrl, anthropic), {
+        if (isExperienceModelRequest()) billedAttempt=await reserveExperienceAttempt(); return modelFetch(apiUrl(config.baseUrl, anthropic), {
         method: "POST",
         headers: apiHeaders(config.apiKey, anthropic),
         body: JSON.stringify(wirePayload({ ...payload, providerParameters: parameters }, model, anthropic, config.baseUrl)),
@@ -108,7 +110,7 @@ async function callLLM(
 
       if (response.ok) {
         const data = await response.json();
-        await recordExperienceUsage(data.usage);
+        await experienceUsageRecorder(billedAttempt)(data.usage);
         return { success: true, data: anthropic ? normalizeAnthropicResponse(data) : data };
       }
       if (response.status === 401) return { success: false, message: "API 密钥无效或已过期", status: 401 };
@@ -157,6 +159,7 @@ export async function callLLMStream(
   const lifetime = createRequestLifetime(options.signal, options.timeoutMs ?? 120_000);
 
   try {
+    let billedAttempt:number|void=undefined;
     const payload: LLMPayload = {
       model: config.modelId,
       messages,
@@ -166,7 +169,7 @@ export async function callLLMStream(
       ...(options.tools?.length ? {tools:options.tools} : {}),
       ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
       ...(options.responseFormat ? { response_format: options.responseFormat } : {}),
-      ...(options.includeUsage && (alibaba || ["api.deepseek.com", "api.openai.com", "openrouter.ai"].includes(host))
+      ...((options.includeUsage || experience) && (alibaba || ["api.deepseek.com", "api.openai.com", "openrouter.ai"].includes(host))
         ? { stream_options: { include_usage: true as const } } : {}),
       providerParameters: reasoningOptions(config, options.reasoningEffort),
     };
@@ -182,7 +185,7 @@ export async function callLLMStream(
       headers: apiHeaders(config.apiKey, anthropic),
       body: JSON.stringify(wirePayload({ ...payload, providerParameters: parameters }, config.modelId, anthropic, config.baseUrl)),
       signal: lifetime.signal,
-      }),lifetime.signal,isExperienceModelRequest()?reserveExperienceAttempt:undefined); }),
+      }),lifetime.signal,isExperienceModelRequest()?async()=>{billedAttempt=await reserveExperienceAttempt();}:undefined); }),
     });
     observeNativeGeneration({ type: "request", at: Date.now(), modelId: config.modelId, providerHost: host,
       maxTokens: payload.max_tokens, reasoningEffort: typeof parameters.reasoning_effort === 'string' ? parameters.reasoning_effort : undefined,
@@ -195,7 +198,8 @@ export async function callLLMStream(
       throw new LLMServiceError(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`, response.status);
     }
     const body = protectResponseStream(response.body, lifetime);
-    return anthropic ? normalizeAnthropicStream(body) : host==='openrouter.ai' ? normalizeOpenRouterStream(body) : body;
+    const normalized=anthropic ? normalizeAnthropicStream(body) : host==='openrouter.ai' ? normalizeOpenRouterStream(body) : body;
+    return experience ? observeExperienceUsageStream(normalized,experienceUsageRecorder(billedAttempt)) : normalized;
   } catch (error) {
     lifetime.dispose();
     lifetime.abort();

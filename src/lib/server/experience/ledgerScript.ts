@@ -198,7 +198,7 @@ if a.op=='begin' then
  inc('stats:dispatched',1)
  local duration=math.min(cfg.requestTimeoutMs or 240000,math.max(1,tonumber(a.timeoutMs) or cfg.requestTimeoutMs or 240000))
  t.state='running';t.deadline=now+duration+15000
- t.billingDay=day;t.accountSpentField=accountSpentField;t.dailySpentField='daily:'..day;t.reserved=cost;t.attempts=0
+ t.meteringVersion=a.meteringVersion;t.billingDay=day;t.accountSpentField=accountSpentField;t.dailySpentField='daily:'..day;t.reserved=cost;t.attempts=0
  t.providerLimited=account.dailyCallLimit~=nil
  set('t:'..a.id,t)
  return reply({state=t.state,account=account.id,modelId=t.modelId or 'deepseek-v4.1-flash'})
@@ -224,13 +224,16 @@ if a.op=='attempt' and t.state=='running' then
  if quotaError then return reply({error=quotaError}) end
  if nextSpent then set(t.accountSpentField,nextSpent);set(t.dailySpentField,nextDaily);t.reserved=t.reserved+t.cost end
  t.attempts=(t.attempts or 0)+1;set('t:'..a.id,t)
- return reply({state=t.state})
+ return reply({state=t.state,attempt=t.attempts})
 end
 if a.op=='usage' and t.state=='running' then
  if type(a.promptTokens)~='number' or type(a.completionTokens)~='number' or a.promptTokens<0 or a.completionTokens<0 or a.promptTokens+a.completionTokens<=0 then return reply({state=t.state}) end
  t.usageCosts=t.usageCosts or {}
  t.usageTokens=t.usageTokens or {}
- local attempt=tostring(math.max(1,t.attempts or 0))
+ local index=a.attempt or math.max(1,t.attempts or 0)
+ if type(index)~='number' or index%1~=0 or index<1 or index>(t.attempts or 0) then return reply({state=t.state}) end
+ local attempt=string.format('%.0f',index)
+ if t.usageComplete and t.usageComplete[attempt] then return reply({state=t.state}) end
  local previous=t.usageTokens[attempt] or {prompt=0,completion=0}
  if a.promptTokens<previous.prompt or a.completionTokens<previous.completion then
   t.usageInvalid=t.usageInvalid or {};t.usageInvalid[attempt]=true;set('t:'..a.id,t)
@@ -240,7 +243,14 @@ if a.op=='usage' and t.state=='running' then
  t.usageTokens[attempt]={prompt=a.promptTokens,completion=a.completionTokens}
  local oldCost=t.usageCosts[attempt] or 0
  local newCost=math.ceil(a.promptTokens*(t.inputRate or 2)+a.completionTokens*(t.outputRate or 8))
- t.usageCosts[attempt]=newCost;set('t:'..a.id,t)
+ t.usageCosts[attempt]=newCost
+ -- Only server-observed terminal usage releases the reservation, once per provider call.
+ if a.complete==true and t.target~='image' and t.reserved and not (t.usageInvalid and t.usageInvalid[attempt]) then
+  t.usageComplete=t.usageComplete or {};t.usageComplete[attempt]=true
+  local adjustment=newCost-t.cost
+  inc(t.accountSpentField,adjustment);inc(t.dailySpentField,adjustment);t.reserved=t.reserved+adjustment
+ end
+ set('t:'..a.id,t)
  inc('stats:prompt_tokens',promptDelta);inc('stats:completion_tokens',completionDelta)
  inc('measured:'..t.account,newCost-oldCost)
  return reply({state=t.state})
@@ -258,11 +268,11 @@ if a.op=='settle' and t.state=='running' then
   if networkQuota and day==t.billingDay and t.ip then network.counts[t.ip]=math.max(0,(network.counts[t.ip] or 0)-1);set('networkDaily',network) end
  end
  -- Image inputs have separate pricing. Missing usage stays conservatively reserved.
- if a.outcome=='succeeded' and t.target~='image' and t.reserved and (t.attempts or 0)>0 then
+ if t.target~='image' and t.reserved and (t.attempts or 0)>0 then
   local final=0
   for attempt=1,t.attempts do
    local key=tostring(attempt)
-   local measured=not (t.usageInvalid and t.usageInvalid[key]) and t.usageCosts and t.usageCosts[key]
+   local measured=(t.meteringVersion~=2 and a.outcome=='succeeded' or t.usageComplete and t.usageComplete[key]) and not (t.usageInvalid and t.usageInvalid[key]) and t.usageCosts and t.usageCosts[key]
    final=final+(measured or t.cost)
   end
   local adjustment=final-t.reserved

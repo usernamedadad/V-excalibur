@@ -60,7 +60,7 @@ export async function POST(request:Request) {
       form.set('reasoningEffort',parsed.data.thinking);
       body=form;
     } else body=JSON.stringify({...json?.data,reasoningEffort:parsed.data.thinking});
-    const grant=await experienceLedger('begin',uid,{id,target:parsed.data.target,modelId:selection.model.id,ip:experienceIpHash(request),timeoutMs});
+    const grant=await experienceLedger('begin',uid,{id,target:parsed.data.target,modelId:selection.model.id,ip:experienceIpHash(request),timeoutMs,meteringVersion:2});
     dispatched=true;
     const account=config.accounts.find(account=>account.id===grant.account);
     if (!account || (grant.modelId || DEFAULT_EXPERIENCE_MODEL) !== selection.model.id
@@ -80,8 +80,8 @@ export async function POST(request:Request) {
     const local=new Request(new URL(path,url),{method:'POST',headers,body,signal});
     const handler=image ? imagePrepare : parsed.data.target==='excalidraw' ? nativeGenerate : mermaidGenerate;
     const response=await withExperienceModelPolicy(()=>handler(local),
-      (promptTokens,completionTokens)=>experienceLedger('usage',uid,{id,promptTokens,completionTokens}).then(()=>{}),image,
-      ()=>experienceLedger('attempt',uid,{id}).then(()=>{}),account.baseUrl === OPENROUTER_BASE_URL ? selection.model.id : undefined);
+      (promptTokens,completionTokens,receipt)=>experienceLedger('usage',uid,{id,promptTokens,completionTokens,...receipt}).then(()=>{}),image,
+      ()=>experienceLedger('attempt',uid,{id}).then(result=>result.attempt),account.baseUrl === OPENROUTER_BASE_URL ? selection.model.id : undefined);
     if (!response.ok || !response.body) {
       const problem=await response.clone().json().catch(()=>null);
       const detail=signal.aborted ? interruptionFailure(signal,'generating') : generationFailure(problem,'request',response.status);
