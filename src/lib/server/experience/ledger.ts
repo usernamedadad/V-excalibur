@@ -15,7 +15,7 @@ export interface ExperienceStatus {
 export async function experienceLedger(op:string, uid:string, args:Record<string,unknown> = {}) {
   const config=experienceConfig();
   const {models,...policy}=config;
-  const safeConfig={...policy,models:op==='status' ? models : undefined,accounts:config.accounts.map(({id,budget,expiresAt,budgetPeriod,accountGroup,dailyCallLimit,minuteCallLimit})=>({id,budget,expiresAt,budgetPeriod,accountGroup,dailyCallLimit,minuteCallLimit}))};
+  const safeConfig={...policy,models:op==='status' ? models : undefined,accounts:config.accounts.map(({id,budget,expiresAt,budgetPeriod,accountGroup,dailyCallLimit,minuteCallLimit,totalCallLimit,dailyCallTimezone})=>({id,budget,expiresAt,budgetPeriod,accountGroup,dailyCallLimit,minuteCallLimit,totalCallLimit,dailyCallTimezone}))};
   const result=await redisCommand<string>(['EVAL',ledgerScript,1,LEDGER_KEY,JSON.stringify({op,uid,...args,config:safeConfig})]);
   const status=JSON.parse(result) as ExperienceStatus;
   if (status.error) throw new ExperienceError(status.error);

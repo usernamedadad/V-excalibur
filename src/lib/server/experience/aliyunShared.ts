@@ -14,17 +14,17 @@ export function aliyunSharedConfig(enabled: boolean) {
   if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash
     || !(url.hostname === 'dashscope.aliyuncs.com' || /^[a-z0-9-]+\.cn-beijing\.maas\.aliyuncs\.com$/.test(url.hostname))
     || url.pathname !== '/compatible-mode/v1') throw new Error('阿里云共享仅支持北京百炼固定接入地址');
-  const daily = Number(process.env.ALIYUN_SHARED_DAILY_BUDGET_CNY || 20);
-  const total = Number(process.env.ALIYUN_SHARED_TOTAL_BUDGET_CNY || 200);
-  if (![daily, total].every(value => Number.isFinite(value) && value > 0)
-    || daily > 20 || total > 200) throw new Error('阿里云共享预算不能超过每日20元、累计200元');
+  const daily = Number(process.env.ALIYUN_SHARED_DAILY_CALL_LIMIT || 200);
+  const total = Number(process.env.ALIYUN_SHARED_TOTAL_CALL_LIMIT || 1500);
+  if (![daily, total].every(value => Number.isSafeInteger(value) && value > 0)
+    || daily > 200 || total > 1500) throw new Error('阿里云共享调用不能超过每日200次、累计1500次');
   const account: ExperienceAccount = {
-    id: ALIYUN_SHARED_ACCOUNT, apiKey, baseUrl: url.href, budget: Math.floor(total * 1_000_000),
-    budgetPeriod: 'total', accountGroup: ALIYUN_SHARED_ACCOUNT, expiresAt: Date.parse('2099-01-01T00:00:00Z'),
+    id: ALIYUN_SHARED_ACCOUNT, apiKey, baseUrl: url.href, budget: 0,
+    budgetPeriod: 'total', accountGroup: ALIYUN_SHARED_ACCOUNT, dailyCallLimit: daily, totalCallLimit: total, dailyCallTimezone: 'beijing', expiresAt: Date.parse('2099-01-01T00:00:00Z'),
   };
   const model: ExperienceModel = {
     id: DEFAULT_EXPERIENCE_MODEL, label: 'Qwen3.8-Flash', accountIds: [ALIYUN_SHARED_ACCOUNT],
-    supportsThinking: true, ...DEFAULT_EXPERIENCE_PRICING,
+    supportsThinking: true, ...DEFAULT_EXPERIENCE_PRICING, textCost: 0, imageCost: 0,
   };
-  return { account, model, dailyBudget: Math.floor(daily * 1_000_000) };
+  return { account, model };
 }

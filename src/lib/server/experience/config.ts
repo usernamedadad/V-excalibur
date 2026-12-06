@@ -8,7 +8,7 @@ const accountSchema = z.object({id:z.string().regex(/^[a-z0-9_-]{1,32}$/),apiKey
   budgetPeriod:z.enum(['monthly','total']).default('monthly'),accountGroup:z.string().regex(/^[a-z0-9_-]{1,32}$/).optional()}).strict();
 export const CALL_COST_MICRO = DEFAULT_EXPERIENCE_PRICING.textCost;
 export const IMAGE_CALL_COST_MICRO = DEFAULT_EXPERIENCE_PRICING.imageCost;
-export interface ExperienceAccount {id:string;apiKey:string;baseUrl:string;budget:number;expiresAt:number;budgetPeriod:'monthly'|'total';accountGroup:string;dailyCallLimit?:number;minuteCallLimit?:number}
+export interface ExperienceAccount {id:string;apiKey:string;baseUrl:string;budget:number;expiresAt:number;budgetPeriod:'monthly'|'total';accountGroup:string;dailyCallLimit?:number;minuteCallLimit?:number;totalCallLimit?:number;dailyCallTimezone?:'beijing'}
 
 export function experienceConfig() {
   const enabled = process.env.EXPERIENCE_ENABLED === 'true';
@@ -37,7 +37,7 @@ export function experienceConfig() {
   }
   const aliyun = free ? aliyunSharedConfig(enabled) : undefined;
   if (aliyun) accounts.push(aliyun.account);
-  const rawDaily = free ? (aliyun ? aliyun.dailyBudget / 1_000_000 : 0) : Number(process.env.EXPERIENCE_DAILY_BUDGET_CNY || 50);
+  const rawDaily = free ? 0 : Number(process.env.EXPERIENCE_DAILY_BUDGET_CNY || 50);
   const dailyRequests = Number(process.env.EXPERIENCE_DAILY_REQUEST_LIMIT || 400);
   const personalDailyRequests = Number(process.env.EXPERIENCE_PERSONAL_DAILY_REQUEST_LIMIT || 15);
   const accountConcurrency = Number(process.env.EXPERIENCE_ACCOUNT_CONCURRENCY || 4);

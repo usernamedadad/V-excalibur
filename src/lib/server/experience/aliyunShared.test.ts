@@ -12,8 +12,8 @@ function configure() {
   vi.stubEnv('ALIYUN_SHARED_ENABLED', 'true');
   vi.stubEnv('ALIYUN_SHARED_API_KEY', 'fixture-paid-key');
   vi.stubEnv('ALIYUN_SHARED_BASE_URL', 'https://dashscope.aliyuncs.com/compatible-mode/v1');
-  vi.stubEnv('ALIYUN_SHARED_DAILY_BUDGET_CNY', '20');
-  vi.stubEnv('ALIYUN_SHARED_TOTAL_BUDGET_CNY', '200');
+  vi.stubEnv('ALIYUN_SHARED_DAILY_CALL_LIMIT', '200');
+  vi.stubEnv('ALIYUN_SHARED_TOTAL_CALL_LIMIT', '1500');
   vi.stubEnv('EXPERIENCE_DAILY_REQUEST_LIMIT', '400');
   vi.stubEnv('EXPERIENCE_PERSONAL_DAILY_REQUEST_LIMIT', '15');
 }
@@ -26,8 +26,8 @@ it('adds only Qwen with one stable lifetime account while preserving free models
   expect(config.models).toHaveLength(3);
   expect(config.models[1].textCost).toBe(0);
   expect(config.models[0]).toMatchObject({ id: 'qwen3.8-flash', accountIds: [ALIYUN_SHARED_ACCOUNT], supportsThinking: true });
-  expect(config.dailyBudget).toBe(20_000_000);
-  expect(config.accounts[1]).toMatchObject({ id: ALIYUN_SHARED_ACCOUNT, budget: 200_000_000, budgetPeriod: 'total' });
+  expect(config.dailyBudget).toBe(0);
+  expect(config.accounts[1]).toMatchObject({ id: ALIYUN_SHARED_ACCOUNT, budget: 0, budgetPeriod: 'total', dailyCallLimit: 200, totalCallLimit: 1500, dailyCallTimezone: 'beijing' });
   vi.stubEnv('ALIYUN_SHARED_API_KEY', 'another-fixture-key');
   expect(experienceConfig().accounts[1].id).toBe(ALIYUN_SHARED_ACCOUNT);
 });
@@ -47,57 +47,10 @@ it.each(['http://dashscope.aliyuncs.com/compatible-mode/v1', 'https://evil.examp
   expect(() => experienceConfig()).toThrow();
 });
 
-it.each([['ALIYUN_SHARED_DAILY_BUDGET_CNY', '21'], ['ALIYUN_SHARED_TOTAL_BUDGET_CNY', '201'],
-  ['ALIYUN_SHARED_DAILY_BUDGET_CNY', 'NaN'], ['ALIYUN_SHARED_TOTAL_BUDGET_CNY', '-1']])('rejects unauthorized budget %s=%s', (name, value) => {
+it.each([['ALIYUN_SHARED_DAILY_CALL_LIMIT', '201'], ['ALIYUN_SHARED_TOTAL_CALL_LIMIT', '1501'],
+  ['ALIYUN_SHARED_DAILY_CALL_LIMIT', 'NaN'], ['ALIYUN_SHARED_TOTAL_CALL_LIMIT', '-1']])('rejects unauthorized call limit %s=%s', (name, value) => {
   vi.stubEnv(name, value);
-  expect(() => experienceConfig()).toThrow('预算');
-});
-
-it.each(['daily', 'total'])('atomically blocks concurrent paid calls at the %s cap while free stays available', async cap => {
-  const redis = new LuaLedgerHarness();
-  try {
-    const config = experienceConfig(), model = config.models[0];
-    const day = Math.floor((Date.now() + 28_800_000) / 86_400_000);
-    const field = cap === 'daily' ? `daily:${day}` : `spent:${ALIYUN_SHARED_ACCOUNT}`;
-    const limit = cap === 'daily' ? config.dailyBudget : config.accounts[1].budget;
-    const run = async (op: string, uid: string, args = {}) => JSON.parse(await redis.eval(ledgerScript, 1, 'test',
-      JSON.stringify({ op, uid, ip: 'same-network', config, ...args })));
-    await redis.eval(`redis.call('HSET',KEYS[1],ARGV[1],ARGV[2]);return '{}'`, 1, 'test', field, String(limit - model.textCost));
-    for (const uid of ['first', 'second']) {
-      expect(await run('enqueue', uid, { id: uid, target: 'excalidraw', model })).toHaveProperty('state', 'queued');
-      expect(await run('poll', uid, { id: uid })).toHaveProperty('state', 'ready');
-    }
-    const results = await Promise.all(['first', 'second'].map(uid => run('begin', uid,
-      { id: uid, target: 'excalidraw', modelId: model.id })));
-    expect(results.filter(result => result.state === 'running')).toHaveLength(1);
-    expect(results.filter(result => result.error)).toHaveLength(1);
-    expect(Number(await redis.hget('test', field))).toBe(limit);
-    expect(await run('attempt', 'first', { id: 'first' })).toHaveProperty('state', 'running');
-    expect(await run('attempt', 'first', { id: 'first' })).toHaveProperty('error');
-    const status = await run('status', 'fresh');
-    expect(status.available).toBe(true);
-    expect(status.modelAvailability[model.id]).toBe(false);
-    expect(status.modelAvailability[config.models[1].id]).toBe(true);
-    if (cap === 'total') {
-      vi.useFakeTimers(); vi.setSystemTime(Date.now() + 32 * 86_400_000);
-      expect((await run('status', 'next-month')).modelAvailability[model.id]).toBe(false);
-    }
-  } finally { redis.close(); }
-});
-
-it('blocks a first paid dispatch that crosses Beijing midnight after its reservation', async () => {
-  vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-04T15:59:59Z'));
-  const redis = new LuaLedgerHarness();
-  try {
-    const config = experienceConfig(), model = config.models[0];
-    const run = async (op: string, args = {}) => JSON.parse(await redis.eval(ledgerScript, 1, 'test',
-      JSON.stringify({ op, uid: 'user', ip: 'ip', config, id: 'midnight', ...args })));
-    await run('enqueue', { target: 'excalidraw', model }); await run('poll');
-    await run('begin', { target: 'excalidraw', modelId: model.id });
-    vi.advanceTimersByTime(2000);
-    expect(await run('attempt')).toHaveProperty('error', '请求跨日，请重新提交');
-    expect(Number(await redis.hget('test', `spent:${ALIYUN_SHARED_ACCOUNT}`))).toBe(model.textCost);
-  } finally { redis.close(); }
+  expect(() => experienceConfig()).toThrow('调用');
 });
 
 it('refunds an explicitly failed zero-attempt image once without reopening dispatched reservations', async () => {

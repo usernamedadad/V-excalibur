@@ -126,17 +126,18 @@ if a.op=='enqueue' then
  if a.target=='image' and not model.imageCost then return reply({error='当前共享模型不支持图片输入'}) end
  local cost=a.target=='image' and model.imageCost or model.textCost
  if cost>0 and get('daily:'..day,0)+cost>cfg.dailyBudget then return reply({error='今日体验预算不足，请明天再试或配置自己的模型'}) end
- local chosen=nil;local least=nil
+ local chosen=nil;local least=nil;local quotaProblem=nil
  for _,account in ipairs(cfg.accounts) do
   local allowed=not model.accountIds
   for _,id in ipairs(model.accountIds or {}) do if id==account.id then allowed=true;break end end
+  if allowed and account.expiresAt>now then quotaProblem=quotaProblem or providerQuotaError(account) end
   if allowed and account.expiresAt>now and providerAvailable(account) and (cost==0 or get(spentField(account),0)+cost<=account.budget) then
    local load=0
    for _,id in ipairs(tasks) do if get('t:'..id,{}).account==account.id then load=load+1 end end
    if not least or load<least then chosen=account;least=load end
   end
  end
- if not chosen then return reply({error='免费体验预算已用完或已到期，请配置自己的模型'}) end
+ if not chosen then return reply({error=quotaProblem or '免费体验预算已用完或已到期，请配置自己的模型'}) end
  local attempts='attempts:'..day..':'..a.uid
  if get(attempts,0)>=100 then return reply({error='今日提交过于频繁，请稍后重试'}) end
  set(attempts,get(attempts,0)+1)
@@ -179,6 +180,8 @@ if a.op=='begin' then
  if not account or account.expiresAt<=now then return reply({error='体验额度已暂停'}) end
  local quotaProblem=providerQuotaError(account)
  if quotaProblem then return reply({error=quotaProblem}) end
+ -- Queued tasks can survive a deployment that changes this account to call limits.
+ if account.totalCallLimit then t.cost=0 end
  local accountSpentField=spentField(account)
  local spent=get(accountSpentField,0)
  local cost=t.cost or cfg.cost
@@ -212,7 +215,7 @@ if a.op=='attempt' and t.state=='running' then
  if t.cost>0 and day~=t.billingDay then return reply({error='请求跨日，请重新提交'}) end
  local nextSpent=nil;local nextDaily=nil
  if (t.attempts or 0)>0 then
-  if day~=t.billingDay then return reply({error='请求跨日，请重新提交'}) end
+  if (t.cost>0 or not providerAccount.totalCallLimit) and day~=t.billingDay then return reply({error='请求跨日，请重新提交'}) end
   local account=nil
   for _,entry in ipairs(cfg.accounts) do if entry.id==t.account then account=entry end end
   if not account or account.expiresAt<=now or spentField(account)~=t.accountSpentField then return reply({error='体验额度已暂停'}) end
@@ -245,7 +248,7 @@ if a.op=='usage' and t.state=='running' then
  local newCost=math.ceil(a.promptTokens*(t.inputRate or 2)+a.completionTokens*(t.outputRate or 8))
  t.usageCosts[attempt]=newCost
  -- Only server-observed terminal usage releases the reservation, once per provider call.
- if a.complete==true and t.target~='image' and t.reserved and not (t.usageInvalid and t.usageInvalid[attempt]) then
+ if a.complete==true and t.cost>0 and t.target~='image' and t.reserved and not (t.usageInvalid and t.usageInvalid[attempt]) then
   t.usageComplete=t.usageComplete or {};t.usageComplete[attempt]=true
   local adjustment=newCost-t.cost
   inc(t.accountSpentField,adjustment);inc(t.dailySpentField,adjustment);t.reserved=t.reserved+adjustment
@@ -268,7 +271,7 @@ if a.op=='settle' and t.state=='running' then
   if networkQuota and day==t.billingDay and t.ip then network.counts[t.ip]=math.max(0,(network.counts[t.ip] or 0)-1);set('networkDaily',network) end
  end
  -- Image inputs have separate pricing. Missing usage stays conservatively reserved.
- if t.target~='image' and t.reserved and (t.attempts or 0)>0 then
+ if t.cost>0 and t.target~='image' and t.reserved and (t.attempts or 0)>0 then
   local final=0
   for attempt=1,t.attempts do
    local key=tostring(attempt)

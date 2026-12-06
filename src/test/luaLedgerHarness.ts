@@ -31,6 +31,7 @@ export class LuaLedgerHarness {
         return this.push(!record?-2:record.expires===undefined?-1:Math.max(0,Math.ceil((record.expires-Date.now())/1000)));
       }
       const hash=this.fields.get(key) || new Map<string,string>();this.fields.set(key,hash);
+      if(op==='HSCAN')return this.push(['0',[...hash.entries()].filter(([name])=>name.startsWith('t:')).flat()]);
       if (op==='HGET') return this.push(hash.get(field) ?? false);
       if (op==='HSET') {hash.set(field,value);return this.push(1);}
       if (op==='HINCRBY') {const n=Number(hash.get(field)||0)+Number(value);hash.set(field,String(n));return this.push(n);}
