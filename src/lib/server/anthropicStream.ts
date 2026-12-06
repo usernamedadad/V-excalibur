@@ -1,16 +1,19 @@
 /** Keep tool inputs and signed thinking blocks intact for the next tool turn. */
 export function normalizeAnthropicStream(body:ReadableStream<Uint8Array>){
   const encoder=new TextEncoder(),decoder=new TextDecoder();
-  let buffer='';
+  let buffer='',ended=false;
   const blocks:Record<string,unknown>[]=[];
   const inputs=new Map<number,string>();
   let inputTokens=0;
   function emit(frame:string,controller:TransformStreamDefaultController<Uint8Array>){
+    if(ended)return;
     const lines=frame.split('\n');
     const data=lines.filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart()).join('\n');
-    if(!data||data==='[DONE]')return;
+    if(!data)return;
+    if(data.trim()==='[DONE]'){ended=true;controller.enqueue(encoder.encode('data: [DONE]\n\n'));controller.terminate();return;}
     const value=JSON.parse(data);
     value.type ||= lines.find(line=>line.startsWith('event:'))?.slice(6).trim();
+    if(value.type==='message_stop'){ended=true;controller.enqueue(encoder.encode('data: [DONE]\n\n'));controller.terminate();return;}
     for(const event of events(value))controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
   }
   return body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({

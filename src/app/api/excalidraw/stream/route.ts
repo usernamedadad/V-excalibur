@@ -56,10 +56,12 @@ export async function POST(request: Request) {
     if (request.signal.aborted) abort();
     const timing: NativeTiming = { requestedAt: Date.now() };
     let cancelled = false;
+    let pulse:ReturnType<typeof setInterval>|undefined;
 
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         const encoder = new TextEncoder();
+        pulse=setInterval(()=>{if(!cancelled&&!cancel.signal.aborted)controller.enqueue(encoder.encode(': waiting\n\n'));},15000);
         const send = (event: NativeEvent) => {
           if (!cancelled && !cancel.signal.aborted) controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
         };
@@ -76,11 +78,12 @@ export async function POST(request: Request) {
           send({ type: "error", message: nativeFailureMessage(diagnostic) || safeMessage,...(diagnostic?{diagnostic}:{}) });
           cancel.abort(); // A rejected scene must not leave provider generation running.
         } finally {
+          clearInterval(pulse);
           request.signal.removeEventListener("abort", abort);
           if (!cancelled) controller.close();
         }
       },
-      cancel() { cancelled = true; cancel.abort(); request.signal.removeEventListener("abort", abort); },
+      cancel() { cancelled = true;clearInterval(pulse); cancel.abort(); request.signal.removeEventListener("abort", abort); },
     });
     return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" } });
   } catch (error) {

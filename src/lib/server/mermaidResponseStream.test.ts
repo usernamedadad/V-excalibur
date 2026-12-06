@@ -11,7 +11,22 @@ const stop = { choices: [{ delta: {}, finish_reason: 'stop' }] };
 const response = (values: unknown[]) => new Response(values.map(event).join(''), { headers: { 'content-type': 'text/event-stream' } });
 const output = (signal = new AbortController().signal, reasoningEffort?:'none') => new Response(createMermaidResponseStream({ prompt: '画流程图',reasoningEffort }, config, signal),
   { headers: { 'content-type': 'text/event-stream' } });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {vi.unstubAllGlobals();vi.useRealTimers();});
+
+it('keeps a quiet request alive and completes on DONE without waiting for socket EOF',async()=>{
+  vi.useFakeTimers();
+  let source!:ReadableStreamDefaultController<Uint8Array>;
+  const cancel=vi.fn();
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(new ReadableStream({start(c){source=c;},cancel}),{headers:{'content-type':'text/event-stream'}})));
+  const reader=output().body!.getReader();
+  expect(new TextDecoder().decode((await reader.read()).value)).toContain('started');
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(new TextDecoder().decode((await reader.read()).value)).toBe(': waiting\n\n');
+  source.enqueue(encoder.encode(event(chunk('flowchart LR\nA-->B'))+'data: [DONE]\n\n'));
+  let body='';while(true){const next=await reader.read();if(next.done)break;body+=new TextDecoder().decode(next.value);}
+  expect(body).toContain('"type":"complete"');expect(cancel).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
 
 it('honors thinking on while preserving the configured output-token limit on BYOK', async () => {
   const fetchMock = vi.fn().mockImplementation(async () => response([
@@ -81,6 +96,10 @@ it('does not silently accept thinking when the provider ignores off', async () =
 it.each(['length', 'max_tokens', 'content_filter', undefined])('rejects truncated/interrupted output (%s) without emitting a complete result', async reason => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response([chunk('flowchart LR\nA -->'), { choices: [{ delta: {}, finish_reason: reason }] }])));
   const body = await output().text();expect(body).toContain('"type":"error"');expect(body).not.toContain('"type":"complete"');
+});
+it.each(['error','tool_calls','insufficient_system_resource'])('does not override explicit abnormal finish_reason %s with DONE',async reason=>{
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(event(chunk('flowchart LR\nA-->B'))+event({choices:[{delta:{},finish_reason:reason}]})+'data: [DONE]\n\n')));
+  const body=await output().text();expect(body).toContain('"type":"error"');expect(body).not.toContain('"type":"complete"');
 });
 
 it('redacts provider errors even when they reflect a credential', async () => {

@@ -9,6 +9,17 @@ let redis:LuaLedgerHarness;
 const config={enabled:true,dailyRequests:200,personalDailyRequests:10,accountConcurrency:2,globalConcurrency:4,cost:CALL_COST_MICRO,imageCost:IMAGE_CALL_COST_MICRO,dailyBudget:40_000_000,
   accounts:[{id:'a',budget:100_000_000,expiresAt:Date.now()+86400_000},{id:'b',budget:100_000_000,expiresAt:Date.now()+86400_000}]};
 const run=async(op:string,uid='u',args:Record<string,unknown>={},settings=config)=>JSON.parse(await redis.eval(ledgerScript,1,'test',JSON.stringify({op,uid,ip:'ip',config:settings,...args})));
+it('keeps the lease alive for the chosen thinking deadline and caps it at server policy',async()=>{
+  const now=Date.now();vi.useFakeTimers();vi.setSystemTime(now);
+  const settings={...config,requestTimeoutMs:1_800_000};
+  for(const [id,timeoutMs,expected]of [['short',300_000,300_000],['thinking',1_800_000,1_800_000],['over',9_000_000,1_800_000]] as const){
+    await run('enqueue','u',{id,target:'excalidraw'},settings);await run('poll','u',{id},settings);
+    await run('begin','u',{id,target:'excalidraw',timeoutMs},settings);
+    const task=JSON.parse((await redis.hget('test','t:'+id))!);
+    expect(task.deadline).toBe(now+expected+15000);
+    await run('settle','u',{id,outcome:'succeeded'},settings);
+  }
+});
 beforeEach(async()=>{redis=new LuaLedgerHarness();vi.unstubAllEnvs();});
 afterEach(()=>{redis.close();vi.useRealTimers();});
 

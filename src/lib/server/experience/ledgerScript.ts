@@ -196,7 +196,8 @@ if a.op=='begin' then
  set('daily:'..day,daily+cost)
  inc('requests:'..day,1)
  inc('stats:dispatched',1)
- t.state='running';t.deadline=now+(cfg.requestTimeoutMs or 240000)+15000
+ local duration=math.min(cfg.requestTimeoutMs or 240000,math.max(1,tonumber(a.timeoutMs) or cfg.requestTimeoutMs or 240000))
+ t.state='running';t.deadline=now+duration+15000
  t.billingDay=day;t.accountSpentField=accountSpentField;t.dailySpentField='daily:'..day;t.reserved=cost;t.attempts=0
  t.providerLimited=account.dailyCallLimit~=nil
  set('t:'..a.id,t)

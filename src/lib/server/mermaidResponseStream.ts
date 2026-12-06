@@ -13,11 +13,13 @@ import { nativeGenerationTimeoutMs } from '@/lib/shared/reasoning';
 export function createMermaidResponseStream(input: z.input<typeof mermaidRequestSchema>, config: LLMRuntimeConfig, signal: AbortSignal) {
   const request = new AbortController(), encoder = new TextEncoder();
   let closed = false;
+  let pulse:ReturnType<typeof setInterval>|undefined;
   const abort = () => request.abort();
   signal.addEventListener('abort', abort, { once: true });
   if (signal.aborted) abort();
   return new ReadableStream<Uint8Array>({
     async start(controller) {
+      pulse=setInterval(()=>{if(!closed&&!request.signal.aborted)controller.enqueue(encoder.encode(': waiting\n\n'));},15000);
       const send = (event: MermaidStreamEvent) => {
         if (!closed && !request.signal.aborted) controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       };
@@ -29,9 +31,9 @@ export function createMermaidResponseStream(input: z.input<typeof mermaidRequest
             reasoningEffort: input.reasoningEffort ?? 'default', temperature: .7, useProviderOutputLimit: true,
             timeoutMs: nativeGenerationTimeoutMs(input.reasoningEffort ?? 'default'), includeUsage: true });
         if (request.signal.aborted) { await upstream.cancel().catch(() => {});return; }
-        let content = '', thinking = false, finished = false, reasoningChars = 0;
+        let content = '', thinking = false, finished = false, reasoningChars = 0, sawFinish=false;
         for await (const data of readSse(upstream, request.signal)) {
-          if (data === '[DONE]') continue;
+          if (data === '[DONE]') { if(!sawFinish)finished=true;break; }
           const value = JSON.parse(data), choice = value.choices?.[0];
           await recordExperienceUsage(value.usage);
           if (value.error) throw new Error('生成服务返回错误，原图未更改');
@@ -49,7 +51,7 @@ export function createMermaidResponseStream(input: z.input<typeof mermaidRequest
             if (content.length > 120_000) throw new Error('生成内容过大，原图未更改');
             send({ type: 'delta', text });
           }
-          if (['stop', 'end_turn'].includes(choice?.finish_reason)) finished = true;
+          if(typeof choice?.finish_reason==='string'&&choice.finish_reason){sawFinish=true;finished=['stop','end_turn'].includes(choice.finish_reason);}
         }
         if (!finished) throw new Error('生成连接提前结束，原图未更改');
         send({ type: 'complete', data: mermaidResult(content, input.prompt, input) });
@@ -60,10 +62,11 @@ export function createMermaidResponseStream(input: z.input<typeof mermaidRequest
           || error instanceof ThinkingCompatibilityError ? message : '生成服务连接失败，原图未更改';
         send({ type: 'error', message: safe });request.abort();
       } finally {
+        clearInterval(pulse);
         signal.removeEventListener('abort', abort);
         if (!closed) { closed = true;controller.close(); }
       }
     },
-    cancel() { closed = true;request.abort();signal.removeEventListener('abort', abort); },
+    cancel() { closed = true;clearInterval(pulse);request.abort();signal.removeEventListener('abort', abort); },
   });
 }

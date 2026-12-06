@@ -6,6 +6,17 @@ import { recordSchema, type NativeRecord } from "./protocol";
 const card = { id: "box", type: "rectangle", x: 20, y: 40, width: 200, height: 100,
   label: { text: '中文\n引号 " 与括号 [ ] } 及反斜线 \\' }, groupIds: ["region"] };
 const scene = { note: "阅读说明", title: "知识结构", removeIds: [], elements: [card] };
+it.each(['json',''])('streams a single %s code fence without changing labels or weakening scene validation',language=>{
+  const decoder=new NativeSceneDecoder(true),records:NativeRecord[]=[];
+  const content=JSON.stringify({...scene,action:'create',elements:[{...card,label:{text:'literal ``` and 中文'}}]});
+  const fenced=`\ufeff\n\x60\x60\x60${language}\n${content}\n\x60\x60\x60\n`;
+  for(const character of fenced)records.push(...decoder.feed(character));
+  records.push(...decoder.feed('',true));
+  expect(records.filter(record=>record.type==='finish')).toHaveLength(1);
+  expect(records.flatMap(record=>record.type==='upsert'?record.elements:[])[0].label?.text).toBe('literal ``` and 中文');
+  for(const invalid of [content.slice(0,-1),content+' extra'])
+    expect(()=>new NativeSceneDecoder(true).feed(`\x60\x60\x60json\n${invalid}\n\x60\x60\x60`,true)).toThrow();
+});
 it('keeps a valid library item and a standalone labelled card when the model adds an inapplicable layout hint', () => {
   const icon = { id: 'registry-icon', type: 'library', libraryItemId: 'stock', x: 30, y: 40, width: 40, height: 48 };
   const elements = [{ ...icon, contentLayout: 'icon-left' }, { ...card, contentLayout: 'icon-top', children: [] }];
@@ -132,10 +143,17 @@ it('normalizes an unambiguous label on free text but refuses missing or conflict
   expect(() => new NativeSceneDecoder().feed(JSON.stringify({...scene,elements:[{...text,label:undefined}]}),true)).toThrow('文字元素缺少内容');
 });
 
-it('requires action before elements on the live protocol and rejects late or duplicate declarations', () => {
+it('holds scene changes until a valid action arrives, regardless of JSON property order', () => {
   expect(() => new NativeSceneDecoder(true).feed(JSON.stringify(scene),true)).toThrow();
   expect(new NativeSceneDecoder(true).feed(JSON.stringify({action:'replace',...scene}),true)[0]).toEqual({type:'action',action:'replace'});
-  expect(() => new NativeSceneDecoder(true).feed(JSON.stringify({...scene,action:'replace'}),true)).toThrow();
+  const decoder=new NativeSceneDecoder(true);
+  const prefix=JSON.stringify(scene).slice(0,-1);
+  const pending=decoder.feed(prefix);
+  expect(pending.some(record=>record.type==='upsert'||record.type==='remove')).toBe(false);
+  const released=decoder.feed(',"action":"replace"}',true);
+  expect(released[0]).toEqual({type:'action',action:'replace'});
+  expect(released.some(record=>record.type==='upsert')).toBe(true);
+  expect(()=>new NativeSceneDecoder(true).feed('{"action":"create","action":"replace"}',true)).toThrow();
 });
 
 it('streams a misplaced corridor through the same strict contract as final scene validation', () => {

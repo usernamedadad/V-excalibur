@@ -1,6 +1,15 @@
 import {expect,it} from 'vitest';
 import {normalizeAnthropicStream} from './anthropicStream';
 import {readSse} from '@/lib/excalidraw/native/sse';
+it('propagates message_stop as terminal and cancels the still-open provider stream',async()=>{
+  let cancelled=false;
+  const source=new ReadableStream<Uint8Array>({start(c){c.enqueue(new TextEncoder().encode(
+    'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}\n\n'
+    +'event: message_stop\ndata: {"type":"message_stop"}\n\n'));},cancel(){cancelled=true;}});
+  const frames=[];for await(const value of readSse(normalizeAnthropicStream(source)))frames.push(value);
+  expect(JSON.parse(frames[0]).choices[0].finish_reason).toBe('end_turn');expect(frames.at(-1)).toBe('[DONE]');
+  await Promise.resolve();expect(cancelled).toBe(true);
+});
 
 it('normalizes fragmented tool JSON, signed thinking and cached token usage without losing native blocks',async()=>{
   const input={queries:['文档数据库']};

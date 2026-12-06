@@ -18,6 +18,7 @@ export async function* readSse(body: ReadableStream<Uint8Array>, signal?: AbortS
       for (const frame of frames) {
         const data = frame.split("\n").filter(line => line.startsWith("data:"))
           .map(line => line.slice(5).trimStart()).join("\n");
+        if(data.trim()==='[DONE]'){yield '[DONE]';return;}
         if (data) yield data;
       }
       if (done) break;

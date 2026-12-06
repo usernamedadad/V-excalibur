@@ -31,6 +31,12 @@ export class NativeSceneDecoder {
   private noteText = "";
   private noteSent = 0;
   private parsedTitle='';
+  private fenced=false;
+  private fenceClosed=false;
+  private jsonStart=0;
+  private jsonEnd=-1;
+  private actionDeclared=false;
+  private beforeAction:NativeRecord[]=[];
   get title(){return this.parsedTitle;}
   private pendingDraftRemovals = new Set<string>();
   private acceptedRecords: NativeRecord[] = [];
@@ -66,12 +72,26 @@ export class NativeSceneDecoder {
       }
       const char = this.buffer[this.cursor];
       if (/\s/.test(char)) { this.cursor++; continue; }
+      if(this.phase==='start'&&char==='`'&&!this.fenced){
+        const rest=this.buffer.slice(this.cursor),header=/^```(?:json)?[ \t]*\r?\n/i.exec(rest);
+        if(!header){if(!final&&rest.length<40&&!rest.includes('\n'))break;throw new Error('场景代码块格式无效');}
+        this.fenced=true;this.cursor+=header[0].length;continue;
+      }
+      if(this.phase==='done'&&this.fenced&&!this.fenceClosed){
+        const rest=this.buffer.slice(this.cursor);
+        if(rest.startsWith('```')){this.cursor+=3;this.fenceClosed=true;continue;}
+        if(!final&&'```'.startsWith(rest))break;
+        throw new Error('场景代码块结尾无效');
+      }
+      if(this.phase==='start')this.jsonStart=this.cursor;
       this.consume(char);
+      if((this.phase as Phase)==='done'&&this.jsonEnd<0)this.jsonEnd=this.cursor;
     }
     if (final) {
       if (this.phase !== "done" || this.tokenStart >= 0) throw new Error("模型场景 JSON 不完整，未提交预览");
+      if(this.fenced&&!this.fenceClosed)throw new Error('场景代码块未完整结束');
       let value: unknown;
-      try { value = JSON.parse(this.buffer); } catch { throw new Error("模型场景 JSON 无效"); }
+      try { value = JSON.parse(this.buffer.slice(this.jsonStart,this.jsonEnd)); } catch { throw new Error("模型场景 JSON 无效"); }
       if(value&&typeof value==='object'&&'elements' in value&&Array.isArray(value.elements))value={...value,elements:value.elements.flatMap(expandSkeleton)};
       const result = sceneSchema.safeParse(value);
       if (!result.success) throw new Error(`模型场景格式无效：${result.error.issues[0]?.message}`);
@@ -138,6 +158,11 @@ export class NativeSceneDecoder {
       try { return JSON.parse(token); } catch { throw new Error("模型场景 JSON 值无效"); }
     }
   }
+  private publish(record:NativeRecord,records:NativeRecord[]) {
+    if(this.requireAction&&!this.actionDeclared)this.beforeAction.push(record);
+    else records.push(record);
+  }
+
   private acceptValue(value: unknown, records: NativeRecord[]) {
     if (this.phase === "key") {
       this.key = String(value);
@@ -148,7 +173,6 @@ export class NativeSceneDecoder {
       this.phase = "colon";
       this.afterComma = false;
     } else if (this.phase === "element") {
-      if (this.requireAction && !this.keys.has("action")) throw new Error("模型必须先声明操作再输出元素");
       const id=value && typeof value==='object' && 'id' in value ? String(value.id).slice(0,80) : '?';
       let expanded: unknown[];
       try { expanded=expandSkeleton(value); }
@@ -169,13 +193,14 @@ export class NativeSceneDecoder {
         this.ids.add(element.id);
       }
       if (this.ids.size > 1500) throw new Error("模型场景元素过多");
-      records.push({ type: "upsert", elements });
+      this.publish({ type: "upsert", elements },records);
       this.phase = "afterElement";
       this.afterComma = false;
     } else {
       if (this.key === "action") {
-        if (this.ids.size || this.keys.has("removeIds")) throw new Error("模型必须先声明操作再修改场景");
+        if (!this.requireAction&&(this.ids.size || this.keys.has("removeIds"))) throw new Error("模型必须先声明操作再修改场景");
         records.push(recordSchema.parse({ type: "action", action: value }));
+        this.actionDeclared=true;records.push(...this.beforeAction);this.beforeAction=[];
       }
       if (this.key === "note") {
         const record = recordSchema.parse({ type: "note", text: value });
@@ -187,7 +212,7 @@ export class NativeSceneDecoder {
         if (new Set(ids).size !== ids.length) throw new Error("模型场景包含重复删除 ID");
         const immediate=ids.filter(id=>!this.replaceableDraftIds.has(id));
         ids.filter(id=>this.replaceableDraftIds.has(id)).forEach(id=>this.pendingDraftRemovals.add(id));
-        for (let index = 0; index < immediate.length; index += 200) records.push({ type: "remove", ids: immediate.slice(index, index + 200) });
+        for (let index = 0; index < immediate.length; index += 200) this.publish({ type: "remove", ids: immediate.slice(index, index + 200) },records);
       }
       if (this.key === "title") this.parsedTitle=sceneSchema.shape.title.parse(value);
       this.phase = "afterValue";

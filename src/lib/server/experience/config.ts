@@ -44,7 +44,7 @@ export function experienceConfig() {
   // Shared exits are common on campus/company networks. Network quotas are opt-in.
   const ipDailyRequests = Number(process.env.EXPERIENCE_IP_DAILY_REQUEST_LIMIT || 0);
   const ipConcurrency = Number(process.env.EXPERIENCE_IP_CONCURRENCY || 0);
-  const requestTimeoutMs = 300_000;
+  const requestTimeoutMs = 1_800_000;
   if (!Number.isFinite(rawDaily) || (free ? rawDaily < 0 : rawDaily <= 0) || rawDaily > 1000
     || !Number.isSafeInteger(dailyRequests) || dailyRequests < 0 || dailyRequests > 10000
     || !Number.isSafeInteger(personalDailyRequests) || personalDailyRequests < 0 || personalDailyRequests > 1000

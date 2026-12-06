@@ -12,13 +12,14 @@ import { withExperienceModelPolicy } from '@/lib/server/experience/modelPolicy';
 import { readBoundedBody } from '@/lib/server/boundedBody';
 import { experienceIpHash } from '@/lib/server/experience/requestLimits';
 import { generationFailure, interruptionFailure, recordGenerationFailure, type GenerationFailure } from '@/lib/server/experience/diagnostics';
+import { nativeGenerationTimeoutMs } from '@/lib/shared/reasoning';
 
 import { DEFAULT_EXPERIENCE_MODEL, experienceModelId, sharedModelForRequest } from '@/lib/server/experience/models';
 import { OPENROUTER_BASE_URL, OPENROUTER_OUTPUT_LIMIT } from '@/lib/server/experience/openRouter';
 import { ALIYUN_SHARED_ACCOUNT, ALIYUN_SHARED_OUTPUT_LIMIT } from '@/lib/server/experience/aliyunShared';
 
 export const runtime='nodejs';
-export const maxDuration=300;
+export const maxDuration=1800;
 const taskSchema=z.object({id:z.string().uuid(),target:z.enum(['excalidraw','mermaid','image']),modelId:experienceModelId.optional(),
   thinking:z.enum(['default','on','none']).default('default')});
 export async function POST(request:Request) {
@@ -40,6 +41,7 @@ export async function POST(request:Request) {
     id=parsed.data.id;
     const image=parsed.data.target==='image';
     const config=experienceConfig();
+    const timeoutMs=Math.min(config.requestTimeoutMs,image?300_000:nativeGenerationTimeoutMs(parsed.data.thinking));
     const selection = sharedModelForRequest(config.models, parsed.data.modelId, parsed.data.target);
     if ('error' in selection) return Response.json({message:selection.error},{status:422});
     modelId=selection.model.id;target=parsed.data.target;
@@ -58,7 +60,7 @@ export async function POST(request:Request) {
       form.set('reasoningEffort',parsed.data.thinking);
       body=form;
     } else body=JSON.stringify({...json?.data,reasoningEffort:parsed.data.thinking});
-    const grant=await experienceLedger('begin',uid,{id,target:parsed.data.target,modelId:selection.model.id,ip:experienceIpHash(request)});
+    const grant=await experienceLedger('begin',uid,{id,target:parsed.data.target,modelId:selection.model.id,ip:experienceIpHash(request),timeoutMs});
     dispatched=true;
     const account=config.accounts.find(account=>account.id===grant.account);
     if (!account || (grant.modelId || DEFAULT_EXPERIENCE_MODEL) !== selection.model.id
@@ -74,7 +76,7 @@ export async function POST(request:Request) {
     if (image && request.headers.get('accept')?.includes('text/event-stream')) headers.set('accept','text/event-stream');
     // Only these trusted handlers receive an operator key. Client credentials are never forwarded.
     const path=image ? '/api/visual/prepare' : parsed.data.target==='excalidraw' ? '/api/excalidraw/stream' : '/api/mermaid/stream';
-    const signal=AbortSignal.any([request.signal,AbortSignal.timeout(config.requestTimeoutMs)]);
+    const signal=AbortSignal.any([request.signal,AbortSignal.timeout(timeoutMs)]);
     const local=new Request(new URL(path,url),{method:'POST',headers,body,signal});
     const handler=image ? imagePrepare : parsed.data.target==='excalidraw' ? nativeGenerate : mermaidGenerate;
     const response=await withExperienceModelPolicy(()=>handler(local),

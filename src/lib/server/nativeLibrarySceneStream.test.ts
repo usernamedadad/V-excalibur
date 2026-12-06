@@ -11,6 +11,13 @@ const options={signal:new AbortController().signal,responseFormat:{type:'json_ob
 const frame=(delta:unknown,finish_reason?:string)=>({choices:[{delta,finish_reason}]});
 const response=(...events:unknown[])=>new Response(events.map(event=>`data: ${JSON.stringify(event)}\n\n`).join('')).body!;
 const tool=(name:string,args:string,id='lookup')=>frame({tool_calls:[{index:0,id,type:'function',function:{name,arguments:args}}]});
+it('ends on DONE even when the connection remains open and a gateway omits finish_reason',async()=>{
+  const cancel=vi.fn();
+  vi.mocked(callLLMStream).mockResolvedValueOnce(new ReadableStream({start(c){
+    c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame({content:'{"action":"create","elements":[]}'}))}\n\ndata: [DONE]\n\n`));
+  },cancel}));
+  const values=await collect();expect(values.at(-1)?.choices[0].finish_reason).toBe('stop');expect(cancel).toHaveBeenCalledOnce();
+});
 async function collect(messages:LLMMessage[]=[]){
   const events=[];
   for await(const data of streamNativeLibraryScene(messages,config,pool,options))events.push(JSON.parse(data));

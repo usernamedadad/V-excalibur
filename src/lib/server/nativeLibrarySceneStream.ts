@@ -20,9 +20,9 @@ export async function* streamNativeLibraryScene(messages:LLMMessage[],config:Con
     const tools=callbacks.allowLookups!==false&&pool.length&&lookups<2&&step<2?nativeLibraryTools:undefined;
     const stream=await callLLMStream(messages,config,{...options,...(tools?{tools,responseFormat:undefined}:{})});
     const calls=new Map<number,ModelToolCall>();
-    let content='',reasoning='',sceneStarted=false,finish:string|undefined,providerContent:unknown[]|undefined,narrated=0;
+    let content='',reasoning='',sceneStarted=false,finish:string|undefined,providerContent:unknown[]|undefined,narrated=0,done=false;
     for await(const data of readSse(stream,options?.signal)){
-      if(data==='[DONE]')continue;
+      if(data==='[DONE]'){done=true;break;}
       const value=JSON.parse(data),choice=value.choices?.[0],delta=choice?.delta;
       if(finish&&(delta?.content||delta?.tool_calls?.length))throw Error('模型在结束后继续输出，原图未更改');
       if(value.providerContent)providerContent=value.providerContent;
@@ -48,7 +48,7 @@ export async function* streamNativeLibraryScene(messages:LLMMessage[],config:Con
       if(typeof delta?.content==='string'&&delta.content){
         content+=delta.content;
         if(content.length>3_000_000)throw Error('模型场景输出过大');
-        if(!calls.size&&(sceneStarted||content.trimStart().startsWith('{'))){
+        if(!calls.size&&(sceneStarted||content.trimStart().startsWith('{')||content.trimStart().startsWith('```'))){
           callbacks.onSceneMessage?.({role:'assistant',content,...(reasoning?{reasoning_content:reasoning}:{}),
             ...(providerContent?{providerContent:[...providerContent.filter(part=>(part as {type?:string})?.type!=='text'),{type:'text',text:content}]}:{})});
           yield JSON.stringify({choices:[{delta:{content:sceneStarted?delta.content:content}}]});
@@ -61,6 +61,7 @@ export async function* streamNativeLibraryScene(messages:LLMMessage[],config:Con
       if(value.usage||delta?.reasoning_content)yield JSON.stringify({usage:value.usage,
         choices:[{delta:{reasoning_content:delta?.reasoning_content}}]});
     }
+    if(!finish&&done)finish=calls.size?'tool_calls':'stop';
     if(!finish)throw Error('模型连接提前结束，原图未更改');
     if(!calls.size){
       callbacks.onSceneMessage?.({role:'assistant',content,...(reasoning?{reasoning_content:reasoning}:{}),...(providerContent?{providerContent}:{})});

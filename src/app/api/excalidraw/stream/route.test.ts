@@ -72,7 +72,27 @@ beforeEach(() => {
   vi.stubEnv("EXCALIDRAW_REASONING_EFFORT", "none");
   vi.stubEnv('NATIVE_CONTENT_REVIEW', '1');
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {vi.unstubAllEnvs();vi.useRealTimers();});
+
+it('keeps the drawing response alive during a quiet upstream wait and clears the heartbeat on completion',async()=>{
+  vi.useFakeTimers();
+  let release!:(stream:ReadableStream<Uint8Array>)=>void;
+  vi.mocked(callLLMStream).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  const reader=(await POST(request())).body!.getReader();
+  const first=new TextDecoder().decode((await reader.read()).value);expect(first).toContain('started');
+  await vi.advanceTimersByTimeAsync(15000);
+  let waiting='';while(!waiting.includes(': waiting'))waiting+=new TextDecoder().decode((await reader.read()).value);
+  release(upstream(scene));
+  let body='';while(true){const next=await reader.read();if(next.done)break;body+=new TextDecoder().decode(next.value);}
+  expect(body).toContain('"type":"complete"');expect(vi.getTimerCount()).toBe(0);
+});
+
+it('accepts a fenced, fully valid scene whose action is after elements without another model call',async()=>{
+  const object=JSON.parse(scene),{action,...rest}=object;
+  vi.mocked(callLLMStream).mockResolvedValueOnce(upstream('```json\n'+JSON.stringify({...rest,action})+'\n```'));
+  const output=await events(await POST(request()));
+  expect(output.at(-1)?.type).toBe('complete');expect(callLLMStream).toHaveBeenCalledOnce();
+});
 it('does not enable the experimental semantic reviewer or extra calls by default', async () => {
   vi.stubEnv('NATIVE_CONTENT_REVIEW', '');
   vi.mocked(callLLMStream).mockResolvedValueOnce(upstream(scene));
@@ -242,7 +262,7 @@ it("streams complete objects and completes only after final JSON validation, wit
   expect(output.find(event => event.type === "reasoning-delta")?.text).toBe("hidden-not-to-record");
   expect(JSON.stringify(output.filter(event => event.type === "record"))).not.toContain("hidden-not-to-record");
 });
-it.each([[scene.slice(0, -1), "stop"], [scene, "length"], [scene + "extra", "stop"], [scene, ""]])(
+it.each([[scene.slice(0, -1), "stop"], [scene, "length"], [scene + "extra", "stop"]])(
   "never emits finish or complete for truncated or trailing output", async (content, reason) => {
     vi.mocked(callLLMStream).mockResolvedValue(upstream(content, reason));
     const output = await events(await POST(request()));
@@ -250,6 +270,12 @@ it.each([[scene.slice(0, -1), "stop"], [scene, "length"], [scene + "extra", "sto
     expect(vi.mocked(callLLMStream).mock.calls[0][2]?.signal?.aborted).toBe(true);
     expect(output.some(event => event.type === "complete" || event.record?.type === "finish")).toBe(false);
   });
+it('accepts an explicit DONE marker without a finish_reason only after validating the complete scene',async()=>{
+  vi.mocked(callLLMStream).mockResolvedValueOnce(upstream(scene,''));
+  const output=await events(await POST(request()));
+  expect(output.at(-1)?.type).toBe('complete');
+  expect(callLLMStream).toHaveBeenCalledOnce();
+});
 it("sends actual editable scene fields without storage metadata on local edits", async () => {
   const base = [{ id: "heading", type: "text", x: 100, y: 60, text: "手工改过", fontFamily: 5, seed: 1, version: 8 }];
   vi.mocked(callLLMStream).mockResolvedValue(upstream(JSON.stringify({ action: "edit", note: "只改标题", title: "改过", elements: [

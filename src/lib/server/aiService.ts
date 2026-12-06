@@ -21,6 +21,7 @@ import { modelFetch } from './modelFetch';
 import {anthropicToolDefinitions,anthropicToolMessage,anthropicResponseTools,parseModelToolCalls,type ModelTool,type ToolMessage} from './modelTools';
 import {normalizeAnthropicStream} from './anthropicStream';
 import {normalizeOpenRouterStream} from './openRouterStream';
+import { retryModelConnection } from './retryModelConnection';
 
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 1000;
@@ -176,12 +177,12 @@ export async function callLLMStream(
       maxTokens: payload.max_tokens ?? config.maxTokens, stream: true,
       send: outputLimitSender(payload.max_tokens, lifetime.signal, async (parameters, limit) => {
       payload.max_tokens = limit;
-      if (isExperienceModelRequest()) await reserveExperienceAttempt(); return modelFetch(apiUrl(config.baseUrl, anthropic), {
+      return retryModelConnection(() => modelFetch(apiUrl(config.baseUrl, anthropic), {
       method: "POST",
       headers: apiHeaders(config.apiKey, anthropic),
       body: JSON.stringify(wirePayload({ ...payload, providerParameters: parameters }, config.modelId, anthropic, config.baseUrl)),
       signal: lifetime.signal,
-      }); }),
+      }),lifetime.signal,isExperienceModelRequest()?reserveExperienceAttempt:undefined); }),
     });
     observeNativeGeneration({ type: "request", at: Date.now(), modelId: config.modelId, providerHost: host,
       maxTokens: payload.max_tokens, reasoningEffort: typeof parameters.reasoning_effort === 'string' ? parameters.reasoning_effort : undefined,

@@ -43,6 +43,7 @@ export async function consumeMermaidStream(response: Response, signal: AbortSign
     }
     if (!code.trim()) throw new Error('模型没有输出图表内容，原图未更改');
     result = event.data;code = result.mermaid_code;update('validating', true);
+    break; // A validated terminal result does not depend on the socket reaching EOF.
   }
   signal.throwIfAborted();
   if (!result) throw new Error('生成连接提前结束，原图未更改');

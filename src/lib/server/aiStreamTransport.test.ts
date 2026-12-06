@@ -26,6 +26,24 @@ async function withUpstream(
 const makeConfig = (baseUrl: string) => ({ apiKey: "local-test-only", baseUrl, modelId: "stub", maxTokens: 100 });
 
 describe("local HTTP streaming transport (no model calls)", () => {
+  it('never replays ambiguous socket resets before headers or after content started',async()=>{
+    let requests=0;
+    await withUpstream(response=>{
+      requests++;response.req.socket.destroy();
+    },async baseUrl=>{
+      await expect(callLLMStream([],makeConfig(baseUrl),{timeoutMs:3000})).rejects.toThrow();
+    });
+    expect(requests).toBe(1);requests=0;
+    await withUpstream(response=>{
+      requests++;response.flushHeaders();response.write('data: partial\n\n');
+      setTimeout(()=>response.req.socket.destroy(),30);
+    },async baseUrl=>{
+      const reader=(await callLLMStream([],makeConfig(baseUrl),{timeoutMs:3000})).getReader();
+      expect(new TextDecoder().decode((await reader.read()).value)).toBe('data: partial\n\n');
+      await expect(reader.read()).rejects.toThrow();
+    });
+    expect(requests).toBe(1);
+  });
   it("relays exact real-fetch SSE bytes and finishes on EOF", async () => {
     await withUpstream((response) => response.end('data: {"text":"图"}\n\n'), async (baseUrl) => {
       const stream = createChatResponseStream(
