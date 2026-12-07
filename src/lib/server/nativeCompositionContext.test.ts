@@ -8,7 +8,7 @@ import type {NativeEvent} from '@/lib/excalidraw/native/protocol';
 
 vi.mock('./aiService',()=>({callLLMStream:vi.fn()}));
 vi.mock('./nativeCompositionTurn',()=>({streamCompositionTurn:vi.fn()}));
-vi.mock('./experience/modelPolicy',()=>({recordExperienceUsage:vi.fn(),assertExperienceOriginalInput:vi.fn()}));
+vi.mock('./experience/modelPolicy',()=>({recordExperienceUsage:vi.fn(),assertExperienceOriginalInput:vi.fn(),experienceOutputLimit:()=>undefined}));
 const config={apiKey:'fixture',baseUrl:'https://example.test/v1',modelId:'fixture',maxTokens:16000};
 beforeEach(()=>vi.clearAllMocks());
 

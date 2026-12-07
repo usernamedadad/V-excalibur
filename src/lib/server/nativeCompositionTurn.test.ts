@@ -3,7 +3,7 @@ import {callLLMStream} from './aiService';
 import {streamCompositionTurn} from './nativeCompositionTurn';
 import type {NativeEvent} from '@/lib/excalidraw/native/protocol';
 vi.mock('./aiService',()=>({callLLMStream:vi.fn()}));
-vi.mock('./experience/modelPolicy',()=>({recordExperienceUsage:vi.fn()}));
+vi.mock('./experience/modelPolicy',()=>({recordExperienceUsage:vi.fn(),experienceOutputLimit:()=>undefined}));
 const config={apiKey:'fixture',baseUrl:'https://example.test/v1',modelId:'fixture',maxTokens:16000};
 const frame=(delta:unknown,finish?:string)=>new TextEncoder().encode(`data: ${JSON.stringify({choices:[{delta,finish_reason:finish}]})}\n\n`);
 beforeEach(()=>vi.clearAllMocks());

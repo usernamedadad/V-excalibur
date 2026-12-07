@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('./aiService', () => ({ callLLMStream: vi.fn() }));
-vi.mock('./experience/modelPolicy', () => ({ recordExperienceUsage: vi.fn(),assertExperienceOriginalInput:vi.fn() }));
+vi.mock('./experience/modelPolicy', () => ({ recordExperienceUsage: vi.fn(),assertExperienceOriginalInput:vi.fn(),experienceOutputLimit:()=>undefined }));
 vi.mock('./nativeMaterialRepair', () => ({ repairNativeMaterials: vi.fn() }));
 import { callLLMStream } from './aiService';
 import { repairNativeMaterials } from './nativeMaterialRepair';

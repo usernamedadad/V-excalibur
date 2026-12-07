@@ -5,7 +5,7 @@ import {callLLMStream} from './aiService';
 
 vi.mock('./aiService', () => ({callLLMStream: vi.fn()}));
 vi.mock('./rateLimit', () => ({checkRateLimit: () => ({allowed: true}), getRequestIp: () => 'catalog-request'}));
-vi.mock('./experience/modelPolicy', () => ({recordExperienceUsage: vi.fn(),assertExperienceOriginalInput:vi.fn(), isExperienceModelRequest: () => false}));
+vi.mock('./experience/modelPolicy', () => ({recordExperienceUsage: vi.fn(),assertExperienceOriginalInput:vi.fn(),experienceOutputLimit:()=>undefined, isExperienceModelRequest: () => false}));
 const config={apiKey:'test',baseUrl:'https://example.test/v1',modelId:'test'};
 beforeEach(() => {
   vi.clearAllMocks();

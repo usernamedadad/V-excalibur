@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 vi.mock('./aiService', () => ({ callLLMStream: vi.fn() }));
-vi.mock('./experience/modelPolicy', () => ({ recordExperienceUsage: vi.fn() }));
+vi.mock('./experience/modelPolicy', () => ({ recordExperienceUsage: vi.fn(), experienceOutputLimit: () => undefined }));
 import { callLLMStream } from './aiService';
 import { reviewNativeScene } from './nativeSceneReview';
 import { NativeDesign } from '@/lib/excalidraw/native/design';
