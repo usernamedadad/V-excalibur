@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { guideSections } from '@/app/help/content';
 import { useLanguage } from '@/components/LanguageProvider';
 
-const repositoryUrl = process.env.NEXT_PUBLIC_GITHUB_REPOSITORY_URL?.trim()
+export const repositoryUrl = process.env.NEXT_PUBLIC_GITHUB_REPOSITORY_URL?.trim()
   || 'https://github.com/usernamedadad/V-excalibur';
 
 function DocsMenu({ children }: { children: ReactNode }) {

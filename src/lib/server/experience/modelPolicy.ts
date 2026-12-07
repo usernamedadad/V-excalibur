@@ -1,9 +1,15 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-type Policy={imageInput?:boolean;freeModelId?:string;usage?:(promptTokens:number,completionTokens:number,receipt?:{attempt:number;complete:true})=>Promise<void>;attempt?:()=>Promise<number|void>};
+type Limits={fixedThinking?:'low';continuationLimit?:number};
+type Policy=Limits&{imageInput?:boolean;freeModelId?:string;inputAccepted?:boolean;usage?:(promptTokens:number,completionTokens:number,receipt?:{attempt:number;complete:true})=>Promise<void>;attempt?:()=>Promise<number|void>};
 const storage=new AsyncLocalStorage<Policy>();
 export function isExperienceModelRequest():boolean {return Boolean(storage.getStore());}
-export function withExperienceModelPolicy<T>(work:()=>T,usage?:Policy['usage'],imageInput=false,attempt?:Policy['attempt'],freeModelId?:string):T {return storage.run({usage,imageInput,attempt,freeModelId},work);}
+export function withExperienceModelPolicy<T>(work:()=>T,usage?:Policy['usage'],imageInput=false,attempt?:Policy['attempt'],freeModelId?:string,limits:Limits={}):T {return storage.run({usage,imageInput,attempt,freeModelId,...limits},work);}
+export function experienceFixedThinking(){return storage.getStore()?.fixedThinking;}
+export function assertExperienceOriginalInput(value:unknown){
+  if(storage.getStore()&&Buffer.byteLength(JSON.stringify(value),'utf8')>131_072)
+    throw new Error('当前请求和画布内容超过共享模型处理范围，请减少输入或选区后重试');
+}
 export function experienceFreeModelId() {return storage.getStore()?.freeModelId;}
 export async function reserveExperienceAttempt() {return await storage.getStore()?.attempt?.();}
 export function experienceUsageRecorder(attempt:number|void) {
@@ -24,12 +30,19 @@ export async function recordExperienceUsage(value:unknown) {
   if(usage)await handler(usage.prompt,usage.completion).catch(()=>{});
 }
 export function enforceExperienceInput(messages:unknown):boolean {
-  const enabled=Boolean(storage.getStore());
-  if (!enabled) return false;
+  const policy=storage.getStore();
+  if (!policy) return false;
   const serialized=JSON.stringify(messages,(_key,value)=>{
-    if (storage.getStore()?.imageInput && typeof value==='string' && value.startsWith('data:image/')) return '[server-prepared image]';
+    if (policy.imageInput && typeof value==='string' && value.startsWith('data:image/')) return '[server-prepared image]';
     return value;
   });
-  if (enabled && Buffer.byteLength(serialized,'utf8')>131_072) throw new Error('体验请求内容过大，请简化画布或使用自己的模型');
-  return enabled;
+  // Admission bounds the initial context. Tool replies, reasoning and draft
+  // corrections are server-generated continuation data, not new user input.
+  // Keep a separate bounded allowance without truncating signed/tool history.
+  const limit=policy.inputAccepted ? policy.continuationLimit ?? 1_048_576 : 131_072;
+  if (Buffer.byteLength(serialized,'utf8')>limit) throw new Error(policy.inputAccepted
+    ? '本次生成的上下文超过共享模型处理范围，请减少本次绘图内容后重试'
+    : '当前请求和画布内容超过共享模型处理范围，请减少输入或选区后重试');
+  policy.inputAccepted=true;
+  return true;
 }

@@ -21,7 +21,8 @@ export function useFlowPlayback(enabled: boolean, autoPlay=false) {
   const preference=!reduced&&(saved||autoPlay);
   const [override, setOverride] = useState<{ preference: boolean; playing: boolean }>();
   const [replayVersion,setReplayVersion]=useState(0);
-  const stop = useCallback(() => setOverride({ preference, playing: false }), [preference]);
+  const stop = useCallback(() => setOverride(previous => previous?.preference===preference&&!previous.playing
+    ? previous : { preference, playing: false }), [preference]);
   if (override && override.preference !== preference) setOverride(undefined);
   const playing = override?.preference === preference ? override.playing : preference;
   return {

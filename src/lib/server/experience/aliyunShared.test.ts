@@ -25,7 +25,7 @@ it('adds only Qwen with one stable lifetime account while preserving free models
   const config = experienceConfig();
   expect(config.models).toHaveLength(3);
   expect(config.models[1].textCost).toBe(0);
-  expect(config.models[0]).toMatchObject({ id: 'qwen3.8-flash', accountIds: [ALIYUN_SHARED_ACCOUNT], supportsThinking: true });
+  expect(config.models[0]).toMatchObject({ id: 'qwen4-max', accountIds: [ALIYUN_SHARED_ACCOUNT], supportsThinking: true });
   expect(config.dailyBudget).toBe(0);
   expect(config.accounts[1]).toMatchObject({ id: ALIYUN_SHARED_ACCOUNT, budget: 0, budgetPeriod: 'total', dailyCallLimit: 200, totalCallLimit: 1500, dailyCallTimezone: 'beijing' });
   vi.stubEnv('ALIYUN_SHARED_API_KEY', 'another-fixture-key');

@@ -31,7 +31,7 @@ export function createMermaidResponseStream(input: z.input<typeof mermaidRequest
             reasoningEffort: input.reasoningEffort ?? 'default', temperature: .7, useProviderOutputLimit: true,
             timeoutMs: nativeGenerationTimeoutMs(input.reasoningEffort ?? 'default'), includeUsage: true });
         if (request.signal.aborted) { await upstream.cancel().catch(() => {});return; }
-        let content = '', thinking = false, finished = false, reasoningChars = 0, sawFinish=false;
+        let content = '', thinking = false, finished = false, sawFinish=false;
         for await (const data of readSse(upstream, request.signal)) {
           if (data === '[DONE]') { if(!sawFinish)finished=true;break; }
           const value = JSON.parse(data), choice = value.choices?.[0];
@@ -40,9 +40,8 @@ export function createMermaidResponseStream(input: z.input<typeof mermaidRequest
           if (['length', 'max_tokens', 'content_filter'].includes(choice?.finish_reason)) throw new Error('模型输出被截断，原图未更改');
           if (!thinking && choice?.delta?.reasoning_content) { thinking = true;send({ type: 'thinking' }); }
           const reasoning = choice?.delta?.reasoning_content;
-          if (typeof reasoning === 'string' && reasoningChars < 60_000) {
-            const text = reasoning.slice(0, 60_000 - reasoningChars);
-            reasoningChars += text.length;send({ type: 'reasoning-delta', text });
+          if (typeof reasoning === 'string') {
+            send({ type: 'reasoning-delta', text: reasoning.slice(-60_000) });
           }
           const text = choice?.delta?.content;
           if (typeof text === 'string' && text) {

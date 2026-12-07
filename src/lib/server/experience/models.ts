@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const DEFAULT_EXPERIENCE_MODEL = 'qwen3.8-flash';
+export const DEFAULT_EXPERIENCE_MODEL = 'qwen4-max';
 // Beijing list prices; reserve reasoning plus the bounded visible response.
 const reservedOutput = 262_144 + 16_000;
 export const DEFAULT_EXPERIENCE_PRICING = {
@@ -22,12 +22,13 @@ const extraModel = z.object({
 }).strict();
 
 export type ExperienceModel = {
-  id: string; label: string; accountIds?: string[]; supportsThinking?: boolean;
+  id: string; label: string; accountIds?: string[]; supportsThinking?: boolean; fixedThinking?: 'low';
   textCost: number; imageCost?: number; inputRate: number; outputRate: number;
 };
 
 const defaultModel: ExperienceModel = {
-  id: DEFAULT_EXPERIENCE_MODEL, label: 'Qwen3.8-Flash',
+  id: DEFAULT_EXPERIENCE_MODEL, label: 'Qwen4-Max',
+  supportsThinking: true, fixedThinking: 'low',
   ...DEFAULT_EXPERIENCE_PRICING,
 };
 

@@ -232,7 +232,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
           current.flowBuild.receiveLive(ticket);
           status("模型已开始输出");
         } else if (event.type === "reasoning-delta") {
-          setReasoning(previous => ({text: (previous.text + event.text).slice(0, 60_000), streaming: true}));
+          setReasoning(previous => ({text: (previous.text + event.text).slice(-60_000), streaming: true}));
         } else if (event.type === 'source-delta') {
           sourceText = (sourceText + event.text).slice(-64_000);
           // Keep React and the canvas responsive when a provider emits tiny chunks.

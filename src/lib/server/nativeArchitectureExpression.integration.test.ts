@@ -3,7 +3,7 @@ import {streamNativeScene} from './nativeSceneGeneration';
 import {callLLMStream,callLLMText} from './aiService';
 import type {NativeEvent} from '@/lib/excalidraw/native/protocol';
 vi.mock('./aiService',()=>({callLLMStream:vi.fn(),callLLMText:vi.fn()}));
-vi.mock('./experience/modelPolicy',()=>({recordExperienceUsage:vi.fn()}));
+vi.mock('./experience/modelPolicy',()=>({recordExperienceUsage:vi.fn(),assertExperienceOriginalInput:vi.fn()}));
 beforeEach(()=>{vi.clearAllMocks();vi.stubEnv('NATIVE_ORGANIZATION_BRIEF','1');vi.stubEnv('NATIVE_ARCHITECTURE_EXPRESSION','1');vi.stubEnv('NATIVE_CARD_CONTENT','1');});
 it('ignores retired planning flags instead of selecting another generator or filtering the legacy catalogue',async()=>{
   const scene={action:'create',note:'图',title:'架构',elements:[{id:'app',type:'rectangle',x:0,y:0,width:100,height:100,label:{text:'合作方应用'}}]};

@@ -13,6 +13,18 @@ const output = (signal = new AbortController().signal, reasoningEffort?:'none') 
   { headers: { 'content-type': 'text/event-stream' } });
 afterEach(() => {vi.unstubAllGlobals();vi.useRealTimers();});
 
+it('keeps reasoning live after 60k and accepts a large coalesced provider delta',async()=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>response([
+    {choices:[{delta:{reasoning_content:'a'.repeat(60001)}}]},
+    {choices:[{delta:{reasoning_content:'latest thought'}}]},chunk('flowchart LR\nA-->B'),stop,
+  ])));
+  const progress:Array<{reasoning?:string}>=[];
+  const result=await consumeMermaidStream(output(),new AbortController().signal,value=>progress.push(value));
+  expect(result.mermaid_code).toContain('A');
+  expect(progress.at(-1)?.reasoning?.length).toBe(60000);
+  expect(progress.at(-1)?.reasoning).toMatch(/latest thought$/);
+});
+
 it('keeps a quiet request alive and completes on DONE without waiting for socket EOF',async()=>{
   vi.useFakeTimers();
   let source!:ReadableStreamDefaultController<Uint8Array>;

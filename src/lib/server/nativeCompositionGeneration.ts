@@ -81,7 +81,7 @@ export async function streamNativeComposition(prompt:string,config:LLMRuntimeCon
         maxTokens:outputTokenBudget({modelId:config.modelId,ceiling:config.maxTokens,inputChars:0,requested:16000}),
         useProviderOutputLimit:true,timeoutMs:nativeGenerationTimeoutMs(reasoningEffort),includeUsage:true,
         responseFormat:nativeCompositionResponseFormat(config,'sketch')});
-      const decoder=new SubjectSketchDecoder(),issues:string[]=[];let finished=false,reasoningChars=0,previewAt=0;
+      const decoder=new SubjectSketchDecoder(),issues:string[]=[];let finished=false,previewAt=0;
       const accept=(packets:unknown[])=>{
         for(const packet of packets){
           const id=packet&&typeof packet==='object'&&'id' in packet&&typeof packet.id==='string'?packet.id:'';
@@ -118,7 +118,7 @@ export async function streamNativeComposition(prompt:string,config:LLMRuntimeCon
         if(['length','max_tokens'].includes(choice?.finish_reason))throw new SketchOutputError('主体图案输出被截断');
         if(['stop','end_turn'].includes(choice?.finish_reason))finished=true;
         const reasoning=choice?.delta?.reasoning_content;
-        if(typeof reasoning==='string'&&reasoningChars<60000){send({type:'reasoning-delta',text:reasoning.slice(0,60000-reasoningChars)});reasoningChars+=reasoning.length;}
+        if(typeof reasoning==='string')send({type:'reasoning-delta',text:reasoning});
         const text=choice?.delta?.content;if(typeof text!=='string'||!text)continue;
         send({type:'source-delta',text});
         if(!timing.firstTokenAt){timing.firstTokenAt=Date.now();send({type:'first-token',at:timing.firstTokenAt});}

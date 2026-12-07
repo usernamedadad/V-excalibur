@@ -4,7 +4,7 @@ import {streamNativeScene} from './nativeSceneGeneration';
 import {callLLMText,callLLMStream} from './aiService';
 import type {NativeEvent} from '@/lib/excalidraw/native/protocol';
 vi.mock('./aiService',()=>({callLLMText:vi.fn(),callLLMStream:vi.fn()}));
-vi.mock('./experience/modelPolicy',()=>({recordExperienceUsage:vi.fn()}));
+vi.mock('./experience/modelPolicy',()=>({recordExperienceUsage:vi.fn(),assertExperienceOriginalInput:vi.fn()}));
 const pool=[{libraryItemId:'case',name:'公文包',aliases:['briefcase'],width:40,height:40},
  {libraryItemId:'user',name:'User',aliases:['用户','人物'],width:40,height:50}];
 const plan={families:[{name:'业务',treatment:'illustrated',coordination:'相近图案体量',subjects:[

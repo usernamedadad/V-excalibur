@@ -23,8 +23,8 @@ export function aliyunSharedConfig(enabled: boolean) {
     budgetPeriod: 'total', accountGroup: ALIYUN_SHARED_ACCOUNT, dailyCallLimit: daily, totalCallLimit: total, dailyCallTimezone: 'beijing', expiresAt: Date.parse('2099-01-01T00:00:00Z'),
   };
   const model: ExperienceModel = {
-    id: DEFAULT_EXPERIENCE_MODEL, label: 'Qwen3.8-Flash', accountIds: [ALIYUN_SHARED_ACCOUNT],
-    supportsThinking: true, ...DEFAULT_EXPERIENCE_PRICING, textCost: 0, imageCost: 0,
+    id: DEFAULT_EXPERIENCE_MODEL, label: 'Qwen4-Max', accountIds: [ALIYUN_SHARED_ACCOUNT],
+    supportsThinking: true, fixedThinking: 'low', ...DEFAULT_EXPERIENCE_PRICING, textCost: 0, imageCost: 0,
   };
   return { account, model };
 }

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { callLLMStream, callLLMText } from './aiService';
+import {withExperienceModelPolicy} from './experience/modelPolicy';
 
 const base = { apiKey: 'fixture', baseUrl: 'https://api.openai.com/v1', modelId: 'gpt-6-luna', maxTokens: 12000 };
 const frame = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
@@ -8,6 +9,20 @@ const rejected = (field = 'reasoning_effort') => new Response(JSON.stringify({ e
   param: field, message: `Unsupported parameter: ${field}`,
 } }), { status: 400 });
 afterEach(() => vi.unstubAllGlobals());
+
+it.each(['stream','text'])('enforces operator fixed low thinking even when an internal %s caller requests off',async kind=>{
+  const fake=vi.fn(async()=>kind==='stream'?content():Response.json({choices:[{finish_reason:'stop',message:{content:'OK'}}]}));
+  vi.stubGlobal('fetch',fake);
+  const config={...base,baseUrl:'https://dashscope.aliyuncs.com/compatible-mode/v1',modelId:'qwen4-max'};
+  await withExperienceModelPolicy(async()=>{
+    if(kind==='stream')await (await callLLMStream([],config,{reasoningEffort:'none'})).cancel();
+    else await callLLMText([],config,{reasoningEffort:'none'});
+  },undefined,false,undefined,undefined,{fixedThinking:'low'});
+  const payload=JSON.parse(String((fake.mock.calls[0] as unknown as [string,RequestInit])[1].body));
+  expect(payload).toMatchObject({enable_thinking:true,reasoning_effort:'low'});
+  expect(payload).not.toHaveProperty('thinking_budget');
+  expect(fake).toHaveBeenCalledTimes(1);
+});
 
 it.each([
   ['https://api.siliconflow.cn/v1', 'Pro/deepseek-ai/DeepSeek-V3.2', { enable_thinking: false }],

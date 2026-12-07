@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from 'react-dom';
 import { Clock3, Maximize2, Minimize2, X } from "lucide-react";
 import { useCopyFeedback } from '@/lib/hooks/useCopyFeedback';
 import CopyFeedbackIcon from './CopyFeedbackIcon';
 import { useLanguage } from "@/components/LanguageProvider";
 import "./CodeResponseDialog.css";
+import CodeSourceView from './CodeSourceView';
 
 interface Props {
   code: string;
@@ -17,13 +18,12 @@ interface Props {
   followOutput?: boolean;
 }
 
-export default function CodeResponseDialog({ code, language, durationMs, onClose, title, followOutput = true }: Props) {
+export default function CodeResponseDialog({ code, language, durationMs, onClose, title, followOutput = language.toLowerCase().includes('stream') }: Props) {
   const { t, locale } = useLanguage();
   const { copied, copy } = useCopyFeedback(code);
   const [expanded, setExpanded] = useState(false);
   const windowRef = useRef<HTMLElement>(null);
   const closeRef = useRef(onClose); closeRef.current = onClose;
-  const sourceRef = useRef<HTMLPreElement>(null), follow = useRef(true);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -37,11 +37,6 @@ export default function CodeResponseDialog({ code, language, durationMs, onClose
     window.addEventListener('keydown', escape, true);
     return () => { window.removeEventListener('keydown', escape, true); if (previous?.isConnected) previous.focus({ preventScroll: true }); };
   }, []);
-  useLayoutEffect(() => {
-    if (!sourceRef.current) return;
-    if (!followOutput) sourceRef.current.scrollTop = 0;
-    else if (follow.current) sourceRef.current.scrollTop = sourceRef.current.scrollHeight;
-  }, [code, followOutput]);
 
   const time = (durationMs / 1000).toFixed(1);
   const displayCode = useMemo(() => formatCodeForReading(code, language), [code, language]);
@@ -60,7 +55,7 @@ export default function CodeResponseDialog({ code, language, durationMs, onClose
         onKeyDown={event => {
           if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
           if (event.key !== 'Tab' || !expanded) return;
-          const buttons = windowRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+          const buttons = windowRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled),[tabindex="0"]');
           const first = buttons?.[0], last = buttons?.[buttons.length - 1];
           if (event.shiftKey && (document.activeElement === first || document.activeElement === windowRef.current)) { event.preventDefault(); last?.focus(); }
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -86,9 +81,7 @@ export default function CodeResponseDialog({ code, language, durationMs, onClose
             </button>
           </div>
         </header>
-        <pre ref={sourceRef} onScroll={event => { const node = event.currentTarget; follow.current = node.scrollHeight - node.scrollTop - node.clientHeight < 30; }} className="min-h-0 flex-1 overflow-auto bg-[#f8fafc] p-4 text-xs leading-5 text-slate-700 dark:bg-[#0b1220] dark:text-slate-200">
-          <code>{displayCode}</code>
-        </pre>
+        <CodeSourceView code={displayCode} followOutput={followOutput}/>
       </section>
     </div>, document.body
   );

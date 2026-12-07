@@ -35,7 +35,7 @@ export async function consumeMermaidStream(response: Response, signal: AbortSign
     }
     if (!started) throw new Error('生成响应顺序无效，原图未更改');
     if (event.type === 'thinking') { if (!code) update('thinking');continue; }
-    if (event.type === 'reasoning-delta') { reasoning = (reasoning + event.text).slice(0, 60_000);update(code ? 'receiving' : 'thinking');continue; }
+    if (event.type === 'reasoning-delta') { reasoning = (reasoning + event.text).slice(-60_000);update(code ? 'receiving' : 'thinking');continue; }
     if (event.type === 'delta') {
       code += event.text;
       if (code.length > 120_000) throw new Error('生成内容过大，原图未更改');

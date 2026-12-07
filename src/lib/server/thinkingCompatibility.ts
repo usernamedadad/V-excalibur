@@ -10,6 +10,7 @@ import { readBoundedBody } from './boundedBody';
 import { modelFetch } from './modelFetch';
 import { sendPreferredThinking } from './preferredThinking';
 import { thinkingCapability } from '../shared/thinkingCapabilities';
+import {experienceFixedThinking} from './experience/modelPolicy';
 
 type Protocol = Exclude<ThinkingProtocol, 'auto' | 'custom'>;
 const learned = new Map<string, { protocol: Protocol; expires: number }>();
@@ -65,6 +66,11 @@ export async function sendWithThinkingCompatibility(config: LLMRuntimeConfig, op
   send: (parameters: ParameterMap) => Promise<Response>;
 }): Promise<{ response: Response; parameters: ParameterMap }> {
   const effort = options.effort;
+  const fixedThinking=experienceFixedThinking();
+  if(fixedThinking){
+    const parameters={enable_thinking:true,reasoning_effort:fixedThinking};
+    return {response:await options.send(parameters),parameters};
+  }
   const capability = thinkingCapability(config);
   if (!effort || effort === 'default' || capability.source === 'unknown') {
     return sendPreferredThinking(config,effort,options.initial,options.send);

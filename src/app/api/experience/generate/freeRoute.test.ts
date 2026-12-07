@@ -21,17 +21,17 @@ it.each(['default','on','none'])('forwards validated %s thinking for shared Qwen
   vi.stubEnv('OPENROUTER_API_KEY','operator-free-fixture');vi.stubEnv('OPENROUTER_DEFAULT_MODEL','');
   vi.stubEnv('ALIYUN_SHARED_ENABLED','true');vi.stubEnv('ALIYUN_SHARED_API_KEY','operator-paid-fixture');
   vi.stubEnv('ALIYUN_SHARED_BASE_URL','https://dashscope.aliyuncs.com/compatible-mode/v1');
-  mocks.ledger.mockResolvedValue({account:'aliyun-shared',modelId:'qwen3.8-flash'});
+  mocks.ledger.mockResolvedValue({account:'aliyun-shared',modelId:'qwen4-max'});
   mocks.handler.mockImplementation(async(req:Request)=>{
     expect(resolveLlmConfig(req).apiKey).toBe('operator-paid-fixture');
     const form=await req.formData();
-    expect(form.get('reasoningEffort')).toBe(thinking);
+    expect(form.get('reasoningEffort')).toBe('on');
     expect(await (form.get('file') as File).text()).toBe('image-fixture');
     return Response.json({success:true,data:{kind:'diagram'}});
   });
   const form=new FormData();form.set('file',new File(['image-fixture'],'image.png',{type:'image/png'}));
   form.set('reasoningEffort',thinking==='none'?'on':'none');
-  const response=await POST(new Request('https://example.com/api/experience/generate?id=6f3fe204-9cb2-4e7a-8399-788e5759d7fb&target=image&model=qwen3.8-flash&thinking='+thinking,{
+  const response=await POST(new Request('https://example.com/api/experience/generate?id=6f3fe204-9cb2-4e7a-8399-788e5759d7fb&target=image&model=qwen4-max&thinking='+thinking,{
     method:'POST',headers:{origin:'https://example.com'},body:form,
   }));
   expect(response.ok).toBe(true);expect(mocks.handler).toHaveBeenCalledOnce();
@@ -44,16 +44,16 @@ it.each(['default','on','none'])('uses the dedicated Qwen key and bounded output
   vi.stubEnv('ALIYUN_SHARED_ENABLED','true');vi.stubEnv('ALIYUN_SHARED_API_KEY','operator-paid-fixture');
   vi.stubEnv('ALIYUN_SHARED_BASE_URL','https://dashscope.aliyuncs.com/compatible-mode/v1');
   const send=vi.fn<typeof fetch>(async()=>new Response('data: {"choices":[{"delta":{"content":"{}"}}]}\n\ndata: [DONE]\n\n'));
-  vi.stubGlobal('fetch',send);mocks.ledger.mockResolvedValue({account:'aliyun-shared',modelId:'qwen3.8-flash'});
+  vi.stubGlobal('fetch',send);mocks.ledger.mockResolvedValue({account:'aliyun-shared',modelId:'qwen4-max'});
   mocks.handler.mockImplementation(async(req:Request)=>{
     const config=resolveLlmConfig(req),body=await req.json();
     expect(config.apiKey).toBe('operator-paid-fixture');
     expect(config.maxTokens).toBeLessThanOrEqual(16000);
-    expect(body.reasoningEffort).toBe(thinking);
+    expect(body.reasoningEffort).toBe('on');
     return new Response(await callLLMStream([{role:'user',content:'draw a rectangle'}],config,
       {reasoningEffort:body.reasoningEffort,includeUsage:true}));
   });
-  const response=await POST(new Request('https://example.com/api/experience/generate?id=6f3fe204-9cb2-4e7a-8399-788e5759d7fb&target=excalidraw&model=qwen3.8-flash&thinking='+thinking,{
+  const response=await POST(new Request('https://example.com/api/experience/generate?id=6f3fe204-9cb2-4e7a-8399-788e5759d7fb&target=excalidraw&model=qwen4-max&thinking='+thinking,{
     method:'POST',headers:{origin:'https://example.com','content-type':'application/json','x-autoflow-model':'forged'},
     body:JSON.stringify({reasoningEffort:'on',modelId:'unauthorized-model',max_tokens:1000000}),
   }));
@@ -61,9 +61,11 @@ it.each(['default','on','none'])('uses the dedicated Qwen key and bounded output
   expect(send).toHaveBeenCalledOnce();
   expect(send.mock.calls[0][0]).toBe('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions');
   const payload=JSON.parse(send.mock.calls[0][1]?.body as string);
-  expect(payload.model).toBe('qwen3.8-flash');
+  expect(payload.model).toBe('qwen4-max');
   expect(payload.max_tokens).toBeLessThanOrEqual(16000);
-  expect(payload.enable_thinking).toBe(thinking==='default'?undefined:thinking==='on');
+  expect(payload.enable_thinking).toBe(true);
+  expect(payload.reasoning_effort).toBe('low');
+  expect(payload).not.toHaveProperty('thinking_budget');
   expect(payload).not.toHaveProperty('provider');
   expect(mocks.ledger.mock.calls.map(call=>call[0])).toEqual(['begin','attempt','settle']);
 });

@@ -20,6 +20,6 @@ export default function MermaidMessageSource({ code, en, streaming = false, reas
     </button>
     <SourceReveal open={visible}><pre id={id} ref={source} aria-label={label}
       onScroll={event => { const node = event.currentTarget;follow.current = node.scrollHeight - node.scrollTop - node.clientHeight < 40; }}
-      className={`whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 ${streaming ? 'max-h-40 overflow-auto' : ''}`}>{code}</pre></SourceReveal>
+      className={`whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 ${streaming || reasoning ? 'max-h-40 overflow-auto' : ''}`}>{code}</pre></SourceReveal>
   </div>;
 }

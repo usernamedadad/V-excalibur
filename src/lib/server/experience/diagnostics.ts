@@ -1,7 +1,7 @@
 import { getRedisClient } from '@/lib/redis';
 
 const stages = ['request', 'reading', 'generating', 'reviewing', 'refining', 'assembling', 'saving', 'material', 'format', 'render', 'save', 'stream', 'content', 'presentation', 'expression'] as const;
-const categories = ['unsupported_image', 'invalid_image', 'model_output', 'provider_auth', 'provider_rate_limit', 'provider_error', 'timeout', 'connection_error', 'stream_interrupted', 'invalid_stream', 'cancelled', 'internal_error'] as const;
+const categories = ['unsupported_image', 'invalid_image', 'context_limit', 'model_output', 'provider_auth', 'provider_rate_limit', 'provider_error', 'timeout', 'connection_error', 'stream_interrupted', 'invalid_stream', 'cancelled', 'internal_error'] as const;
 export type GenerationStage = typeof stages[number];
 export interface GenerationFailure {
   category: typeof categories[number];
@@ -21,6 +21,7 @@ export function generationFailure(value: unknown, stage: GenerationStage = 'requ
   const code = typeof event.status === 'number' ? event.status : status;
   let category: GenerationFailure['category'] = 'internal_error';
   if (value instanceof Error && value.name === 'TimeoutError' || /超时|timeout|timed out/i.test(message)) category = 'timeout';
+  else if (/超过共享模型处理范围/.test(message)) category = 'context_limit';
   else if (/暂不适合重绘/.test(message)) category = 'unsupported_image';
   else if (/不支持图片输入|图片无法读取|有效图片|图片格式|图片.*4MB/.test(message)) category = 'invalid_image';
   else if (code === 401 || code === 403 || /密钥无效|密钥.*过期|HTTP (401|403)/.test(message)) category = 'provider_auth';

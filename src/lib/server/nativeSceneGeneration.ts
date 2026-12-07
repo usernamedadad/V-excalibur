@@ -6,7 +6,7 @@ import {nativeLibraryDirectory,nativeLibraryIntent,requestNativeLibrary} from '.
 import {nativeSceneLookupInstructions,streamNativeLibraryScene} from './nativeLibrarySceneStream';
 import { nativeResponseFormat } from './nativeResponseFormat';
 import { outputTokenBudget } from './outputTokenBudget';
-import { recordExperienceUsage } from './experience/modelPolicy';
+import { recordExperienceUsage,assertExperienceOriginalInput } from './experience/modelPolicy';
 import { observeNativeGeneration, observeNativeUsage, observeNativeTermination } from './nativeGenerationObservation';
 import { nativeGenerationTimeoutMs, type ReasoningEffort } from '@/lib/shared/reasoning';
 import { NativeDesign, type SceneElement } from '@/lib/excalidraw/native/design';
@@ -54,6 +54,8 @@ function checked<T>(work: () => T): T {
 export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, library: DesignLibraryItem[],
   signal: AbortSignal, timing: NativeTiming, send: (event: NativeEvent) => void) {
   const base = input.mode === 'edit' ? input.elements as SceneElement[] : [];
+  assertExperienceOriginalInput({prompt:input.prompt,intentPrompt:input.intentPrompt,conversation:input.conversation,
+    ...(base.length?nativeEditContext(base,input.nativeComposition):{})});
   const pictorialIssues=createPictorialTextCheck(base,input.intentPrompt||input.prompt);
   if (base.some(element => typeof element.id !== 'string' || typeof element.type !== 'string')) throw new Error('当前场景元素无效');
   if(input.materialContract==='composition'&&!base.length&&input.mode==='generate'&&needsSubjectPlanning(input.intentPrompt||input.prompt))
@@ -187,9 +189,8 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
         observeNativeTermination(choice?.finish_reason);
         if (['stop', 'end_turn'].includes(choice?.finish_reason)) finished = true;
         const reasoning = choice?.delta?.reasoning_content;
-        if (typeof reasoning === 'string' && reasoningChars < 60_000) {
-          const text = reasoning.slice(0, 60_000 - reasoningChars);
-          reasoningChars += text.length; send({ type: 'reasoning-delta', text });
+        if (typeof reasoning === 'string') {
+          reasoningChars += reasoning.length; send({ type: 'reasoning-delta', text: reasoning });
         }
         if (['length', 'max_tokens'].includes(choice?.finish_reason) && reasoningChars && !timing.firstTokenAt)
           throw new Error('模型在思考阶段已达到服务端输出预算，尚未返回图形，原画布已保留');

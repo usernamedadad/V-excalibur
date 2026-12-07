@@ -261,7 +261,7 @@ it('keeps trials closed without verified billing and rejects operator-key destin
   vi.stubEnv('EXPERIENCE_BILLING_VERIFIED','true');
   vi.stubEnv('EXPERIENCE_ACCOUNTS',JSON.stringify([{id:'a',apiKey:'test-key-for-fixture',baseUrl:'https://evil.example/v1',verifiedBudgetCny:100,expiresAt:'2027-01-01T00:00:00.000Z'}]));
   expect(()=>experienceConfig()).toThrow('百炼');
-  expect(()=>withExperienceModelPolicy(()=>enforceExperienceInput('x'.repeat(131073)))).toThrow('内容过大');
+  expect(()=>withExperienceModelPolicy(()=>enforceExperienceInput('x'.repeat(131073)))).toThrow('超过共享模型处理范围');
   expect(enforceExperienceInput('x'.repeat(200000))).toBe(false);
 });
 it('atomically caps dispatches across browsers and accounts, including failures and duplicate sends',async()=>{

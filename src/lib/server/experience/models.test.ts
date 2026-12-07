@@ -23,6 +23,6 @@ it('rejects empty model lists, unknown accounts and duplicate IDs', () => {
 
 it('retains the existing additive configuration when no replacement list is provided', () => {
   vi.stubEnv('EXPERIENCE_MODELS','');
-  vi.stubEnv('EXPERIENCE_EXTRA_MODELS',JSON.stringify([qwen]));
-  expect(configuredExperienceModels(true,['primary']).map(model => model.id)).toEqual(['qwen3.8-flash','qwen4-max']);
+  vi.stubEnv('EXPERIENCE_EXTRA_MODELS',JSON.stringify([{...qwen,id:'qwen3.8-flash'}]));
+  expect(configuredExperienceModels(true,['primary']).map(model => model.id)).toEqual(['qwen4-max','qwen3.8-flash']);
 });

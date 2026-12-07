@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 vi.mock('./aiService', () => ({ callLLMStream: vi.fn() }));
-vi.mock('./experience/modelPolicy', () => ({ recordExperienceUsage: vi.fn() }));
+vi.mock('./experience/modelPolicy', () => ({ recordExperienceUsage: vi.fn(),assertExperienceOriginalInput:vi.fn() }));
 import { callLLMStream } from './aiService';
 import { streamNativeScene } from './nativeSceneGeneration';
 import type { NativeEvent } from '@/lib/excalidraw/native/protocol';

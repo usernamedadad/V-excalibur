@@ -3,6 +3,7 @@ export type SharedModelOption = {
   label: string;
   supportsImage: boolean;
   supportsThinking?: boolean;
+  fixedThinking?: 'low';
   isDefault: boolean;
   available: boolean;
 };

@@ -29,7 +29,7 @@ it.each(['daily','total'])('atomically enforces the %s call limit across repairs
   const results=await Promise.all(['one','two'].map(id=>run('attempt',id,{id})));
   expect(results.filter(value=>!value.error)).toHaveLength(1);expect(Number(await redis.hget('test',field))).toBe(limit);
   expect(await run('attempt','one',{id:'one'})).toHaveProperty('error');
-  const status=await run('status','fresh');expect(status.modelAvailability['qwen3.8-flash']).toBe(false);
+  const status=await run('status','fresh');expect(status.modelAvailability['qwen4-max']).toBe(false);
   expect(status.available).toBe(true);
   const result=await run('enqueue','fresh',{id:'blocked',target:'excalidraw',model:experienceConfig().models[0]});
   expect(result.error).toContain(cap==='daily'?'今日调用次数':'累计调用次数');

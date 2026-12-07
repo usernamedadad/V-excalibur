@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 const mocks=vi.hoisted(()=>({ledger:vi.fn(),diagnosticSet:vi.fn(),image:vi.fn(),native:vi.fn(),mermaid:vi.fn(),timeoutMs:300000,models:[
-  {id:'qwen3.8-flash',label:'Qwen3.8-Flash',imageCost:2200000},
+  {id:'qwen4-max',label:'Qwen4-Max',imageCost:2200000},
   {id:'qwen-fixture',label:'Qwen fixture',accountIds:['a']},
 ]}));
 vi.mock('@/lib/redis',()=>({getRedisClient:()=>({set:mocks.diagnosticSet})}));
@@ -22,7 +22,7 @@ const request=()=>{
   });
 };
 it.each([false,true])('records private failure metadata for image responses (stream=%s)',async stream=>{
-  mocks.ledger.mockResolvedValue({account:'a',modelId:'qwen3.8-flash'});
+  mocks.ledger.mockResolvedValue({account:'a',modelId:'qwen4-max'});
   const message='这张图片暂不适合重绘为可编辑图形；private-prompt operator-secret';
   mocks.image.mockResolvedValue(stream ? new Response(`data: ${JSON.stringify({type:'error',message,status:422})}\n\n`,
     {headers:{'content-type':'text/event-stream'}}) : Response.json({success:false,message},{status:422}));
@@ -30,7 +30,7 @@ it.each([false,true])('records private failure metadata for image responses (str
   expect(mocks.ledger.mock.calls.filter(call=>call[0]==='settle')).toHaveLength(1);
   expect(mocks.diagnosticSet).toHaveBeenCalledOnce();
   const [,body,options]=mocks.diagnosticSet.mock.calls[0];
-  expect(JSON.parse(body)).toMatchObject({modelId:'qwen3.8-flash',target:'image',outcome:'failed',category:'unsupported_image',status:422});
+  expect(JSON.parse(body)).toMatchObject({modelId:'qwen4-max',target:'image',outcome:'failed',category:'unsupported_image',status:422});
   expect(body).not.toMatch(/private-prompt|operator-secret|browser|hashed-network/);
   expect(options).toEqual({ex:1209600,nx:true});
 });
@@ -40,7 +40,7 @@ it('accepts enabled native library metadata without increasing the independent m
   mocks.ledger.mockResolvedValue({account:'a'});
   mocks.native.mockImplementation(async(req:Request)=>{
     expect((await req.json()).availableLibraryItems).toHaveLength(libraryDesignCatalog().length);
-    expect(()=>enforceExperienceInput([{role:'user',content:'x'.repeat(131_073)}])).toThrow('内容过大');
+    expect(()=>enforceExperienceInput([{role:'user',content:'x'.repeat(131_073)}])).toThrow('超过共享模型处理范围');
     return new Response('data: {"type":"complete"}\n\n',{headers:{'content-type':'text/event-stream'}});
   });
   const response=await POST(new Request('https://example.com/api/experience/generate?id=6f3fe204-9cb2-4e7a-8399-788e5759d7fb&target=excalidraw',{
@@ -52,7 +52,7 @@ it('dispatches multipart to one trusted vision handler, sharing the lease and ne
   mocks.ledger.mockResolvedValue({account:'a'});
   mocks.image.mockImplementation(async(req:Request)=>{
     const body=await req.formData();expect(body.get('mode')).toBe('mermaid');expect((body.get('file') as File).name).toBe('image.png');
-    expect(JSON.parse(decodeURIComponent(req.headers.get('x-autoflow-model')!))).toMatchObject({apiKey:'operator-secret',modelId:'qwen3.8-flash'});
+    expect(JSON.parse(decodeURIComponent(req.headers.get('x-autoflow-model')!))).toMatchObject({apiKey:'operator-secret',modelId:'qwen4-max'});
     return Response.json({success:true,data:{kind:'diagram',mermaid_code:'flowchart LR\nA-->B'}});
   });
   const response=await POST(request()),text=await response.text();expect(response.ok).toBe(true);expect(text).not.toContain('operator-secret');

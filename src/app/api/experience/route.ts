@@ -19,8 +19,8 @@ export async function GET(request:Request) {
     const status=await experienceLedger('status',id,{ip:experienceIpHash(request)});
     const activeAccounts = config.accounts.filter(account => account.expiresAt > Date.now());
     const models = config.models.filter(model => activeAccounts.some(account => !model.accountIds || model.accountIds.includes(account.id)))
-      .map(({id,label,imageCost,supportsThinking},index) => ({id,label,supportsImage:imageCost!==undefined,
-        ...(supportsThinking ? {supportsThinking:true} : {}),isDefault:index===0,
+      .map(({id,label,imageCost,supportsThinking,fixedThinking},index) => ({id,label,supportsImage:imageCost!==undefined,
+        ...(supportsThinking ? {supportsThinking:true} : {}),...(fixedThinking ? {fixedThinking} : {}),isDefault:index===0,
         available:status.modelAvailability?.[id] ?? status.available}));
     return Response.json({...status,models},{headers:{'Cache-Control':'no-store',...(visitor ? {'Set-Cookie':visitor.cookie} : {})}});
   } catch(error) {

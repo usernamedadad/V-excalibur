@@ -56,8 +56,8 @@ export default function ExperienceAllowance({ selection, onUse, connection }: {
   return <>
     <header className="model-settings-panel-header"><h2>{en ? 'Models' : '模型'}</h2>
       <p className="model-settings-model-note">{en
-        ? <>Built-in models have usage and capability limits. For better results, connect your own model. Compare Qwen4-Max examples in the <Link href="/templates">gallery</Link>.</>
-        : <>内置模型有用量限制，能力有限，推荐连接自己的模型；也可在<Link href="/templates">图库</Link>参考 Qwen4-Max 案例的效果。</>}</p>
+        ? <>Built-in models have usage limits. You can also connect your own model. Explore examples in the <Link href="/templates">gallery</Link>.</>
+        : <>内置模型有用量限制，也可连接自己的模型。在<Link href="/templates">图库</Link>查看图表示例。</>}</p>
     </header>
     <div className="model-settings-body model-settings-available">
       {connection}
@@ -78,10 +78,10 @@ export default function ExperienceAllowance({ selection, onUse, connection }: {
           {model.id === activeId && <span className="shared-model-tag is-active">{en ? 'In use' : '使用中'}</span>}
           {model.id === activeId && <Check size={16} aria-hidden="true"/>}
           </button>
-          <ModelThinkingControl mode={thinkingModes[model.id] ?? 'default'} enabled={Boolean(model.supportsThinking)} en={en}
+          {!model.fixedThinking && <ModelThinkingControl mode={thinkingModes[model.id] ?? 'default'} enabled={Boolean(model.supportsThinking)} en={en}
             name={model.label} explanation={en ? 'Thinking controls have not been confirmed for this built-in model; provider defaults apply'
               : '尚未确认此内置模型支持思考开关，按模型默认行为运行'}
-            onChange={mode => changeThinking(model.id, mode)}/>
+            onChange={mode => changeThinking(model.id, mode)}/>}
         </div>)}
       </div>}
     </div>

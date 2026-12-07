@@ -97,7 +97,7 @@ describe("callLLMText", () => {
     await withExperienceModelPolicy(()=>callLLMText(messages,{...config,maxTokens:131072},{maxTokens:100000,transportAttempts:1}),usage,true,async()=>1);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).max_tokens).toBe(16000);
     expect(usage).toHaveBeenCalledExactlyOnceWith(401,20,{attempt:1,complete:true});
-    await expect(withExperienceModelPolicy(()=>callLLMText([{role:'user',content:'x'.repeat(131073)}],config),usage,true)).rejects.toThrow('内容过大');
+    await expect(withExperienceModelPolicy(()=>callLLMText([{role:'user',content:'x'.repeat(131073)}],config),usage,true)).rejects.toThrow('超过共享模型处理范围');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   it.each(['on', 'default'] as const)('retains defaults for non-streaming unknown model intent %s', async effort => {
