@@ -48,10 +48,10 @@ it.each(['default','on','none'])('uses the dedicated Qwen key and bounded output
   mocks.handler.mockImplementation(async(req:Request)=>{
     const config=resolveLlmConfig(req),body=await req.json();
     expect(config.apiKey).toBe('operator-paid-fixture');
-    expect(config.maxTokens).toBeLessThanOrEqual(16000);
+    expect(config.maxTokens).toBe(36000);
     expect(body.reasoningEffort).toBe('on');
     return new Response(await callLLMStream([{role:'user',content:'draw a rectangle'}],config,
-      {reasoningEffort:body.reasoningEffort,includeUsage:true}));
+      {reasoningEffort:body.reasoningEffort,maxTokens:config.maxTokens,includeUsage:true}));
   });
   const response=await POST(new Request('https://example.com/api/experience/generate?id=6f3fe204-9cb2-4e7a-8399-788e5759d7fb&target=excalidraw&model=qwen4-max&thinking='+thinking,{
     method:'POST',headers:{origin:'https://example.com','content-type':'application/json','x-autoflow-model':'forged'},
@@ -62,7 +62,7 @@ it.each(['default','on','none'])('uses the dedicated Qwen key and bounded output
   expect(send.mock.calls[0][0]).toBe('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions');
   const payload=JSON.parse(send.mock.calls[0][1]?.body as string);
   expect(payload.model).toBe('qwen4-max');
-  expect(payload.max_tokens).toBeLessThanOrEqual(16000);
+  expect(payload.max_tokens).toBe(36000);
   expect(payload.enable_thinking).toBe(true);
   expect(payload.reasoning_effort).toBe('low');
   expect(payload).not.toHaveProperty('thinking_budget');

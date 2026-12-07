@@ -6,7 +6,7 @@ import {streamCompositionTurn as callLLMText} from './nativeCompositionTurn';
 import type {NativeEvent} from '@/lib/excalidraw/native/protocol';
 vi.mock('./aiService',()=>({callLLMStream:vi.fn()}));
 vi.mock('./nativeCompositionTurn',()=>({streamCompositionTurn:vi.fn()}));
-vi.mock('./experience/modelPolicy',()=>({recordExperienceUsage:vi.fn()}));
+vi.mock('./experience/modelPolicy',()=>({recordExperienceUsage:vi.fn(),experienceOutputLimit:()=>undefined}));
 const config={apiKey:'fixture',baseUrl:'https://example.test/v1',modelId:'fixture',maxTokens:16000};
 const pool=[{libraryItemId:'case',name:'Clipboard',width:60,height:80},{libraryItemId:'db',name:'Database',width:60,height:80}];
 const response=(subjects:unknown[])=>new Response('data: '+JSON.stringify({choices:[{delta:{content:JSON.stringify({subjects})},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n').body!;

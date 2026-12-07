@@ -4,7 +4,7 @@ import { assertLocalRequest, resolveLlmConfig } from '@/lib/server/requestModelC
 import { readBoundedBody } from '@/lib/server/boundedBody';
 import { requestErrorResponse } from '@/lib/server/request';
 import { checkRateLimit, getRequestIp } from '@/lib/server/rateLimit';
-import { isExperienceModelRequest } from '@/lib/server/experience/modelPolicy';
+import { isExperienceModelRequest,experienceOutputLimit } from '@/lib/server/experience/modelPolicy';
 import { isKnownTextOnlyModel } from '@/lib/modelImageCapability';
 import { callLLMText, LLMServiceError, type LLMMessage } from '@/lib/server/aiService';
 import { nativeExcalidrawPrompt } from '@/lib/server/nativeExcalidrawPrompt';
@@ -47,7 +47,7 @@ async function prepare(request: Request, progress?: (value: ImageProgress) => vo
         ? `${rules} For a legible diagram return JSON {"kind":"diagram","mermaid":"complete Mermaid source"}.`
         : `${nativeExcalidrawPrompt}\n${rules}\nFor a readable diagram or simple schematic use action create and native primitives.\n${IMAGE_NATIVE_RULES}`},
         {role:'user',content:[{type:'image_url',image_url:{url:`data:image/png;base64,${preview.toString('base64')}`}},{type:'text',text:prompt || '根据图片重绘为可编辑图。'}]}];
-      const options={signal,maxTokens:mermaid ? 6000 : 12000,temperature:.1,timeout:timing.modelMs,transportAttempts:1,
+      const options={signal,maxTokens:experienceOutputLimit() ?? (mermaid ? 6000 : 12000),temperature:.1,timeout:timing.modelMs,transportAttempts:1,
         reasoningEffort,useProviderOutputLimit:true,responseFormat:{type:'json_object' as const}};
       const answer=await callLLMText(messages,config,options);
       if (['length','max_tokens','content_filter'].includes(answer.finishReason || '')) throw new NativeImageDraftError('模型未完整输出图形，请重试或使用更简洁的图片；附件已保留');

@@ -26,6 +26,17 @@ it.each(['stream', 'text'] as const)('preserves the official OpenAI reasoning ou
 });
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+it('sends the full 36000-token budget for shared Qwen4-Max thinking', async () => {
+  const request=vi.fn().mockResolvedValue(new Response('data: [DONE]\n\n'));
+  vi.stubGlobal('fetch',request);
+  const model={...config,baseUrl:'https://dashscope.aliyuncs.com/compatible-mode/v1',modelId:'qwen4-max',maxTokens:36000};
+  const stream=await withExperienceModelPolicy(()=>callLLMStream([{role:'user',content:'Draw a diagram'}],model,
+    {maxTokens:36000,reasoningEffort:'on',useProviderOutputLimit:true}),undefined,false,async()=>1,undefined,{fixedThinking:'low'});
+  await stream.cancel();
+  const payload=JSON.parse(request.mock.calls[0][1].body);
+  expect(payload).toMatchObject({model:'qwen4-max',max_tokens:36000,enable_thinking:true,reasoning_effort:'low'});
+  expect(request).toHaveBeenCalledTimes(1);
+});
 it.each(['https://dashscope.aliyuncs.com/compatible-mode/v1','https://api.deepseek.com/v1','https://custom.example/v1'])(
   'keeps %s defaults and accepts streamed thinking without compatibility retries',async baseUrl=>{
     const request=vi.fn().mockImplementation(async()=>new Response('data: {"choices":[{"delta":{"reasoning_content":"planning"}}]}\n\ndata: [DONE]\n\n'));

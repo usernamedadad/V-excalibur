@@ -3,7 +3,7 @@ import { DEFAULT_EXPERIENCE_MODEL, DEFAULT_EXPERIENCE_PRICING, type ExperienceMo
 
 // Stable account identity: rotating a key must never reset the lifetime ledger.
 export const ALIYUN_SHARED_ACCOUNT = 'aliyun-shared';
-export const ALIYUN_SHARED_OUTPUT_LIMIT = 16_000;
+export const ALIYUN_SHARED_OUTPUT_LIMIT = 36_000;
 
 export function aliyunSharedConfig(enabled: boolean) {
   if (!enabled || process.env.ALIYUN_SHARED_ENABLED !== 'true') return undefined;

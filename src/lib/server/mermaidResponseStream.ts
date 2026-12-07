@@ -4,7 +4,7 @@ import type { LLMRuntimeConfig } from './requestModelConfig';
 import { mermaidMessages, mermaidResult, type mermaidRequestSchema } from './mermaidRequest';
 import type { MermaidStreamEvent } from '@/lib/mermaidStream';
 import { readSse } from '@/lib/excalidraw/native/sse';
-import { recordExperienceUsage } from './experience/modelPolicy';
+import { recordExperienceUsage,experienceOutputLimit } from './experience/modelPolicy';
 import { outputTokenBudget } from './outputTokenBudget';
 import { ThinkingCompatibilityError } from './thinkingCompatibility';
 import { nativeGenerationTimeoutMs } from '@/lib/shared/reasoning';
@@ -27,7 +27,7 @@ export function createMermaidResponseStream(input: z.input<typeof mermaidRequest
         send({ type: 'started' });
         const upstream = await callLLMStream(mermaidMessages(input.prompt, input.direction || 'auto', input), config,
           { signal: request.signal, maxTokens: outputTokenBudget({ modelId: config.modelId, ceiling: config.maxTokens,
-            inputChars: input.prompt.length + (input.currentCode?.length ?? 0) }),
+            inputChars: input.prompt.length + (input.currentCode?.length ?? 0), requested: experienceOutputLimit() }),
             reasoningEffort: input.reasoningEffort ?? 'default', temperature: .7, useProviderOutputLimit: true,
             timeoutMs: nativeGenerationTimeoutMs(input.reasoningEffort ?? 'default'), includeUsage: true });
         if (request.signal.aborted) { await upstream.cancel().catch(() => {});return; }

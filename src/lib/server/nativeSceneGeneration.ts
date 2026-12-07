@@ -6,7 +6,7 @@ import {nativeLibraryDirectory,nativeLibraryIntent,requestNativeLibrary} from '.
 import {nativeSceneLookupInstructions,streamNativeLibraryScene} from './nativeLibrarySceneStream';
 import { nativeResponseFormat } from './nativeResponseFormat';
 import { outputTokenBudget } from './outputTokenBudget';
-import { recordExperienceUsage,assertExperienceOriginalInput } from './experience/modelPolicy';
+import { recordExperienceUsage,assertExperienceOriginalInput,experienceOutputLimit } from './experience/modelPolicy';
 import { observeNativeGeneration, observeNativeUsage, observeNativeTermination } from './nativeGenerationObservation';
 import { nativeGenerationTimeoutMs, type ReasoningEffort } from '@/lib/shared/reasoning';
 import { NativeDesign, type SceneElement } from '@/lib/excalidraw/native/design';
@@ -173,7 +173,7 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
     });
     try {
       const stream = streamNativeLibraryScene(messages, config, input.libraryCatalogue?chosen:[], { signal: current.signal,
-        maxTokens: outputTokenBudget({ modelId: config.modelId, ceiling: config.maxTokens, inputChars: 0, requested: 16000 }),
+        maxTokens: outputTokenBudget({ modelId: config.modelId, ceiling: config.maxTokens, inputChars: 0, requested: experienceOutputLimit() ?? 16000 }),
         timeoutMs: nativeGenerationTimeoutMs(input.reasoningEffort), reasoningEffort: input.reasoningEffort,
         useProviderOutputLimit: true, responseFormat: nativeResponseFormat(config, draft ? 'edit' : input.mode), includeUsage: true },send,{
           intent:materialIntent.text,

@@ -11,7 +11,7 @@ import { createRequestLifetime, protectResponseStream, waitForRetry } from "./re
 import { outputTokenBudget } from "./outputTokenBudget";
 import { outputLimitSender } from './outputLimitFallback';
 import { observeExperienceUsageStream } from './experience/usageStream';
-import { experienceUsageRecorder, enforceExperienceInput, isExperienceModelRequest, reserveExperienceAttempt, experienceFreeModelId } from './experience/modelPolicy';
+import { experienceUsageRecorder, enforceExperienceInput, isExperienceModelRequest, reserveExperienceAttempt, experienceFreeModelId, experienceOutputLimit } from './experience/modelPolicy';
 import { ExperienceError } from './experience/ledger';
 import { reasoningOptions } from './reasoningOptions';
 import { nativeGenerationTimeoutMs, type ReasoningEffort } from '../shared/reasoning';
@@ -75,7 +75,7 @@ async function callLLM(
   const model = config.modelId;
   const experience = enforceExperienceInput(payload.messages);
   payload = { ...payload, max_tokens: outputTokenBudget({ modelId: model,
-    ceiling: experience ? Math.min(config.maxTokens,16000) : config.maxTokens, inputChars: messageTextSize(payload.messages), requested: payload.max_tokens }) };
+    ceiling: experience ? Math.min(config.maxTokens,experienceOutputLimit() ?? 16000) : config.maxTokens, inputChars: messageTextSize(payload.messages), requested: payload.max_tokens }) };
   const anthropic = modelApiStyle(config) === 'anthropic';
   // BYOK thinking uses the endpoint's output limit, not our prompt-size estimate.
   // Anthropic requires max_tokens; hosted experience still has its own allowance.
@@ -163,7 +163,7 @@ export async function callLLMStream(
     const payload: LLMPayload = {
       model: config.modelId,
       messages,
-      max_tokens: outputTokenBudget({ modelId: config.modelId, ceiling: experience ? Math.min(config.maxTokens,16000) : config.maxTokens,
+      max_tokens: outputTokenBudget({ modelId: config.modelId, ceiling: experience ? Math.min(config.maxTokens,experienceOutputLimit() ?? 16000) : config.maxTokens,
         inputChars: messageTextSize(messages), requested: options.maxTokens }),
       stream: true,
       ...(options.tools?.length ? {tools:options.tools} : {}),

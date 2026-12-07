@@ -1,4 +1,5 @@
 import { MAX_CUSTOM_OUTPUT_TOKENS } from '../shared/outputTokens';
+import { experienceOutputLimit } from './experience/modelPolicy';
 // Shared policy is server-owned. Only BYOK accepts a visitor output budget.
 export const OUTPUT_TOKEN_HARD_LIMIT = 131_072;
 const DEFAULT_OUTPUT_LIMIT = 8192;
@@ -51,7 +52,7 @@ export function outputTokenBudget(input: {
   task?: "generation" | "diagram-plan";
   requested?: number;
 }): number {
-  const ceiling = Math.min(systemOutputTokenLimit(input.modelId),
+  const ceiling = Math.min(experienceOutputLimit() ?? systemOutputTokenLimit(input.modelId),
     positiveInteger(input.ceiling) ?? DEFAULT_OUTPUT_LIMIT);
   // Preserve each existing chain's explicit smaller budget (connection probe,
   // analysis, edits, etc.). Size-based growth only applies within that ceiling.

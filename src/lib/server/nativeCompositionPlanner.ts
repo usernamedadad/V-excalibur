@@ -12,6 +12,7 @@ import {trackedLibraryTool,nativeLibraryTools} from './nativeLibraryTools';
 import type {ModelTool} from './modelTools';
 import {productCandidateInScope,requestedMaterialEcosystems} from '@/lib/excalidraw/library/productScope';
 import {materialScopeText} from '@/lib/excalidraw/library/materialScopeText';
+import {experienceOutputLimit} from './experience/modelPolicy';
 
 const instructions=`先用一两句话向用户说明本图的布局和主要关系，再调用工具；不复述请求，不输出内部思考。说明使用日常语言，不提view、column、grid、JSON、工具或内部字段。最后调用submit_composition_plan提交完整规划。
 素材库是可用的图形库，由你根据图中对象判断复用，不要求用户指定素材。程序会按你规划的depiction概念、同义词和identity自动匹配本地素材；名称明确时可直接提交规划，无需先查询。需要发现或确认具体图形时再调用search_library，把最多6个准确名词集中到一次查询；一次未匹配就直接自绘，不换一组泛词反复查询。requestedLibraries仅限定用户已指定的平台，不把通用组件擅自换成某个品牌。已知具体ID可用get_library_items确认，最多2次查库。采用具体产品时把准确名称写入identity；可复用图案用auto和非空depiction.object，明确自绘用draw。没有合适图案的抽象能力用文字表达，不必给每个节点画装饰。`;
@@ -37,7 +38,7 @@ export async function planNativeComposition(prompt:string,config:LLMRuntimeConfi
   for(let step=0;step<6;step++){
     signal.throwIfAborted();
     const tools=library.length&&lookups<2&&repairs===0?[...nativeLibraryTools,submit]:[submit];
-    const result=await streamCompositionTurn(messages,config,{signal,reasoningEffort,maxTokens:reasoningEffort==='none'?7000:16000,
+    const result=await streamCompositionTurn(messages,config,{signal,reasoningEffort,maxTokens:reasoningEffort==='none'?7000:(experienceOutputLimit() ?? 16000),
       useProviderOutputLimit:true,timeoutMs:nativeGenerationTimeoutMs(reasoningEffort),includeUsage:true,tools},context.onPlanningEvent);
     if(!result.toolCalls?.length){
       try{return validatePlan(JSON.parse(result.content));}

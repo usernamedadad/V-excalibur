@@ -5,7 +5,7 @@ import {completeStockDepictions,compositionMaterials,compositionMaterialContext,
 import {SubjectSketchDecoder,subjectSketch} from '@/lib/excalidraw/composition/sketches';
 import type {NativeEvent,NativeTiming} from '@/lib/excalidraw/native/protocol';
 import {readSse} from '@/lib/excalidraw/native/sse';
-import {recordExperienceUsage} from './experience/modelPolicy';
+import {recordExperienceUsage,experienceOutputLimit} from './experience/modelPolicy';
 import {nativeGenerationTimeoutMs,type ReasoningEffort} from '@/lib/shared/reasoning';
 import {compositionSketchPrompt} from './nativeCompositionPrompts';
 import {nativeCompositionResponseFormat} from './nativeCompositionResponseFormat';
@@ -78,7 +78,7 @@ export async function streamNativeComposition(prompt:string,config:LLMRuntimeCon
     if(signal.aborted)abort();
     try{
       const stream=await callLLMStream(messages,config,{signal:current.signal,reasoningEffort,
-        maxTokens:outputTokenBudget({modelId:config.modelId,ceiling:config.maxTokens,inputChars:0,requested:16000}),
+        maxTokens:outputTokenBudget({modelId:config.modelId,ceiling:config.maxTokens,inputChars:0,requested:experienceOutputLimit() ?? 16000}),
         useProviderOutputLimit:true,timeoutMs:nativeGenerationTimeoutMs(reasoningEffort),includeUsage:true,
         responseFormat:nativeCompositionResponseFormat(config,'sketch')});
       const decoder=new SubjectSketchDecoder(),issues:string[]=[];let finished=false,previewAt=0;

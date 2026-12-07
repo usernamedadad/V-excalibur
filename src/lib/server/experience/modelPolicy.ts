@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { ALIYUN_SHARED_OUTPUT_LIMIT } from './aliyunShared';
 
 type Limits={fixedThinking?:'low';continuationLimit?:number};
 type Policy=Limits&{imageInput?:boolean;freeModelId?:string;inputAccepted?:boolean;usage?:(promptTokens:number,completionTokens:number,receipt?:{attempt:number;complete:true})=>Promise<void>;attempt?:()=>Promise<number|void>};
@@ -6,6 +7,7 @@ const storage=new AsyncLocalStorage<Policy>();
 export function isExperienceModelRequest():boolean {return Boolean(storage.getStore());}
 export function withExperienceModelPolicy<T>(work:()=>T,usage?:Policy['usage'],imageInput=false,attempt?:Policy['attempt'],freeModelId?:string,limits:Limits={}):T {return storage.run({usage,imageInput,attempt,freeModelId,...limits},work);}
 export function experienceFixedThinking(){return storage.getStore()?.fixedThinking;}
+export function experienceOutputLimit(){return experienceFixedThinking() ? ALIYUN_SHARED_OUTPUT_LIMIT : undefined;}
 export function assertExperienceOriginalInput(value:unknown){
   if(storage.getStore()&&Buffer.byteLength(JSON.stringify(value),'utf8')>131_072)
     throw new Error('当前请求和画布内容超过共享模型处理范围，请减少输入或选区后重试');
