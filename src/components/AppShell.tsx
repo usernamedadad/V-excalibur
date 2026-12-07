@@ -31,6 +31,7 @@ export default function AppShell({ title, children }: { title: string; children:
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackEnabled, setFeedbackEnabled] = useState(false);
   const guide=useQuickGuide(!settingsOpen&&!mobileOpen&&!feedbackOpen);
+  const openFeedback=()=>{guide.changeOpen(false);setFeedbackOpen(true);};
   const guideLabel=en?'Quick guide':'快速了解';
   const guideTrigger=(mobile=false)=><button type="button" className={mobile?'workbench-icon quick-guide-mobile':'quick-guide-trigger'}
     aria-label={guideLabel} title={guideLabel} onClick={()=>guide.show('guide')}><CircleHelp size={19} aria-hidden="true"/></button>;
@@ -38,7 +39,6 @@ export default function AppShell({ title, children }: { title: string; children:
   const supportTrigger=(mobile=false)=><button type="button" className={mobile?'workbench-icon quick-guide-mobile':'quick-guide-trigger'}
     aria-label={supportLabel} title={supportLabel} onClick={()=>guide.show('support')}><Heart size={19} aria-hidden="true"/></button>;
   useEffect(() => {
-    if (pathname !== '/') return;
     const controller = new AbortController();
     void fetch('/api/feedback', { cache: 'no-store', signal: controller.signal })
       .then(response => response.ok ? response.json() : null).then(result => setFeedbackEnabled(result?.enabled === true)).catch(() => {});
@@ -73,7 +73,7 @@ export default function AppShell({ title, children }: { title: string; children:
           <header>{brand(37)}</header>
           <NewProjectAction className="workbench-rail-create"/>
           {navigation()}
-          <footer><div className="workbench-help-actions">{pathname === '/' && feedbackEnabled && <button type="button" className="quick-guide-trigger" aria-label={en?'Feedback':'反馈'} title={en ? 'Feedback' : '反馈'} onClick={() => setFeedbackOpen(true)}><MessageSquare size={19}/></button>}{guideTrigger()}{supportTrigger()}</div><ModelSettingsTrigger/></footer>
+          <footer><div className="workbench-help-actions">{feedbackEnabled && <button type="button" className="quick-guide-trigger" aria-label={en?'Feedback':'反馈'} title={en ? 'Feedback' : '反馈'} onClick={openFeedback}><MessageSquare size={19}/></button>}{guideTrigger()}{supportTrigger()}</div><ModelSettingsTrigger/></footer>
         </aside>
       </div>
       <div className="workbench-surface">
@@ -97,7 +97,7 @@ export default function AppShell({ title, children }: { title: string; children:
             <DocumentationPreview/>
           </div>
           <div className="workbench-top-actions">
-            {pathname === '/' && feedbackEnabled && <button className="workbench-icon feedback-mobile-trigger" aria-label={en ? 'Feedback' : '反馈'} onClick={() => setFeedbackOpen(true)}><MessageSquare size={18}/></button>}
+            {feedbackEnabled && <button className="workbench-icon feedback-mobile-trigger" aria-label={en ? 'Feedback' : '反馈'} onClick={openFeedback}><MessageSquare size={18}/></button>}
             {guideTrigger(true)}
             {supportTrigger(true)}
             <GithubAction/>
@@ -110,6 +110,6 @@ export default function AppShell({ title, children }: { title: string; children:
       </div>
     </div>
     {feedbackOpen && <FeedbackDialog open onOpenChange={setFeedbackOpen} en={en}/>}
-    {guide.open && <QuickGuideDialog open initialView={guide.view} onOpenChange={guide.changeOpen} en={en} onFeedback={feedbackEnabled?()=>setFeedbackOpen(true):undefined} onModels={()=>{guide.changeOpen(false);setSettingsOpen(true);}}/>}
+    {guide.open && !feedbackOpen && <QuickGuideDialog open initialView={guide.view} onOpenChange={guide.changeOpen} en={en} onFeedback={feedbackEnabled?openFeedback:undefined} onModels={()=>{guide.changeOpen(false);setSettingsOpen(true);}}/>}
   </ModelSettingsDialog></NewProject>;
 }
