@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://v-excalibur.top/">Start drawing</a> &nbsp; / &nbsp;
-  <a href="public/showcase/overview.mp4">Watch demo</a> &nbsp; / &nbsp;
+  <a href="#canvas-walkthrough">Watch demo</a> &nbsp; / &nbsp;
   <a href="#examples">Examples</a> &nbsp; / &nbsp;
   <a href="#quick-start">Quick start</a> &nbsp; / &nbsp;
   <a href="docs/README.md">Docs</a>
@@ -33,20 +33,60 @@
 
 **No API is needed for manual drawing, Mermaid source viewing and export, document layout, assets, or local projects.** AI features accept your own OpenAI-compatible service or the official Anthropic API.
 
+## Choose a canvas
+
+| Mode | Best suited for |
+| --- | --- |
+| **Excalidraw** | Architecture and network diagrams, wireframes and web components, terminals, folder trees, data structures, and freeform illustrations. AI can look up library assets or draw with native elements. You can edit the individual elements afterward. |
+| **Mermaid** | Flowcharts, sequence diagrams, state diagrams, ER diagrams, and Git diagrams with explicit relationships and editable source. |
+
+## Asset library
+
+Insert a cloud service, a UI control, or a hand-drawn symbol. Each asset stays editable. Ask AI to use a specific component by name, or select a shape and ask for a replacement.
+
+Save a drawing to your personal library and mark it as preferred for AI. To share a set with a team, select items across categories and export an `.excalidrawlib` file. [Using the library](docs/library.md)
+
+## Canvas walkthrough
+
+[![Watch the canvas walkthrough](public/showcase/overview.png)](public/showcase/overview.mp4)
+
+[Watch the 39-second demo](public/showcase/overview.mp4) · [English subtitles](public/showcase/overview.en.vtt) · [Open the receipt diagram](https://v-excalibur.top/templates?preview=receipt-ocr)
+
+Follow a receipt from upload to recognition. Watch the fallback service change color, switch styles on the same drawing, then play the request flow.
+
 ## Examples
 
 <table width="100%">
-  <tr>
-    <td align="center" width="50%"><strong>Receipt OCR architecture</strong><br /><img src="public/showcase/receipt-architecture.png" alt="Receipt OCR architecture" width="460" /></td>
-    <td align="center" width="50%"><strong>Bug-catching penguin</strong><br /><img src="public/readme/penguin-bug-hunt.png" alt="Bug-catching penguin" width="460" /></td>
-  </tr>
-  <tr>
-    <td align="center" width="50%"><strong>Product launch mind map</strong><br /><img src="public/readme/preview-release-mindmap.png" alt="Product launch mind map" width="460" /></td>
-    <td align="center" width="50%"><strong>Handwritten notes</strong><br /><img src="public/readme/document-notes.png" alt="Handwritten notes" width="460" /></td>
-  </tr>
+<tr><th width="50%">Receipt OCR architecture</th><th width="50%">Bug-catching penguin</th></tr>
+<tr><td align="center"><img src="public/showcase/receipt-architecture.png" alt="Receipt OCR architecture" width="480"/></td><td align="center"><img src="public/readme/penguin-bug-hunt.png" alt="Bug-catching penguin" width="480"/></td></tr>
+<tr><td align="center"><a href="public/showcase/receipt-architecture.excalidraw">Editable file</a></td><td align="center"><a href="public/showcase/penguin.excalidraw">Editable file</a></td></tr>
+<tr><th align="center" width="50%">Azure AKS microservices</th><th align="center" width="50%">Air-quality monitoring platform</th></tr>
+<tr><td align="center" valign="middle" width="50%"><a href="public/gallery/azure-aks.png"><img alt="Azure AKS microservices" src="public/readme/preview-azure-aks.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/air-quality-platform.png"><img alt="Air-quality monitoring platform" src="public/readme/preview-air-quality-platform.png" width="480"/></a></td></tr>
+<tr><td align="center" width="50%"><a href="public/gallery/azure-aks.excalidraw">Editable file</a></td><td align="center" width="50%"><a href="public/gallery/air-quality-platform.excalidraw">Editable file</a></td></tr>
+<tr><th align="center" width="50%">SpongeBob · Creative drawing</th><th align="center" width="50%">Web shop on Kubernetes</th></tr>
+<tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/sponge-character.png"><img alt="SpongeBob · Creative drawing" src="public/readme/preview-sponge-character.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/kubernetes-shop.svg"><img alt="Web shop on Kubernetes" src="public/readme/preview-kubernetes-shop.svg" width="480"/></a></td></tr>
+<tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png">Full image</a></td><td align="center" width="50%"><a href="public/gallery/kubernetes-shop.svg">Animated SVG</a> · <a href="public/gallery/kubernetes-shop.excalidraw">Editable file</a></td></tr>
+<tr><th align="center" width="50%">File upload component</th><th align="center" width="50%">Product launch mind map</th></tr>
+<tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/upload-widget.png"><img alt="File upload component" src="public/readme/preview-upload-widget.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/release-mindmap.png"><img alt="Product launch mind map" src="public/readme/preview-release-mindmap.png" width="480"/></a></td></tr>
+<tr><td align="center" width="50%"><a href="public/templates/cases/upload-widget.png">Full image</a></td><td align="center" width="50%"><a href="public/gallery/release-mindmap.excalidraw">Editable file</a></td></tr>
 </table>
 
-[Browse templates in the workbench →](https://v-excalibur.top/templates)
+### Handwritten document layout
+
+Lay out Markdown text, code, and tables as editable handwritten notes.
+
+![Handwritten document layout: Python classes and objects](public/readme/document-notes.png)
+
+[Source Markdown](public/readme/document-notes.md) · [Editable file](public/readme/document-notes.excalidraw)
+
+## Editing, presenting and saving
+
+| Goal | How it works |
+| --- | --- |
+| Change the look | Switch between hand-drawn, pop art, and modern card styles without another model call. |
+| Keep a review focused | Select the relevant shapes. Compare the proposal with the original and choose the changes to apply. Locked shapes stay protected. |
+| Present a process | Play the flow along arrows or animate a shape along a path. Export animated SVG for playback outside the editor. |
+| Keep an editable copy | Save the Excalidraw file or Mermaid source. Back up your workspace before clearing browser data or switching devices. |
 
 ## Draw with a coding agent
 

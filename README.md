@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://v-excalibur.top/">在线体验</a> &nbsp; / &nbsp;
-  <a href="public/showcase/overview.mp4">画布演示</a> &nbsp; / &nbsp;
+  <a href="#画布演示">画布演示</a> &nbsp; / &nbsp;
   <a href="#案例">案例</a> &nbsp; / &nbsp;
   <a href="#快速开始">快速开始</a> &nbsp; / &nbsp;
   <a href="docs/README.md">使用文档</a>
@@ -33,20 +33,60 @@
 
 **不配置 API，也能自由绘图、查看与导出 Mermaid 源码、排版文档、管理素材和本地项目。** AI 功能支持接入自己的 OpenAI 兼容服务或 Anthropic 官方接口。
 
+## 选哪种画布
+
+| 模式 | 适合的图与创作方式 |
+| --- | --- |
+| **Excalidraw** | 架构与网络拓扑、UI 线框与网页组件、终端、目录树、数据结构和自由图解。AI 可以查库复用素材，也可以组合原生图形绘制，生成后可逐个调整。 |
+| **Mermaid** | 流程图、时序图、状态图、ER 图、Git 图等关系明确的图表，适合通过源码维护结构和切换外观。 |
+
+## 素材库
+
+从画布右上角打开素材库，可以直接插入云服务图标、界面组件和手绘符号。插入后仍能拆开编辑。也可以在描述中点名某个组件，或选中已有图形让 AI 替换。
+
+自己画的组件可以保存到「我的素材」，勾选「AI 优先使用此素材」后，绘图助手会优先考虑它。想和团队共用一套图标，可以跨分类选择，导出为 `.excalidrawlib` 素材包。[素材库指南](docs/library.md)
+
+## 画布演示
+
+[![播放画布演示](public/showcase/overview.png)](public/showcase/overview.mp4)
+
+[播放视频 · 39 秒](public/showcase/overview.mp4) · [打开演示中的收据架构图](https://v-excalibur.top/templates?preview=receipt-ocr)
+
+从上传收据到识别结果，先画出完整流程，再选中备用服务改成橙色。接着切换整张图的风格，沿箭头播放请求的流向。
+
 ## 案例
 
 <table width="100%">
-  <tr>
-    <td align="center" width="50%"><strong>收据识别架构</strong><br /><img src="public/showcase/receipt-architecture.png" alt="收据识别架构" width="460" /></td>
-    <td align="center" width="50%"><strong>捉 Bug 的企鹅</strong><br /><img src="public/readme/penguin-bug-hunt.png" alt="捉 Bug 的企鹅" width="460" /></td>
-  </tr>
-  <tr>
-    <td align="center" width="50%"><strong>产品发布规划</strong><br /><img src="public/readme/preview-release-mindmap.png" alt="产品发布规划" width="460" /></td>
-    <td align="center" width="50%"><strong>文档手绘排版</strong><br /><img src="public/readme/document-notes.png" alt="文档手绘排版" width="460" /></td>
-  </tr>
+<tr><th width="50%">收据识别架构</th><th width="50%">捉 Bug 的企鹅</th></tr>
+<tr><td align="center"><img src="public/showcase/receipt-architecture.png" alt="收据识别架构" width="480"/></td><td align="center"><img src="public/readme/penguin-bug-hunt.png" alt="捉 Bug 的企鹅" width="480"/></td></tr>
+<tr><td align="center"><a href="public/showcase/receipt-architecture.excalidraw">可编辑文件</a></td><td align="center"><a href="public/showcase/penguin.excalidraw">可编辑文件</a></td></tr>
+<tr><th align="center" width="50%">Azure AKS 微服务架构</th><th align="center" width="50%">城市空气质量监测平台</th></tr>
+<tr><td align="center" valign="middle" width="50%"><a href="public/gallery/azure-aks.png"><img alt="Azure AKS 微服务架构" src="public/readme/preview-azure-aks.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/air-quality-platform.png"><img alt="城市空气质量监测平台" src="public/readme/preview-air-quality-platform.png" width="480"/></a></td></tr>
+<tr><td align="center" width="50%"><a href="public/gallery/azure-aks.excalidraw">可编辑文件</a></td><td align="center" width="50%"><a href="public/gallery/air-quality-platform.excalidraw">可编辑文件</a></td></tr>
+<tr><th align="center" width="50%">海绵宝宝 · 创意绘图</th><th align="center" width="50%">Kubernetes 网店部署</th></tr>
+<tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/sponge-character.png"><img alt="海绵宝宝 · 创意绘图" src="public/readme/preview-sponge-character.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/kubernetes-shop.svg"><img alt="Kubernetes 网店部署" src="public/readme/preview-kubernetes-shop.svg" width="480"/></a></td></tr>
+<tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png">查看大图</a></td><td align="center" width="50%"><a href="public/gallery/kubernetes-shop.svg">流向动画</a> · <a href="public/gallery/kubernetes-shop.excalidraw">可编辑文件</a></td></tr>
+<tr><th align="center" width="50%">文件上传组件</th><th align="center" width="50%">产品发布规划思维导图</th></tr>
+<tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/upload-widget.png"><img alt="文件上传组件" src="public/readme/preview-upload-widget.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/release-mindmap.png"><img alt="产品发布规划思维导图" src="public/readme/preview-release-mindmap.png" width="480"/></a></td></tr>
+<tr><td align="center" width="50%"><a href="public/templates/cases/upload-widget.png">查看大图</a></td><td align="center" width="50%"><a href="public/gallery/release-mindmap.excalidraw">可编辑文件</a></td></tr>
 </table>
 
-[在工作台浏览更多模板 →](https://v-excalibur.top/templates)
+### 文档手绘排版
+
+将 Markdown 的正文、代码和表格排成可编辑的手绘笔记。
+
+![文档手绘排版：Python 类与对象](public/readme/document-notes.png)
+
+[原始 Markdown](public/readme/document-notes.md) · [可编辑文件](public/readme/document-notes.excalidraw)
+
+## 编辑、演示与保存
+
+| 想做什么 | 在工作台里怎么做 |
+| --- | --- |
+| 给同一张图换个风格 | 在顶部切换手绘、波普或现代卡片等风格，也能统一圆角和直角。切换外观不消耗模型额度。 |
+| 只改图里的一部分 | 选中要改的图形，告诉 AI 怎么改。对比原图和修改稿，按组选择要保留的改动。锁定的图形会受到保护。 |
+| 给别人讲清流程 | 播放箭头流向，或让对象沿路径移动、缩放、淡入淡出。导出动画 SVG 后可以独立播放。 |
+| 留下能继续改的原稿 | 导出 Excalidraw 原稿或 Mermaid 源码。换设备、清理浏览器数据前，在「我的项目」中备份工作区。 |
 
 ## 和编程 Agent 一起画图
 
