@@ -48,27 +48,24 @@ Save a drawing to your personal library and mark it as preferred for AI. To shar
 
 ## Canvas walkthrough
 
-[![Watch the canvas walkthrough](public/showcase/overview.png)](public/showcase/overview.mp4)
+https://github.com/user-attachments/assets/83a2ff92-f1d2-4db4-996f-6c96c54a306c
 
-[Watch the 39-second demo](public/showcase/overview.mp4) · [English subtitles](public/showcase/overview.en.vtt) · [Open the receipt diagram](https://v-excalibur.top/templates?preview=receipt-ocr)
+[Download the 39-second demo](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/overview.mp4) · [English subtitles](public/showcase/overview.en.vtt) · [Open the receipt diagram](https://v-excalibur.top/templates?preview=receipt-ocr)
 
 Follow a receipt from upload to recognition. Watch the fallback service change color, switch styles on the same drawing, then play the request flow.
 
 ## Examples
 
 <table width="100%">
-<tr><th width="50%">Receipt OCR architecture</th><th width="50%">Bug-catching penguin</th></tr>
-<tr><td align="center"><img src="public/showcase/receipt-architecture.png" alt="Receipt OCR architecture" width="480"/></td><td align="center"><img src="public/readme/penguin-bug-hunt.png" alt="Bug-catching penguin" width="480"/></td></tr>
-<tr><td align="center"><a href="public/showcase/receipt-architecture.excalidraw">Editable file</a></td><td align="center"><a href="public/showcase/penguin.excalidraw">Editable file</a></td></tr>
+<tr><th width="50%">Receipt OCR architecture</th><th align="center" width="50%">Product launch mind map</th></tr>
+<tr><td align="center"><img src="public/showcase/receipt-architecture.png" alt="Receipt OCR architecture" width="480"/></td><td align="center" valign="middle" width="50%"><a href="public/gallery/release-mindmap.png"><img alt="Product launch mind map" src="public/readme/preview-release-mindmap.png" width="480"/></a></td></tr>
+<tr><td align="center"><a href="public/showcase/receipt-architecture.excalidraw">Editable file</a></td><td align="center" width="50%"><a href="public/gallery/release-mindmap.excalidraw">Editable file</a></td></tr>
 <tr><th align="center" width="50%">Azure AKS microservices</th><th align="center" width="50%">Air-quality monitoring platform</th></tr>
 <tr><td align="center" valign="middle" width="50%"><a href="public/gallery/azure-aks.png"><img alt="Azure AKS microservices" src="public/readme/preview-azure-aks.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/air-quality-platform.png"><img alt="Air-quality monitoring platform" src="public/readme/preview-air-quality-platform.png" width="480"/></a></td></tr>
 <tr><td align="center" width="50%"><a href="public/gallery/azure-aks.excalidraw">Editable file</a></td><td align="center" width="50%"><a href="public/gallery/air-quality-platform.excalidraw">Editable file</a></td></tr>
 <tr><th align="center" width="50%">SpongeBob · Creative drawing</th><th align="center" width="50%">Web shop on Kubernetes</th></tr>
 <tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/sponge-character.png"><img alt="SpongeBob · Creative drawing" src="public/readme/preview-sponge-character.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/kubernetes-shop.svg"><img alt="Web shop on Kubernetes" src="public/readme/preview-kubernetes-shop.svg" width="480"/></a></td></tr>
 <tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png">Full image</a></td><td align="center" width="50%"><a href="public/gallery/kubernetes-shop.svg">Animated SVG</a> · <a href="public/gallery/kubernetes-shop.excalidraw">Editable file</a></td></tr>
-<tr><th align="center" width="50%">File upload component</th><th align="center" width="50%">Product launch mind map</th></tr>
-<tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/upload-widget.png"><img alt="File upload component" src="public/readme/preview-upload-widget.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/release-mindmap.png"><img alt="Product launch mind map" src="public/readme/preview-release-mindmap.png" width="480"/></a></td></tr>
-<tr><td align="center" width="50%"><a href="public/templates/cases/upload-widget.png">Full image</a></td><td align="center" width="50%"><a href="public/gallery/release-mindmap.excalidraw">Editable file</a></td></tr>
 </table>
 
 ### Handwritten document layout
@@ -88,13 +85,40 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 | Present a process | Play the flow along arrows or animate a shape along a path. Export animated SVG for playback outside the editor. |
 | Keep an editable copy | Save the Excalidraw file or Mermaid source. Back up your workspace before clearing browser data or switching devices. |
 
-## Draw with a coding agent
+## V-Excalibur MCP · Draw with your coding agent
 
-V-Excalibur connects to your coding agent through the Model Context Protocol (MCP). The agent reads the code you give it access to. V-Excalibur lays out the diagram and connects the shapes on a local Excalidraw canvas.
+> Read the upload handler in this project. Draw the path from file selection to storage, including what happens when validation fails.
 
-You can draw a step by hand and ask the agent to continue from it. For a walkthrough, highlight one path without moving the rest of the diagram.
+The Model Context Protocol (MCP) gives your coding agent access to V-Excalibur. The agent follows the code it can read. V-Excalibur merges shared steps, picks symbols from the library, and routes the arrows. You can edit the result in Excalidraw.
 
-[Watch the demo and connect your agent →](https://v-excalibur.top/mcp)
+### Work on the same canvas
+
+1. Ask the agent to open a live canvas and draw the upload flow. Open the local link it returns.
+2. Draw a box named **Manual review** next to the failed validation branch.
+3. Tell the agent, “Start at the Manual review box I just added and connect it to a new Notify uploader step.” The new step appears on the same canvas.
+
+Download the `.excalidraw` file before closing the live session.
+
+### Walk through a complex diagram
+
+| Ask the agent | What you get |
+| --- | --- |
+| “Which services depend on this queue?” | A trace of the relevant connections on the original graph, with the layout preserved. |
+| “Prepare this flow for a design review.” | An offline HTML walkthrough you can share, plus the editable drawing. |
+| “Sketch the upload form in its empty, uploading, and failed states.” | A wireframe built from editable shapes and text. |
+
+### Connect your agent
+
+With Node.js 22 or 24 and npm installed, send this to an agent that can edit project settings. The local drawing server needs no additional model key.
+
+```text
+Set up V-Excalibur MCP for this project only. Preserve my existing MCP servers.
+Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.2.tgz
+If project settings are unavailable, ask before changing global settings.
+Verify the drawing tools are available and open a live canvas. Tell me if I need to reconnect.
+```
+
+[Client setup and manual installation](https://v-excalibur.top/mcp#install)
 
 ## Quick start
 

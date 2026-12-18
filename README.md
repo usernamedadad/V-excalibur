@@ -48,27 +48,24 @@
 
 ## 画布演示
 
-[![播放画布演示](public/showcase/overview.png)](public/showcase/overview.mp4)
+https://github.com/user-attachments/assets/83a2ff92-f1d2-4db4-996f-6c96c54a306c
 
-[播放视频 · 39 秒](public/showcase/overview.mp4) · [打开演示中的收据架构图](https://v-excalibur.top/templates?preview=receipt-ocr)
+[下载视频 · 39 秒](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/overview.mp4) · [打开演示中的收据架构图](https://v-excalibur.top/templates?preview=receipt-ocr)
 
 从上传收据到识别结果，先画出完整流程，再选中备用服务改成橙色。接着切换整张图的风格，沿箭头播放请求的流向。
 
 ## 案例
 
 <table width="100%">
-<tr><th width="50%">收据识别架构</th><th width="50%">捉 Bug 的企鹅</th></tr>
-<tr><td align="center"><img src="public/showcase/receipt-architecture.png" alt="收据识别架构" width="480"/></td><td align="center"><img src="public/readme/penguin-bug-hunt.png" alt="捉 Bug 的企鹅" width="480"/></td></tr>
-<tr><td align="center"><a href="public/showcase/receipt-architecture.excalidraw">可编辑文件</a></td><td align="center"><a href="public/showcase/penguin.excalidraw">可编辑文件</a></td></tr>
+<tr><th width="50%">收据识别架构</th><th align="center" width="50%">产品发布规划思维导图</th></tr>
+<tr><td align="center"><img src="public/showcase/receipt-architecture.png" alt="收据识别架构" width="480"/></td><td align="center" valign="middle" width="50%"><a href="public/gallery/release-mindmap.png"><img alt="产品发布规划思维导图" src="public/readme/preview-release-mindmap.png" width="480"/></a></td></tr>
+<tr><td align="center"><a href="public/showcase/receipt-architecture.excalidraw">可编辑文件</a></td><td align="center" width="50%"><a href="public/gallery/release-mindmap.excalidraw">可编辑文件</a></td></tr>
 <tr><th align="center" width="50%">Azure AKS 微服务架构</th><th align="center" width="50%">城市空气质量监测平台</th></tr>
 <tr><td align="center" valign="middle" width="50%"><a href="public/gallery/azure-aks.png"><img alt="Azure AKS 微服务架构" src="public/readme/preview-azure-aks.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/air-quality-platform.png"><img alt="城市空气质量监测平台" src="public/readme/preview-air-quality-platform.png" width="480"/></a></td></tr>
 <tr><td align="center" width="50%"><a href="public/gallery/azure-aks.excalidraw">可编辑文件</a></td><td align="center" width="50%"><a href="public/gallery/air-quality-platform.excalidraw">可编辑文件</a></td></tr>
 <tr><th align="center" width="50%">海绵宝宝 · 创意绘图</th><th align="center" width="50%">Kubernetes 网店部署</th></tr>
 <tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/sponge-character.png"><img alt="海绵宝宝 · 创意绘图" src="public/readme/preview-sponge-character.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/kubernetes-shop.svg"><img alt="Kubernetes 网店部署" src="public/readme/preview-kubernetes-shop.svg" width="480"/></a></td></tr>
 <tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png">查看大图</a></td><td align="center" width="50%"><a href="public/gallery/kubernetes-shop.svg">流向动画</a> · <a href="public/gallery/kubernetes-shop.excalidraw">可编辑文件</a></td></tr>
-<tr><th align="center" width="50%">文件上传组件</th><th align="center" width="50%">产品发布规划思维导图</th></tr>
-<tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/upload-widget.png"><img alt="文件上传组件" src="public/readme/preview-upload-widget.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/release-mindmap.png"><img alt="产品发布规划思维导图" src="public/readme/preview-release-mindmap.png" width="480"/></a></td></tr>
-<tr><td align="center" width="50%"><a href="public/templates/cases/upload-widget.png">查看大图</a></td><td align="center" width="50%"><a href="public/gallery/release-mindmap.excalidraw">可编辑文件</a></td></tr>
 </table>
 
 ### 文档手绘排版
@@ -88,13 +85,40 @@
 | 给别人讲清流程 | 播放箭头流向，或让对象沿路径移动、缩放、淡入淡出。导出动画 SVG 后可以独立播放。 |
 | 留下能继续改的原稿 | 导出 Excalidraw 原稿或 Mermaid 源码。换设备、清理浏览器数据前，在「我的项目」中备份工作区。 |
 
-## 和编程 Agent 一起画图
+## V-Excalibur MCP · 和编程 Agent 一起画图
 
-通过模型上下文协议（MCP），你可以在编程工具里使用 V-Excalibur。Agent 读取你授权的项目代码，梳理调用关系，V-Excalibur 在本地 Excalidraw 画布上完成布局和连线。
+> 读一下这个项目的上传逻辑，画出从选择文件到保存成功的全过程。校验失败会走哪条分支，也标出来。
 
-你可以在图上手动加一个步骤，让 Agent 从这里接着画。讲解复杂流程时，还可以单独高亮一条路径，其他节点保持原位。
+通过模型上下文协议（MCP），你可以在编程工具里直接调用 V-Excalibur。Agent 顺着代码找到入口、调用关系和异常分支，V-Excalibur 合并路径中重复的节点，从素材库选取图标，完成排版和连线。画完后，每个节点都能在 Excalidraw 里继续编辑。
 
-[查看演示与接入方式 →](https://v-excalibur.top/mcp)
+### 你和 Agent 改的是同一张图
+
+1. 让 Agent 打开实时画布，画出上传流程。打开它返回的本地链接，就能看到图逐步出现。
+2. 在校验失败的分支旁画一个框，写上 **人工复核**。
+3. 告诉 Agent「从我刚画的人工复核接着画，加一步通知上传人。」新节点和连线会出现在刚才的画布上。
+
+结束实时会话前，点击「下载原稿」保存 `.excalidraw` 文件。
+
+### 还可以这样用
+
+| 你可以直接问 Agent | 画布上能看到什么 |
+| --- | --- |
+| 这个队列关联了哪些服务？在原图上标出来。 | 高亮相关调用路径，其他节点留在原位，方便对照全图。 |
+| 明天要做设计评审，把这条流程做成可以逐步讲解的演示。 | 导出可离线打开的 HTML 演示，另存一份能继续修改的原稿。 |
+| 把上传前、上传中和失败后的界面并排画出来。 | 用可编辑的图形和文字画出三种界面状态，方便逐项讨论。 |
+
+### 让 Agent 帮你安装
+
+本机需要 Node.js 22 或 24 和 npm。把下面这段话发给能修改项目配置的 Agent。绘图服务在本机运行，无需另配模型密钥。
+
+```text
+请只为当前项目接入 V-Excalibur MCP，保留已有的 MCP 配置。
+使用 stdio，启动命令为 npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.2.tgz
+如果只能修改全局配置，先问我。接入后检查绘图工具是否可用，打开实时画布。
+如果需要我重新连接客户端，请告诉我怎么做。
+```
+
+[查看各客户端配置与手动安装步骤](https://v-excalibur.top/mcp#install)
 
 ## 快速开始
 
