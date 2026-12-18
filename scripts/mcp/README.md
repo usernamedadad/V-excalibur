@@ -1,6 +1,35 @@
-# 为什么用 V-Excalibur MCP
+# V-Excalibur MCP
 
-**代理只需给出业务路径，V-Excalibur 负责把它们画成可编辑的图。** 例如你让 Codex 读完项目后，画出移动端查商品和取图片的流程。代理只需要调用一次 `diagram_from_paths`。
+通过 MCP（模型上下文协议），编程 Agent 可以把它从代码中读到的关系画在本地 Excalidraw 画布上。你可以边看边改，也可以让 Agent 从刚刚手绘的节点继续。
+
+## 接入编程工具
+
+打开[接入页面](https://v-excalibur.top/mcp#install)，选择客户端。复制安装提示词交给有本机执行权限的 Agent，或展开手动接入说明。完成后重新连接客户端。
+
+## 在同一张画布上接着画
+
+1. 打开项目，告诉 Agent 要追踪的功能。比如「打开实时画布，读当前项目，画出一次请求从页面到数据库的过程」。
+2. 打开 Agent 返回的本地链接。在画布上画一个框，写上名称。
+3. 告诉 Agent 从哪个框继续、要接到哪里。保留当前会话，等待新节点出现在同一张画布上。
+4. 点击「下载原稿」保存 .excalidraw 文件。结束会话前先保存，实时链接仅在本地服务运行期间有效。
+
+Agent 负责读取获准访问的代码。MCP 服务负责绘图，不需要单独配置模型密钥。Agent 使用哪个模型、会向模型发送哪些内容，取决于客户端配置。
+
+## 手动安装独立包
+
+下载 [MCP 1.4.2](https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.2.tgz)，在下载目录运行以下命令。需要 Node.js 22 或 24 和 npm。
+
+```sh
+npm install -g ./v-excalibur-mcp-1.4.2.tgz
+```
+
+在 MCP 客户端中选择 stdio，命令填 `v-excalibur-mcp`。Windows 默认用 Edge，其他系统可设置 `CHROME_CHANNEL=chrome` 使用已安装的 Chrome。需要写文件时，把 `MCP_EXPORT_DIR` 设为现有目录的绝对路径。首次安装需要获取 playwright-core。绘制和导出在本机完成。
+
+也可以在源码目录执行 `npm run mcp:pack`，从 `output/mcp/` 获取安装包。
+
+## 从代码到关系图
+
+梳理主流程和分支时，Agent 可以用 `diagram_from_paths` 提交路径。相同的节点会自动合并。例如，下面两条路径共用一个入口和一个服务。
 
 ```json
 {
@@ -23,8 +52,6 @@
 - **画一次，回答多种问题。** 用 `diagram_trace` 从故障节点反查上游，或单独高亮两点间的有向最短路径。其他部分留在原位，切换视角不用重新找节点。
 - **把图直接发给同事。** 单个 HTML 支持左右键切换讲解步骤、点击放大、下载当前 PNG 和完整原稿。接收者只需浏览器。文件包含整个场景，淡化不等于脱敏。
 - **把修改权交还给评审者。** 在已有图稿上按依赖分组预览变更，标记越界影响，保护锁定元素，只合并明确接受的组。
-
-[官方工具清单](https://github.com/excalidraw/excalidraw-mcp/blob/main/manifest.json)列出的 `create_view` 接收 Excalidraw 图元。V-Excalibur 让代理直接提交路径，省去编排坐标和维护图元引用的工作。服务器本身不调用付费模型。当前通过 stdio 返回预览，图结构改版会重新排版，手工布局请走原稿审查流程。
 
 ## 自由绘图
 
@@ -61,20 +88,6 @@
 - [Omni #6](https://github.com/Fall1ar/Omni/issues/6) 展示本地插件与独立服务的边界。
 - [triage4s #70](https://github.com/pavanvamsi3/triage4s/issues/70) 展示两种输入来源和校验回程。
 - [SafaiOS #150](https://github.com/TheVicky1/Safai_OS/issues/150) 把上报、核验、超时复核和积分结算合在一张流程图中。
-
-## 安装独立包
-
-在源码目录执行 `npm run mcp:pack` 可构建 `output/mcp/v-excalibur-mcp-1.4.2.tgz`。拿到这个文件后，使用 Node 22 或 24 安装，无需克隆项目或配置模型密钥。
-
-```sh
-npm install -g ./v-excalibur-mcp-1.4.2.tgz
-```
-
-在 MCP 客户端中选择 stdio，命令填 `v-excalibur-mcp`。Windows 默认用 Edge，其他系统可设置 `CHROME_CHANNEL=chrome` 使用已安装的 Chrome。需要写文件时，把 `MCP_EXPORT_DIR` 设为现有目录的绝对路径。首次安装需要获取 playwright-core。绘制和导出在本机完成。
-
-> 请读当前仓库的入口和调用关系，用 V-Excalibur 画一张适合 README 的架构图。先看 PNG，检查主路径、素材和连线。导出可编辑文件和能逐条演示路径的 HTML。
-
-第一条路径会高亮。省略方向时，有连线的图会尝试横排和竖排，检查原稿重开后的遮挡、交叉和画幅。返回的 `layouts` 按推荐顺序列出可用方案。代理仍需核对 PNG 和实际业务含义。用 `role` 指定通用符号，用 `detail` 说明职责，用 `emphasis` 标明主次。具体产品可用 `asset` 指定素材 ID。
 
 ## Connect from source
 
