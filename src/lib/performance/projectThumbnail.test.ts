@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectRecord } from "../shared/types";
-const renderers = vi.hoisted(() => ({ mermaid: vi.fn(async () => ({ svg: "mermaid-svg" })),
+const renderers = vi.hoisted(() => ({
+  png: vi.fn(async (options: Parameters<typeof import('@excalidraw/excalidraw').exportToBlob>[0]) =>
+    new Blob(['preview'], { type: options.mimeType })),
+  mermaid: vi.fn(async () => ({ svg: "mermaid-svg" })),
   excalidraw: vi.fn(async () => ({ outerHTML: "excalidraw-svg" })), drawio: vi.fn(async () => "drawio-svg") }));
 vi.mock("mermaid", () => ({ default: { initialize: vi.fn(), render: renderers.mermaid } }));
-vi.mock("@excalidraw/excalidraw", () => ({ exportToSvg: renderers.excalidraw }));
+vi.mock("@excalidraw/excalidraw", () => ({ exportToSvg: renderers.excalidraw, exportToBlob: renderers.png }));
 vi.mock("../diagram/renderers/drawio/thumbnail", () => ({ renderDrawioThumbnail: renderers.drawio }));
-import { renderProjectThumbnail } from "./projectThumbnail";
+import { renderDraftPreview, renderProjectThumbnail } from "./projectThumbnail";
 import { thumbnailResults } from "./renderCaches";
 
 const project = (mode: ProjectRecord["lastMode"]): ProjectRecord => ({
@@ -51,4 +54,16 @@ describe("versioned native thumbnail results", () => {
     expect(renderers.excalidraw).not.toHaveBeenCalled();
     expect(renderers.mermaid).not.toHaveBeenCalled();
   });
+});
+
+it('bounds the history bitmap, omits deleted shapes, and retains the Mermaid SVG path', async () => {
+  const scene = project('excalidraw');
+  scene.excalidrawData!.elements!.push({ id:'removed', isDeleted:true });
+  expect((await renderDraftPreview(scene))?.type).toBe('image/png');
+  const [options] = renderers.png.mock.calls[0];
+  expect(options.elements.map((element: { id: string }) => element.id)).toEqual(['a']);
+  expect(options.getDimensions!(5000, 5000)).toMatchObject({ width:660, height:660 });
+  expect(options.getDimensions!(5000, 200).width).toBeLessThanOrEqual(1228);
+  expect(scene.excalidrawData!.elements).toHaveLength(2);
+  expect((await renderDraftPreview(project('mermaid')))?.type).toBe('image/svg+xml');
 });

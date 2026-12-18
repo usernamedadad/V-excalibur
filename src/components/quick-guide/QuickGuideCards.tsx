@@ -1,6 +1,7 @@
-import {ArrowUpRight,Cloud,Database,MousePointer2,Sparkles} from 'lucide-react';
+import Link from "next/link";
+import {Cable,ArrowUpRight,Cloud,Database,MousePointer2,Sparkles} from 'lucide-react';
 
-export default function QuickGuideCards({en,onModels}:{en:boolean;onModels?:()=>void}){
+export default function QuickGuideCards({en,onModels,onClose}:{onClose:()=>void;en:boolean;onModels?:()=>void}){
   return <div className="guide-card-grid">
     <section className="guide-info-card guide-card-data">
       <header><span className="guide-card-icon"><Database size={21} strokeWidth={1.6}/></span><h3>{en?'Where is my work saved?':'作品保存在哪里？'}</h3></header>
@@ -22,7 +23,7 @@ export default function QuickGuideCards({en,onModels}:{en:boolean;onModels?:()=>
       <header><span className="guide-card-icon"><MousePointer2 size={21} strokeWidth={1.6}/></span><h3>{en?'Which mode should I choose?':'两种绘图模式怎么选？'}</h3></header>
       <div className="guide-mode-summary">
         <div><h4>Excalidraw<span>{en?'Free layouts':'自由排版'}</span></h4><span>{en?'Drag and edit directly, or select an area for AI edits.':'直接拖动编辑，也可选中局部让 AI 修改。'}</span></div>
-        <div><h4>Mermaid<span>{en?'Structured diagrams':'结构化图表'}</span></h4><span>{en?'Edit through chat; view, copy or export source.':'通过对话修改，源码可查看、复制或导出。'}</span><span>{en?'Individual elements cannot be dragged.':'不支持直接拖动图中元素。'}</span></div>
+        <div><h4>Mermaid<span>{en?'Structured diagrams':'结构化图表'}</span></h4><span>{en?'Edit through chat, view, copy or export source.':'通过对话修改，源码可查看、复制或导出。'}</span><span>{en?'Individual elements cannot be dragged.':'不支持直接拖动图中元素。'}</span></div>
       </div>
     </section>
     <section className="guide-info-card guide-card-service">
@@ -34,5 +35,10 @@ export default function QuickGuideCards({en,onModels}:{en:boolean;onModels?:()=>
       </ul>
       {onModels&&<button type="button" className="guide-model-link" onClick={onModels}>{en?'Model settings':'模型设置'}<ArrowUpRight size={14}/></button>}
     </section>
+    <Link className="guide-mcp" href="/mcp" onClick={onClose}>
+      <Cable size={21}/><span><strong>{en?'Can my agent draw from code?':'能让 Agent 直接读项目画图吗？'}</strong>
+      {en?'Connect V-Excalibur MCP to trace calls and export editable architecture diagrams.':'接入 V-Excalibur MCP，让 Agent 梳理调用链，生成可编辑的架构图。'}</span>
+      <b>{en?'Set up MCP':'接入 MCP'} <ArrowUpRight size={15}/></b>
+    </Link>
   </div>;
 }

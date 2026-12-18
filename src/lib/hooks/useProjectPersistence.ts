@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from 'react';
+import { storedSceneRevision } from '@/lib/diagram/planning/draftScene';
 import { updateProject } from '@/lib/projectApi';
 import { projectDraftSession } from '@/lib/projectDrafts';
 import type { FlowDirection, ProjectRecord } from '@/lib/shared/types';
@@ -9,12 +10,13 @@ type ProjectUpdate = Parameters<typeof updateProject>[1];
 type SaveOptions = Parameters<typeof updateProject>[2] & { strict?: boolean };
 
 /** Each editor instance is scoped to one project and draft by its route boundary. */
-export function useProjectPersistence(onError?: () => void) {
+export function useProjectPersistence(onError?: (error: unknown) => void) {
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [direction, setDirection] = useState<FlowDirection>('TD');
   const [projectSaving, setProjectSaving] = useState(false);
   const [projectSaveError, setProjectSaveError] = useState(false);
   const snapshot = useRef<ProjectRecord | null>(null);
+  const acceptedScene = useRef<string | undefined>(undefined);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const pending = useRef(0);
   const failedFields = useRef(new Set<string>());
@@ -25,6 +27,9 @@ export function useProjectPersistence(onError?: () => void) {
       failedFields.current.clear();
       setProjectSaveError(false);
     }
+    // Capture before the editor can mutate its initial elements in place.
+    acceptedScene.current = next.lastMode === 'excalidraw' && next.excalidrawSource === 'native'
+      ? storedSceneRevision(next) : undefined;
     snapshot.current = next;
     setProject(next);
     setDirection(next.direction || 'TD');
@@ -43,7 +48,10 @@ export function useProjectPersistence(onError?: () => void) {
     const write = queue.current.then(async () => {
       try {
         options.signal?.throwIfAborted();
-        const updated = await updateProject(id, { ...updates, expectedDraftSessionId }, options);
+        // Read at dequeue so sequential writes build on the last successful transaction.
+        // Guard metadata too: accepting a foreign snapshot would allow a stale autosave next.
+        const expectedSceneRevision = updates.expectedSceneRevision ?? acceptedScene.current;
+        const updated = await updateProject(id, { ...updates, expectedDraftSessionId, expectedSceneRevision }, options);
         if (!isCurrent()) return;
         fields.forEach(key => failedFields.current.delete(key));
         setProjectSaveError(failedFields.current.size > 0);
@@ -55,7 +63,7 @@ export function useProjectPersistence(onError?: () => void) {
           console.error('Failed to persist project', error);
           fields.forEach(key => failedFields.current.add(key));
           setProjectSaveError(true);
-          onError?.();
+          onError?.(error);
         }
         if (strict) throw error;
       } finally {

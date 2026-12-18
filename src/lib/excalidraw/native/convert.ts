@@ -10,12 +10,12 @@ import { instantiateLibrary } from "../library/instantiate";
 import { placeLibraryCaptions } from "../library/captionPlacement";
 import { convertibleBindings } from './skeletonBindings';
 import { followBoundArrows } from './followBindings';
-import { routeNativeArrows } from './localRouting';
+import { routeNativeArrows, separateDraftBranches } from './localRouting';
 import { observeNativeConversion } from './observation';
 import { insertLibraryParts } from './libraryOrder';
 import { resolveConnection } from './connection';
 import { fitNativeTextFrames } from './textFrames';
-import { coordinateSequenceSpace } from './sequenceSpace';
+import { coordinateSequenceSpace, clearSequenceGuides, restoreMessageRows } from './sequenceSpace';
 import { fitNativeLayout } from './layoutConstraints';
 import { coordinateNativePorts } from './portRouting';
 import { coordinateSubjectCaptions } from './subjectCaptions';
@@ -23,17 +23,19 @@ import { fitSubjectContents } from './subjectContents';
 import { preservesExactRelations } from './regionRelations';
 import { separateRegionSideCards, spaceConnectedRegions } from './regionSpacing';
 import { nativeTextFont } from './typography';
+import type { NativeLineStyle } from './drawingStyle';
 import { layoutSubjectCards } from './subjectLayout';
 import { hasLibraryBusinessCaption } from './libraryCaptionOwnership';
 import { ownedPaintOrder } from './ownedPaintOrder';
 import { coordinateArrowLabels } from './coordinateArrowLabels';
 import { detachSideArrowCaptions } from './sideArrowCaptions';
 import { layoutCardContents } from './cardContentLayout';
-import { fitTitleDecorations } from './titleDecoration';
+import { alignGraphTitle, fitTitleDecorations, fitPanelHeadings } from './titleDecoration';
 import { ensureNativeTextContrast } from './textContrast';
 import { deduplicateOwnedLabels } from './ownedLabelDedup';
 import { layoutNativeMindmap, type MindmapLayoutState } from './mindmapLayout';
 import { separateFieldTables } from './fieldTableLayout';
+import { reserveCaptionSpace } from './draftSpacing';
 import {refineDraftCorridors} from './draftRoutePolicy';
 import {storeNativeMotion} from '@/lib/svgMotion/native';
 import {encloseLibraryCaptions,refreshCaptionConnections} from './librarySubjectBounds';
@@ -50,7 +52,7 @@ export class NativeSceneConverter {
   private textFrameMeasurements = new Map<string, SceneElement | undefined>();
   private cardTextMeasurements = new Map<string, Pick<SceneElement, 'text' | 'width' | 'height'>>();
   private mindmapLayout: MindmapLayoutState = { branchSides: new Map() };
-  constructor(readonly design: NativeDesign, private readonly intentPrompt = '') {}
+  constructor(readonly design: NativeDesign, private readonly intentPrompt = '', private readonly drawingLineStyle?: NativeLineStyle) {}
   async render(final = false): Promise<SceneElement[]> {
     const design=this.design.snapshot();
     if (final) design.assertComplete();
@@ -59,6 +61,16 @@ export class NativeSceneConverter {
       return this.compositionRenderer.render(design.composition,design.changes.values(),final);
     }
     const { convertToExcalidrawElements, FONT_FAMILY, restoreElements, getCommonBounds } = await import("@excalidraw/excalidraw");
+    // Style defaults are for fresh scenes only; unrelated native edits keep saved strokes.
+    const lineStyle = design.base.size ? undefined : this.drawingLineStyle;
+    const textFont = (text: Parameters<typeof nativeTextFont>[0]) =>
+      lineStyle === 'handdrawn' || lineStyle === 'default' ? FONT_FAMILY.Excalifont : lineStyle === 'plain' ? FONT_FAMILY.Helvetica
+        : nativeTextFont(text);
+    const roughness = (change: {type: string; roughness?: number}, previous?: SceneElement) => {
+      const authored = change.roughness ?? previous?.roughness ?? 1;
+      if (!['rectangle', 'ellipse', 'diamond', 'line', 'arrow'].includes(change.type)) return authored;
+      return lineStyle === 'plain' ? 0 : lineStyle === 'handdrawn' ? Math.max(1, Number(authored)) : authored;
+    };
     const ids = design.ids();
     const source: Record<string, unknown>[] = [...design.base.values()]
       .filter(element => ids.has(element.id)).map(element => structuredClone(element));
@@ -66,8 +78,25 @@ export class NativeSceneConverter {
     const libraryParts:SceneElement[]=[];
     const boundLabelStyles = new Map<string, Record<string, unknown>>();
     const labelOnlyHosts = new Set<string>();
-    const changes = [...design.changes.values()].filter(element => design.ready(element));
+    let changes = [...design.changes.values()].filter(element => design.ready(element));
+    const linkedAssets = changes.some(e => e.type === 'library') && changes.filter(e => e.connection).length >= 2;
+    const graph = changes.filter(e => e.connection).length >= 3;
+    const refineCorridors = !design.base.size && refineDraftCorridors(this.intentPrompt || design.title, linkedAssets || graph);
+    if (final && refineCorridors && !/固定位置|原位|坐标|fixed positions|coordinates/i.test(this.intentPrompt)) {
+      await loadSkeletonFonts(changes.filter(e=>e.connection && e.label).map(e=>
+        ({...e, label: {...e.label!, fontFamily: textFont(e.label!)}})), FONT_FAMILY);
+      changes = reserveCaptionSpace(changes, label => convertToExcalidrawElements([
+        { ...label, type: 'text', x: 0, y: 0, fontFamily: textFont(label) }
+      ])[0].width);
+    }
+    if (final && !design.base.size && changes.some(e=>e.contentSlots) && !/字号|font size|坐标|coordinates/i.test(this.intentPrompt)) {
+      await loadSkeletonFonts(changes.filter(e=>e.type==='text').map(e=>({...e,fontFamily:textFont(e)})),FONT_FAMILY);
+      changes=fitPanelHeadings(changes,(text,fontSize)=>convertToExcalidrawElements([
+        {type:'text',x:0,y:0,text,fontSize,fontFamily:lineStyle === 'plain' ? FONT_FAMILY.Helvetica : FONT_FAMILY.Excalifont}
+      ])[0].width);
+    }
     changes.push(...followBoundArrows(design.base, changes));
+    const positioned = new Map(changes.map(e=>[e.id,e]));
     const structuredTextIds = new Set(changes.flatMap(change => change.contentSlots
       ? [change.contentSlots.title, change.contentSlots.body, change.contentSlots.footer].filter(Boolean) : []));
     const captionIds = new Set(changes.filter(change => {
@@ -88,8 +117,15 @@ export class NativeSceneConverter {
       }
       if (change.type === "library") {
         const businessCaption=hasLibraryBusinessCaption(change,changes);
-        const key = JSON.stringify([change,businessCaption]);
-        if(!this.libraryInstances.has(key))this.libraryInstances.set(key,instantiateLibrary(change,{businessCaption}));
+        const owner = changes.find(e => e.contentLayout && e.children?.includes(change.id));
+        const captionText = owner?.label?.text;
+        const iconSlot = !design.base.size && owner?.contentLayout === 'icon-top' && owner.children?.length === 1 &&
+          owner.height && owner.width && change.width && change.height && Math.max(change.width,change.height) <= 112 &&
+          !/尺寸|像素|大小|原样|exact size|\d+\s*px/i.test(this.intentPrompt)
+          ? Math.min(80,owner.height*.53,owner.width*.6,Math.max(change.width,change.height)*1.12) : undefined;
+        const options = {businessCaption,captionText,iconSlot};
+        const key = JSON.stringify([change,options]);
+        if(!this.libraryInstances.has(key))this.libraryInstances.set(key,instantiateLibrary(change,options));
         const [anchor,...parts]=structuredClone(await this.libraryInstances.get(key)!);
         parts.forEach(element=>{delete element.index;});
         source.push(anchor);libraryParts.push(...parts);
@@ -102,12 +138,12 @@ export class NativeSceneConverter {
         if (labelIndex >= 0) source.splice(labelIndex, 1);
       }
       const { contentSlots: unusedSlots, ...drawable } = change; void unusedSlots;
-      const value = { ...previous, ...drawable, fontFamily: nativeTextFont({ ...previous, ...change }), roughness: change.roughness ?? previous?.roughness ?? 1,
+      const value = { ...previous, ...drawable, fontFamily: textFont({ ...previous, ...change }), roughness: roughness(change, previous),
         // Explicit null unbinds; an omitted endpoint preserves its existing binding.
         ...(change.start === null ? { start: undefined, startBinding: null } : {}),
         ...(change.end === null ? { end: undefined, endBinding: null } : {}),
         ...(change.type === "text" ? { originalText: change.text } : {}),
-        ...(change.label ? { label: { ...change.label, id: design.labelId(change.id), fontFamily: nativeTextFont(change.label) } } : {}) };
+        ...(change.label ? { label: { ...change.label, id: design.labelId(change.id), fontFamily: textFont(change.label) } } : {}) };
       const index = source.findIndex(element => element.id === change.id);
       if (index >= 0) source[index] = value; else source.push(value);
       emitted.add(change.id);
@@ -126,7 +162,7 @@ export class NativeSceneConverter {
       const index = source.findIndex(element => element.id === labelId && element.containerId === host.id);
       if (index < 0) continue;
       const text = source[index];
-      host.label = { id: labelId, text: text.originalText ?? text.text, fontFamily: nativeTextFont(text),
+      host.label = { id: labelId, text: text.originalText ?? text.text, fontFamily: textFont(text),
         ...Object.fromEntries(["fontSize", "textAlign", "verticalAlign"].filter(field => text[field] !== undefined)
           .map(field => [field, text[field]])) };
       boundLabelStyles.set(labelId, Object.fromEntries(["strokeColor", "opacity", "groupIds"]
@@ -138,9 +174,10 @@ export class NativeSceneConverter {
     // Initialize the official font registry before synchronous text measurement.
     convertToExcalidrawElements([{ type: "text", x: 0, y: 0, text: "Aa中文", fontFamily: 5 },
       { type: 'text', x: 0, y: 0, text: 'RAG', fontFamily: 7 }]);
-    await loadSkeletonFonts([...source, ...changes.filter(change => change.connection)], FONT_FAMILY);
+    await loadSkeletonFonts([...source, ...changes.filter(change => change.connection).map(change =>
+      change.label ? {...change, label: {...change.label, fontFamily: textFont(change.label)}} : change)], FONT_FAMILY);
     let converted = convertToExcalidrawElements(convertibleBindings(source,!final) as ExcalidrawElementSkeleton[], { regenerateIds: false }) as unknown as SceneElement[];
-    converted = this.restoreFreeTextBounds(converted,design);
+    converted = this.restoreFreeTextBounds(converted,design,positioned);
     const fitTextFrames = (elements: SceneElement[]) => design.base.size ? elements : fitNativeTextFrames(elements, changes,
       candidate => restoreElements([candidate] as never, null, { repairBindings: true, refreshDimensions: true })[0] as unknown as SceneElement,
       this.textFrameMeasurements);
@@ -174,7 +211,9 @@ export class NativeSceneConverter {
       // peer grid. Honor that authored contract in formal flows as well.
       const content = !exact ? fitSubjectContents(arranged, changes) : arranged;
       const captions = !exact ? coordinateSubjectCaptions(content) : content;
-      const composed = layoutCardContents(captions, changes, measureCardText, measureBounds);
+      const composed = layoutCardContents(captions, changes, measureCardText, measureBounds,
+        (text, line) => convertToExcalidrawElements([{type:'text',x:0,y:0,text:line,fontSize:Number(text.fontSize),
+          fontFamily:Number(text.fontFamily)}] as ExcalidrawElementSkeleton[])[0]?.width ?? Infinity);
       const measured = fitNativeLayout(composed, changes, measureBounds);
       const fields = separateFieldTables(measured, changes, intent);
       const contained = !exact ? separateRegionSideCards(fields, changes, measureBounds) : fields;
@@ -199,8 +238,8 @@ export class NativeSceneConverter {
       }
       const value: Record<string, unknown> = { ...previous, ...styles,
         ...geometry, angle: 0, roundness: null, elbowed: false,
-        fontFamily: 5, roughness: change.roughness ?? previous?.roughness ?? 1,
-        ...(change.label ? { label: { ...change.label, id: design.labelId(change.id), fontFamily: nativeTextFont(change.label) } } : {}) };
+        fontFamily: 5, roughness: roughness(change, previous),
+        ...(change.label ? { label: { ...change.label, id: design.labelId(change.id), fontFamily: textFont(change.label) } } : {}) };
       delete value.width; delete value.height;
       source.push(value); emitted.add(change.id);
       if (change.label) emitted.add(design.labelId(change.id));
@@ -215,7 +254,7 @@ export class NativeSceneConverter {
     });
     if (corrected) {
       converted = convertToExcalidrawElements(convertibleBindings(source,!final) as ExcalidrawElementSkeleton[], { regenerateIds: false }) as unknown as SceneElement[];
-      converted = this.restoreFreeTextBounds(converted,design);
+      converted = this.restoreFreeTextBounds(converted,design,positioned);
       converted = fitTextFrames(converted);
       if (libraryParts.length) converted=restoreElements(insertLibraryParts(converted,libraryParts) as never,null) as unknown as SceneElement[];
       converted = placeLibraryCaptions(converted, captionIds, measureBounds);
@@ -225,7 +264,7 @@ export class NativeSceneConverter {
     // Only complete new sequence diagrams are coordinated; preserve manual edits.
     const sequence = !baseline.size
       ? coordinateSequenceSpace(converted, `${this.intentPrompt}\n${design.title}`) : { elements: converted, messageIds: new Set<string>() };
-    converted = fitLayout(sequence.elements);
+    converted = restoreMessageRows(fitLayout(sequence.elements),sequence.messageIds,changes);
     // A text-only edit keeps the container intact unless official text fitting
     // requires a local size change; unrelated containers are never reflowed.
     converted.forEach(element => {
@@ -240,7 +279,6 @@ export class NativeSceneConverter {
       && design.base.has(change.id) && ["x", "y", "points"].some(field =>
         JSON.stringify(change[field as keyof typeof change]) !== JSON.stringify(design.base.get(change.id)?.[field])))
       .map(change => change.id));
-    const refineCorridors=!baseline.size&&refineDraftCorridors(this.intentPrompt||design.title);
     const flexiblePorts = new Set(changes.filter(change => change.type === 'arrow' && (!change.connection?.channels?.length||refineCorridors)
       && (!baseline.has(change.id) || redesignedArrows.has(change.id))).map(change => change.id));
     const routeIds = new Set([...flexiblePorts].filter(id => !sequence.messageIds.has(id)));
@@ -274,6 +312,7 @@ export class NativeSceneConverter {
       // Routing sees the final port distribution. No later stage may move nodes
       // or ports and invalidate the obstacle-free path.
       converted = routeNativeArrows(converted, routeIds, layoutArrowLabel, { flexiblePorts,shortenDetours:refineCorridors?new Set(changes.filter(c=>c.connection&&routeIds.has(c.id)).map(c=>c.id)):undefined });
+      if (final && refineCorridors) converted = separateDraftBranches(converted, flexiblePorts, layoutArrowLabel);
       converted = detachSideArrowCaptions(coordinateArrowLabels(converted, routeIds), routeIds);
     }
     const followingArrows = new Set(converted.filter(element => element.type === "arrow"
@@ -289,6 +328,7 @@ export class NativeSceneConverter {
         ...(followsEndpoints ? { groupIds: [] } : {}) };
     });
     if (!baseline.size) output = fitTitleDecorations(output, changes);
+    if (final && refineCorridors && routeIds.size >= 3) output = alignGraphTitle(output, this.intentPrompt);
     const readableText = new Set(output.filter(element => !baseline.has(element.id)
       || design.changes.get(element.id)?.strokeColor !== undefined
       || design.changes.get(element.id)?.opacity !== undefined).map(element => element.id));
@@ -329,18 +369,19 @@ export class NativeSceneConverter {
       this.seed.set(element.id, { ...element });
       this.content.set(element.id, key);
     });
+    if (final && sequence.messageIds.size) output = clearSequenceGuides(output);
     const ordered = ownedPaintOrder(output, changes);
     observeNativeConversion("final", ordered, final);
     return ordered;
   }
 
-  private restoreFreeTextBounds(elements: SceneElement[], design:NativeDesign): SceneElement[] {
+  private restoreFreeTextBounds(elements: SceneElement[], design:NativeDesign, positioned:NativeDesign["changes"]): SceneElement[] {
     // Our scene protocol uses upper-left bounds consistently, unlike the
     // official constructor's center/right and middle/bottom anchor coordinates.
     return elements.map(element => {
       const base = design.base.get(element.id);
       if (element.type !== "text" || element.containerId) return element;
-      const change = design.changes.get(element.id);
+      const change = positioned.get(element.id);
       if(base?.type === "text")return { ...element, x: change?.x ?? base.x, y: change?.y ?? base.y };
       if(!change)return element;
       const width=Number(element.width)||0,height=Number(element.height)||0;

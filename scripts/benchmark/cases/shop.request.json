@@ -1,0 +1,5 @@
+{
+  "prompt": "画一个 Kubernetes 网店部署：Ingress、Web 和 API Deployment 及对应 Service 和 Pod、带持久卷的 Redis StatefulSet、ConfigMap、Secret，以及 API 自动扩缩容。",
+  "elements": [],
+  "selectedIds": []
+}

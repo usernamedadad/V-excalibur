@@ -2,7 +2,7 @@ import type { GuideContent } from './contentTypes';
 
 export const englishGuide: GuideContent = {
   overview: [
-    { type: 'paragraph', text: 'V-excalibur brings drafting, editing, and reference material into a drawing workspace. Start with a description, adjust the result by hand, then ask AI for a specific revision. You can also open a blank canvas and draw without connecting a model.' },
+    { type: 'paragraph', text: 'V-Excalibur brings drafting, editing, and reference material into a drawing workspace. Start with a description, adjust the result by hand, then ask AI for a specific revision. You can also open a blank canvas and draw without connecting a model.' },
     { type: 'table', headings: ['Your task', 'Start here', 'What you keep'], rows: [
       ['Move individual nodes, annotate, or reuse icons', 'Excalidraw', 'Editable shapes, text, and arrows'],
       ['Maintain a flow, sequence, state, or data model', 'Mermaid', 'A diagram described by source code'],
@@ -13,6 +13,7 @@ export const englishGuide: GuideContent = {
     { type: 'note', title: 'Choose how you want to edit', text: 'Excalidraw works with individual elements; Mermaid works with structured diagram source. A project can retain drafts in different modes, but switching modes does not automatically convert a drawing into the other format without loss.' },
   ],
   start: [
+    {type:'links',items:[{label:'Try an editable drawing',href:'/templates?preview=receipt-ocr'},{label:'Open workspace',href:'/'}]},
     { type: 'list', ordered: true, items: [
       'Choose Excalidraw or Mermaid on the home page. Decide whether you want to edit shapes directly or maintain diagram source.',
       'For AI drafting, open Settings → Models. Choose an available built-in model if this deployment provides one, or connect your own API, test it, and save. Skip this for manual drawing or document layout.',
@@ -41,6 +42,7 @@ export const englishGuide: GuideContent = {
   editing: [
     { type: 'heading', text: 'Excalidraw: edit directly, then continue with AI' },
     { type: 'paragraph', text: 'Native elements can be moved, resized, relabeled, and reconnected. Direct editing is often quicker for a single label. Use the assistant when you need to add or change a group of relationships. Selecting elements provides an explicit scope for a local revision.' },
+    {type:'note',title:'Review a change',text:'When the preview appears, switch between Original and Edited. Check connections and objects outside the selection, then choose Apply or Discard.'},
     { type: 'heading', text: 'Mermaid: maintain the current diagram structure' },
     { type: 'paragraph', text: 'Describe the participants, nodes, or branches to add or remove. Source in the navigation lets you inspect and copy the current Mermaid code; the corresponding Excalidraw action shows native JSON. These windows are viewers and do not write code edited elsewhere back into the canvas.' },
     { type: 'list', items: [
@@ -105,6 +107,12 @@ export const englishGuide: GuideContent = {
       ['Object animation · Excalidraw', 'Moving packets, scale pulses, and fading', 'Describe which object changes and how'],
     ] },
     { type: 'paragraph', text: 'Object animation supports paths, scale, opacity, delay, and looping. Ask for packets flying toward a server without visible tracks, or particles flowing along arrows. You do not need SVG markup. Native files retain animation settings; SVG exports animate in modern browsers; PNG is static. Imported images remain static. Mermaid retains its existing connector flow preview. Reduced-motion preferences disable autoplay.' },
+  ],
+  mcp: [
+    {type:'paragraph',text:'Your coding agent reads the code you allow it to access. MCP turns the relationships it supplies into editable drawings on your device.'},
+    {type:'list',ordered:true,items:['Install the local server and reconnect your client.','Ask the agent to map sign-in, highlight failure paths and separate external services. Review the preview.','Export a PNG, an editable drawing or an offline walkthrough. Save the graph JSON to resume layout later.']},
+    {type:'note',title:'Check the whole drawing before sharing',text:'Highlighted paths only dim other objects. The full scene stays available in the walkthrough.'},
+    {type:'links',items:[{label:'Set up MCP and trace a path',href:'/mcp'}]},
   ],
   model: [
     { type: 'heading', text: 'Use a deployment’s built-in model' },

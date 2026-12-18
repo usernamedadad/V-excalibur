@@ -8,8 +8,8 @@ import 'prismjs/components/prism-java';
 import 'prismjs/components/prism-yaml';
 
 export interface CodeSpan { text: string; color: string }
-const colors: Record<string, string> = { comment: '#94a3b8', keyword: '#c4b5fd', string: '#a7f3d0',
-  number: '#fbbf24', boolean: '#fbbf24', function: '#93c5fd', 'class-name': '#67e8f9', operator: '#fda4af' };
+const colors: Record<string, string> = { comment: '#536c80', keyword: '#67408c', string: '#196a51',
+  number: '#8b4c11', boolean: '#8b4c11', function: '#215d9e', 'class-name': '#256272', operator: '#952a58' };
 
 /** Tokens remain plain strings, never HTML. Unknown languages retain all source. */
 export function codeSpans(source: string, language: string): CodeSpan[][] {
@@ -17,7 +17,7 @@ export function codeSpans(source: string, language: string): CodeSpan[][] {
   const grammar = Prism.languages[aliases[language] || language];
   const tokens = grammar ? Prism.tokenize(source, grammar) : [source];
   const lines: CodeSpan[][] = [[]];
-  function append(value: string | Prism.Token | (string | Prism.Token)[], color = '#e2e8f0') {
+  function append(value: string | Prism.Token | (string | Prism.Token)[], color = '#263852') {
     if (Array.isArray(value)) { value.forEach(part => append(part, color)); return; }
     if (typeof value !== 'string') { append(value.content, colors[value.type] ?? color); return; }
     value.split('\n').forEach((text, index) => {

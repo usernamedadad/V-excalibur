@@ -1,4 +1,5 @@
 "use client";
+import { SceneConflictError } from '@/lib/diagram/planning/draftScene';
 import { documentViewport } from '@/lib/documentCanvas/viewport';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -28,10 +29,15 @@ import type { SceneStyle } from '@/lib/excalidraw/style/profiles';
 import type { RectCorners } from '@/lib/excalidraw/style/corners';
 import { useProjectPersistence } from '@/lib/hooks/useProjectPersistence';
 import { projectDraftSession } from '@/lib/projectDrafts';
+import { cancelSceneSave, scheduleSceneSave } from "./sceneSaveTimer";
 
 export const IGNORE_SAVE_DELAY = 300;
 
-function reportSaveFailure() {
+function reportSaveFailure(error: unknown) {
+  if (error instanceof SceneConflictError) {
+    toast.error(error.message, { id: 'scene-conflict' });
+    return;
+  }
   toast.error('本地保存失败，请导出当前画布备份后重试');
 }
 
@@ -73,10 +79,7 @@ export function useExcalidrawProject(options: Options) {
 
   const applyElements = useCallback((api: ExcalidrawApi, elements: any[]) => {
     ignoreSceneSaveRef.current = true;
-    if (saveTimerRef.current) {
-      window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
+    cancelSceneSave(saveTimerRef);
     const pendingFiles = (window as any).__autoflow_pending_files;
     if (pendingFiles && typeof pendingFiles === "object") {
       try {
@@ -221,9 +224,7 @@ export function useExcalidrawProject(options: Options) {
     return () => window.clearTimeout(timer);
   }, [options.excalidrawAPI, projectLoaded, project?.visualDocument]);
 
-  useEffect(() => () => {
-    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-  }, []);
+  useEffect(() => () => cancelSceneSave(saveTimerRef), []);
 
   const persistProject = useCallback(async (updates: Record<string, any>, strict = false, signal?: AbortSignal) => {
     const updated = await saveProject(updates, { strict, signal });
@@ -231,8 +232,7 @@ export function useExcalidrawProject(options: Options) {
   }, [saveProject]);
 
   const cancelPendingSceneSave = useCallback((elements: any[]) => {
-    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = null;
+    cancelSceneSave(saveTimerRef);
     lastSceneRevisionRef.current = sceneRevisionKey(elements);
   }, []);
 
@@ -259,9 +259,7 @@ export function useExcalidrawProject(options: Options) {
       setSceneReady(true);
     }
     const revisionKey = sceneRevisionKey(elements, appState, style, corners);
-    if (revisionKey === lastSceneRevisionRef.current) return;
-    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(() => {
+    scheduleSceneSave(saveTimerRef, revisionKey, lastSceneRevisionRef.current, () => {
       if (ignoreSceneSaveRef.current || options.interactionLockRef?.current) return;
       let diagramDocument = diagramDocumentRef.current;
       let visualDocument = visualDocumentRef.current;
@@ -295,7 +293,8 @@ export function useExcalidrawProject(options: Options) {
         }
         diagramDocumentRef.current = diagramDocument;
       }
-      lastSceneRevisionRef.current = sceneRevisionKey(savedElements, appState, style, corners);
+      const pendingRevision = sceneRevisionKey(savedElements, appState, style, corners);
+      lastSceneRevisionRef.current = pendingRevision;
       void persistProject({
         lastMode: "excalidraw",
         activeProjection: "excalidraw",
@@ -306,8 +305,12 @@ export function useExcalidrawProject(options: Options) {
         ...(corners ? { excalidrawCorners: corners } : {}),
         diagramDocument,
         visualDocument,
+      }, true).catch(error => {
+        if (error instanceof SceneConflictError) return;
+        // saveProject already surfaced the error. Allow a retry without invalidating a newer edit.
+        if (lastSceneRevisionRef.current === pendingRevision) lastSceneRevisionRef.current = "";
       });
-    }, 700);
+    });
   }, [direction, options.excalidrawAPI, options.interactionLockRef, persistProject]);
 
   const flushAttachmentSnapshot = useCallback(async (signal: AbortSignal, updates: Partial<ProjectRecord> = {}) => {

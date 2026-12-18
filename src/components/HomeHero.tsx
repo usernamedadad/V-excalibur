@@ -29,7 +29,12 @@ export default function HomeHero(p:Props) {
   const en = p.locale === 'en';
   const canSend = p.ready && !p.creating && Boolean(p.prompt.trim() || p.attachments.length);
   return <section className="workbench-creation">
-    <h1>{p.t('home.heroTitle')}</h1>
+    <h1><span>{p.t('home.heroTitle')}
+      <svg aria-hidden="true" viewBox="0 0 116 12"><path d="M2 9Q49 0 114 5Q47 4 23 10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/></svg>
+    </span></h1>
+    <p className="creation-lead">{p.mode==='mermaid'
+      ? (en?'Describe a sequence or flow. Edit the diagram through its source.':'描述流程或时序，生成可以用源码修改的图。')
+      : (en?'Start with a few words, a picture or a document. Keep drawing on the canvas.':'写下想法，放入图片或文档，生成一张能接着画的图。')}</p>
     <SegmentedControl<EditorMode> label={p.t('home.mode')} value={p.mode} onChange={p.onMode}
       disabled={p.creating || !p.ready} className="workbench-engine"
       options={[

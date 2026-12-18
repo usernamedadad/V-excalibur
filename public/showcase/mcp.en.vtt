@@ -1,0 +1,19 @@
+WEBVTT
+
+00:01.000 --> 00:06.000
+Read the feedback handler in OpenCode
+
+00:06.000 --> 00:10.000
+Draw the submission, validation and storage steps
+
+00:10.000 --> 00:18.000
+Add a manual review step by hand
+
+00:18.000 --> 00:22.000
+Ask the agent to continue from the new step
+
+00:22.000 --> 00:26.000
+The agent connects an email notification
+
+00:26.000 --> 00:30.000
+Move the step and the arrow stays attached

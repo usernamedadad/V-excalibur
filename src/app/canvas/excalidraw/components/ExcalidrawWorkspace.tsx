@@ -20,8 +20,12 @@ import { useExcalidrawAttachmentTarget } from "../hooks/useExcalidrawAttachmentT
 import AttachmentCommitShield from "@/components/attachments/AttachmentCommitShield";
 import { useVisualNativeImport } from "../hooks/useVisualNativeImport";
 import { useFlowBuild } from "@/lib/flowBuild/useFlowBuild";
+import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { DRAWING_REASONING_EFFORT } from "@/lib/shared/reasoning";
 import { useExcalidrawSceneStyle } from '../hooks/useExcalidrawSceneStyle';
+
+const EditReviewBar = dynamic(() => import("./EditReviewBar"), { ssr: false });
 
 export default function ExcalidrawWorkspace() {
   const { locale, t } = useLanguage();
@@ -81,6 +85,7 @@ export default function ExcalidrawWorkspace() {
     canvasHost, flush: projectState.flushAttachmentSnapshot });
   const { reconcile: reconcileStyle, valueRef: sceneStyleValue, cornersRef: sceneCornersValue } = sceneStyle;
   const generation = useNativeExcalidrawGeneration({
+    en: locale === "en",
     sceneStyle: sceneStyle.value,
     rectCorners: sceneStyle.corners,
     adoptGeneratedAppearance: sceneStyle.adoptGeneratedAppearance,
@@ -105,11 +110,6 @@ export default function ExcalidrawWorkspace() {
     setMessages,
   });
   const { handleGenerateFromPrompt, handleSendMessage } = generation;
-  const handleComposerSend = useCallback(async () => {
-    const instruction = inputValue.trim();
-    if (!instruction || isChatLoading) return;
-    await handleSendMessage();
-  }, [handleSendMessage, inputValue, isChatLoading]);
 
   useInitialDrawing({ project: projectState.project, mode: 'excalidraw', generate: handleGenerateFromPrompt,
     ready: projectState.projectLoaded && projectState.sceneReady && Boolean(excalidrawAPI), restorePrompt: setInputValue });
@@ -135,6 +135,7 @@ export default function ExcalidrawWorkspace() {
   const handleReset = useCallback(() => {
     if (visualMode || isChatLoading) return;
     generation.cancelGeneration();
+    projectState.cancelPendingSceneSave([]);
     if (excalidrawAPI) {
       projectState.ignoreSceneSaveRef.current = true;
       excalidrawAPI.updateScene({ elements: [] });
@@ -249,11 +250,11 @@ export default function ExcalidrawWorkspace() {
         cancelDisabled: generation.isCommitting,
         reasoning: generation.reasoning,
         reasoningEffort,
-        onSendMessage: handleComposerSend,
+        onSendMessage: handleSendMessage,
         onKeyDown: (event) => {
           if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            void handleComposerSend();
+            void handleSendMessage();
           }
         },
         fileInputId: "excalidraw-file-upload-input",
@@ -278,6 +279,10 @@ export default function ExcalidrawWorkspace() {
       t={t}
       uiOptions={uiOptions}
     />
+    {generation.review && canvasHost.current && createPortal(
+      <EditReviewBar api={excalidrawAPI} review={generation.review} discard={generation.cancelGeneration} en={locale === "en"} />,
+      canvasHost.current
+    )}
     <AttachmentCommitShield phase={attachment.phase} en={locale === "en"} onCancel={attachment.cancel} onReopen={attachment.reopen} />
     {nativeImport.busy && <div className="absolute inset-0 z-50 flex items-center justify-center bg-white/60" role="status">{locale === "en" ? "Importing editable file…" : "正在导入可编辑文件…"}</div>}
     </>

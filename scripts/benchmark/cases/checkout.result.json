@@ -1,0 +1,12 @@
+{
+  "name": "checkout",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200,
+    200
+  ],
+  "firstShapeMs": 21198,
+  "elapsedMs": 31282,
+  "records": 28
+}

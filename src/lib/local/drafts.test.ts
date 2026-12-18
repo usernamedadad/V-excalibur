@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { workspace } from './database';
 import { createProject, getProject, updateProject, getProjectHistory, switchProjectDraft } from '../projectApi';
+import { listProjectDrafts, readDraftPreview } from './drafts';
 import { collectProjectDrafts } from '../projectDrafts';
 import { exportWorkspace, importWorkspace } from './backup';
 import { attachmentContextRevision } from '../attachments/context';
@@ -65,4 +66,49 @@ it('keeps legacy data accessible and preserves draft grouping in backup imports'
   const backup=await exportWorkspace();await importWorkspace(JSON.stringify(backup));
   const copies=await workspace.projects.toArray(),copy=copies.find(value=>value.id!==p.id)!;
   expect(await list(copy.id)).toHaveLength(2);
+});
+
+it('lists only lightweight rows, reads snapshots in bounded batches and reuses immutable version IDs', async () => {
+  const p = await createProject({ lastMode:'mermaid' });
+  const first = await draft(p.id, 'First');
+  for (let i = 0; i < 24; i++) await updateProject(p.id, { mermaidCode:'flowchart LR\nA-->Step' + i });
+  const current = await draft(p.id, 'Second');
+  const before = await getProjectHistory(p.id);
+  const fetch = vi.spyOn(workspace.versions, 'bulkGet');
+  const rows = await listProjectDrafts(current);
+  expect(rows).toHaveLength(2);
+  expect(rows.every(row => !('snapshot' in row))).toBe(true);
+  expect(fetch.mock.calls.every(([keys]) => keys.length <= 8)).toBe(true);
+  expect(fetch.mock.calls.flatMap(([keys]) => keys)).toHaveLength(before.length);
+  fetch.mockClear();
+  expect(await listProjectDrafts(current)).toEqual(rows);
+  expect(fetch).not.toHaveBeenCalled();
+  const old = rows.find(row => row.id === first.draftId)!;
+  expect((await readDraftPreview(p.id, old)).mermaidCode).toContain('Step23');
+  await expect(readDraftPreview('another-project', old)).rejects.toThrow('图稿已改变');
+  const changed = await updateProject(p.id, { mermaidCode:'flowchart LR\nSecond-->Changed' });
+  expect((await listProjectDrafts(changed)).find(row => row.current)?.updatedAt).toBe(changed.updatedAt);
+  expect(fetch.mock.calls.flatMap(([keys]) => keys)).toHaveLength(1);
+  const oldest = before.findLast(row => row.snapshot.draftId === first.draftId)!;
+  const switched = await switchProjectDraft(p.id, oldest.id, changed.updatedAt);
+  expect(switched.mermaidCode).toContain('Step23');
+  expect((await getProjectHistory(p.id)).slice(-before.length)).toEqual(before);
+});
+
+it('retries after a cancelled read, respects removed versions and never revives an erased draft', async () => {
+  const p = await createProject({ lastMode:'mermaid' });
+  const first = await draft(p.id, 'First');
+  await updateProject(p.id, { mermaidCode:'' });
+  const second = await draft(p.id, 'Second');
+  const controller = new AbortController();
+  controller.abort();
+  await expect(listProjectDrafts(second, controller.signal)).rejects.toMatchObject({ name:'AbortError' });
+  const rows = await listProjectDrafts(second);
+  expect(rows.map(row => row.id)).toEqual([second.draftId]);
+  const hidden = (await getProjectHistory(p.id)).find(v => v.snapshot.draftId === first.draftId)!;
+  await expect(switchProjectDraft(p.id, hidden.id, second.updatedAt)).rejects.toThrow('没有可切换');
+  const third = await draft(p.id, 'Third');
+  expect(await listProjectDrafts(third)).toHaveLength(2);
+  await workspace.versions.where('projectId').equals(p.id).delete();
+  expect((await listProjectDrafts(third)).map(row => row.id)).toEqual([third.draftId]);
 });

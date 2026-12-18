@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Copy, Download, Maximize2 } from 'lucide-react';
+import { ArrowUpRight, Copy, Download, Maximize2, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '@/components/AppShell';
 import { useLanguage } from '@/components/LanguageProvider';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import SearchField from '@/components/ui/SearchField';
-import { drawingTemplates, templateGroups, type DrawingTemplate } from '@/components/workbench/templates';
+import { workbenchTemplates, templateGroups, type DrawingTemplate } from '@/components/workbench/templates';
+import { useTemplateProject } from '@/components/workbench/useTemplateProject';
 import './templates.css';
 import ExampleMedia from '@/components/ExampleMedia';
 import EditorModeBadge from '@/components/EditorModeBadge';
@@ -20,7 +21,22 @@ export default function TemplatesPage() {
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<DrawingTemplate>();
-  const visible = useMemo(() => drawingTemplates.filter(item => !item.archived&&(category === 'all' || category === item.group)
+  const { opening, open } = useTemplateProject(en);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('preview');
+    setSelected(workbenchTemplates.find(item => item.id === id));
+  }, []);
+  const editButton = (item: DrawingTemplate) => item.nativeFile && (
+    <button type="button" className="workbench-button is-primary" disabled={!!opening} onClick={() => open(item.id)}>
+      <Pencil size={14}/>{opening === item.id ? (en ? 'Opening…' : '打开中…') : (en ? 'Edit a copy' : '编辑副本')}
+    </button>
+  );
+  const promptLink = (item: DrawingTemplate) => item.prompt[language] && (
+    <Link href={`/?template=${item.id}`} className={`workbench-button ${item.nativeFile ? 'is-outline' : 'is-primary'}`}>
+      {en ? 'Use prompt' : '使用提示词'}<ArrowUpRight size={14}/>
+    </Link>
+  );
+  const visible = useMemo(() => workbenchTemplates.filter(item => (category === 'all' || category === item.group)
     && `${item.title.join(' ')} ${item.mode} ${item.prompt[language]}`.toLowerCase().includes(query.trim().toLowerCase())),
   [category, language, query]);
   const copyPrompt = async (item: DrawingTemplate) => {
@@ -48,10 +64,12 @@ export default function TemplatesPage() {
           <header><h2>{item.title[language]}</h2><EditorModeBadge mode={item.mode} compact/></header>
           <button type="button" className="template-card-prompt" onClick={() => setSelected(item)}>{item.prompt[language] || (en?'View this editable drawing':'查看可编辑图稿')}</button>
           <div className="template-card-actions">
-            {item.prompt[language]?<>
-              <Link href={`/?template=${item.id}`} className="workbench-button is-primary">{en ? 'Use prompt' : '使用提示词'}<ArrowUpRight size={14}/></Link>
-              <button type="button" className="workbench-button is-outline" onClick={() => void copyPrompt(item)}><Copy size={14}/>{en ? 'Copy' : '复制'}</button>
-            </>:<a href={item.nativeFile} download className="workbench-button is-primary"><Download size={14}/>{en?'Editable file':'下载图稿'}</a>}
+            {editButton(item)}
+            {promptLink(item)}
+            {item.prompt[language] ? (
+              <button type="button" className="workbench-button is-outline" onClick={() => void copyPrompt(item)}
+                aria-label={en ? 'Copy prompt' : '复制提示词'}><Copy size={14}/>{!item.nativeFile && (en ? 'Copy' : '复制')}</button>
+            ) : <a href={item.nativeFile} download className="workbench-button is-outline"><Download size={14}/>{en ? 'Download' : '下载图稿'}</a>}
           </div>
         </div>
       </article>)}</div> : <p className="template-empty" role="status">{en ? 'No matching templates' : '没有匹配的模板'}</p>}
@@ -60,13 +78,18 @@ export default function TemplatesPage() {
       {selected && <DialogContent className="workbench-dialog template-detail">
         <DialogTitle>{selected.title[language]}</DialogTitle>
         <ExampleMedia className="template-detail-image" preview={selected.preview} animation={selected.animation} alt={selected.title[language]}/>
-        <DialogDescription className="template-detail-prompt">{selected.prompt[language] || (en?'Download the native file to continue editing on the canvas.':'下载原生图稿，在画布中继续编辑。')}</DialogDescription>
+        <DialogDescription className="sr-only">{selected.title[language]}</DialogDescription>
+        {selected.prompt[language] && <details className="template-detail-prompt" open={!selected.nativeFile}>
+          <summary>{en ? 'Original prompt' : '原始提示词'}</summary>
+          <p>{selected.prompt[language]}</p>
+        </details>}
         <div className="workbench-dialog-actions">
-          {selected.nativeFile&&<a href={selected.nativeFile} download className="workbench-button is-outline">{en?'Editable file':'可编辑文件'}</a>}
+          {selected.nativeFile&&<a href={selected.nativeFile} download className="workbench-button is-outline"><Download size={14}/>{en ? 'Download' : '下载图稿'}</a>}
           {selected.prompt[language]&&<>
             <button type="button" className="workbench-button is-outline" onClick={() => void copyPrompt(selected)}><Copy size={14}/>{en ? 'Copy prompt' : '复制提示词'}</button>
-            <Link href={`/?template=${selected.id}`} className="workbench-button is-primary">{en ? 'Use prompt' : '使用提示词'}<ArrowUpRight size={14}/></Link>
+            {promptLink(selected)}
           </>}
+          {editButton(selected)}
         </div>
       </DialogContent>}
     </Dialog>

@@ -30,6 +30,12 @@
 .template-detail.workbench-dialog.studio-dialog[data-slot="dialog-content"] { width: min(810px,calc(100vw - 26px)); }
 .template-detail-image { width: 100%; max-height: min(47dvh,470px); object-fit: contain; background: var(--wb-soft); border: 1px solid var(--wb-line); border-radius: 12px; padding: 9px; }
 .template-detail-prompt { white-space: pre-wrap; font-size: 14px; line-height: 1.8; color: var(--wb-ink); }
+.template-detail-prompt summary { cursor: pointer; color: var(--wb-muted); font-size: 13px; }
+.template-detail-prompt p { margin-top: 6px; }
+@media (max-width: 540px) {
+  .template-detail .workbench-dialog-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .template-detail .workbench-button { padding-inline: 5px; font-size: 12px; }
+}
 .template-empty { padding: 55px 0; text-align: center; font-size: 14px; color: var(--wb-muted); }
 @media(max-width:1180px) { .template-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media(max-width:590px) { .template-grid { grid-template-columns: minmax(0,1fr); } }

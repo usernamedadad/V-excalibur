@@ -33,10 +33,12 @@ export const cardContentSchema = z.object({
 
 export const cardSlotsSchema = z.object({
   title: id, body: id.optional(), footer: id.optional(), artwork: z.array(id).max(80),
+  supplementalArtwork: id.optional(),
   layout: z.enum(['icon-top', 'icon-left', 'text']),
 }).strict().superRefine((slots, context) => {
-  const ids = [slots.title, slots.body, slots.footer, ...slots.artwork].filter(Boolean);
-  if (new Set(ids).size !== ids.length || (slots.layout === 'text') !== !slots.artwork.length) {
+  const ids = [slots.title, slots.body, slots.footer, slots.supplementalArtwork, ...slots.artwork].filter(Boolean);
+  if (new Set(ids).size !== ids.length || (slots.layout === 'text') !== !slots.artwork.length
+    || slots.supplementalArtwork && slots.layout !== 'text') {
     context.addIssue({ code: 'custom', message: '组合卡片的内容角色和图案不能重复或冲突' });
   }
 });

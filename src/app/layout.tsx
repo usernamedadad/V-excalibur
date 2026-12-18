@@ -6,9 +6,9 @@ import { Toaster } from "@/components/ui/sonner";
 import { LanguageProvider } from "@/components/LanguageProvider";
 
 export const metadata: Metadata = {
-  title: "V-excalibur — AI Diagram Workspace",
+  title: "V-Excalibur — AI Diagram Workspace",
   icons: { icon: "/brand/favicon.svg" },
-  description: "V-excalibur：用自然语言创作可编辑图表，支持 Excalidraw 手绘画布与 Mermaid 结构化图表。",
+  description: "V-Excalibur：用自然语言创作可编辑图表，支持 Excalidraw 手绘画布与 Mermaid 结构化图表。",
 };
 
 export default function RootLayout({

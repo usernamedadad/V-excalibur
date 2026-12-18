@@ -14,7 +14,23 @@ type Measure=(text:string,size:number,maxWidth:number)=>TextSize;
  * unit; layout-only groups never acquire a visible or semantic boundary. */
 export function layoutComposition(plan:CompositionPlan,measure:Measure):CompositionLayout{
   plan=arrangeComposition(plan);
+  const open=plan.spacing==='open';
+  const gapX=open?60:44,gapY=open?56:28;
+  const rootGap=open?Math.max(68,...plan.relations.map(e=>e.label?measure(e.label,13,180).width+24:0)):48;
   const subjects=new Map(plan.subjects.map(s=>[s.id,s])),groups=new Map(plan.groups.map(g=>[g.id,g]));
+  // A nested row needs room for its own connector captions too. Keep
+  // unrelated rows compact, including grids with independently sized tracks.
+  const rowGaps=new Map<string,number>();
+  if(open)for(const group of plan.groups){
+    if(group.direction!=='row'||group.grid)continue;
+    const columns=new Map(group.children.map((id,index)=>[id,index]));
+    for(const edge of plan.relations){
+      const from=columns.get(edge.from),to=columns.get(edge.to);
+      if(!edge.label || from===undefined || to===undefined || Math.abs(from-to)!==1)continue;
+      const needed=measure(edge.label,14,160).width+32;
+      rowGaps.set(group.id,Math.max(rowGaps.get(group.id)??gapX,needed));
+    }
+  }
   const memo=new Map<string,Size>(),mainSizes=new Map<string,Size>();
   const sideHeadings=new Set<string>();
   const owned=(id:string)=>plan.subjects.filter(s=>s.ownerId===id).map(s=>s.id);
@@ -62,8 +78,8 @@ export function layoutComposition(plan:CompositionPlan,measure:Measure):Composit
     if(header(group!).width>=sizes[0].width/2&&hasIncomingFan(group!))sideHeadings.add(id);
     const heading=header(group!);
     const grid=group!.grid?measureGrid(group!.grid,id=>memo.get(id)!,44,28):undefined;
-    const width=(grid?grid.width:row?sizes.reduce((n,s)=>n+s.width,0)+(sizes.length-1)*44:Math.max(...sizes.map(s=>s.width)))+pad*2+heading.gutter;
-    const contentHeight=grid?grid.height:row?Math.max(...sizes.map(s=>s.height)):sizes.reduce((n,s)=>n+s.height,0)+(sizes.length-1)*28;
+    const width=(grid?grid.width:row?sizes.reduce((n,s)=>n+s.width,0)+(sizes.length-1)*(rowGaps.get(id)??gapX):Math.max(...sizes.map(s=>s.width)))+pad*2+heading.gutter;
+    const contentHeight=grid?grid.height:row?Math.max(...sizes.map(s=>s.height)):sizes.reduce((n,s)=>n+s.height,0)+(sizes.length-1)*gapY;
     const height=(heading.gutter?Math.max(contentHeight,heading.height):contentHeight+heading.height)+pad*2;
     const title=heading.width+pad*2;
     const value={width:Math.max(width,title),height};memo.set(id,value);return value;
@@ -85,7 +101,7 @@ export function layoutComposition(plan:CompositionPlan,measure:Measure):Composit
     ids.forEach((id,index)=>{
       const size=sizes[index],wide=!row&&(groups.has(id)||subjects.get(id)?.presentation==='bar');
       const width=wide?box.width:size.width;
-      place(id,row?cursor:box.x+(box.width-width)/2,row?box.y:cursor,width);
+      place(id,row?cursor:box.x+(box.width-width)/2,row?box.y+(open&&ids===plan.roots?(box.height-size.height)/2:0):cursor,width);
       cursor+=(row?size.width:size.height)+gap+extra;
     });
   }
@@ -121,12 +137,19 @@ export function layoutComposition(plan:CompositionPlan,measure:Measure):Composit
     if(group.role==='scope'&&heading.note)result.notes.set(id,{x:x+18,y:y+12+(heading.title?heading.title.height+4:0),width:heading.note.width+2,height:heading.note.height});
     const headerHeight=heading.gutter?0:heading.height;
     placeChildren(group.children,group.direction,{x:x+pad+heading.gutter,y:y+pad+headerHeight,
-      width:width-pad*2-heading.gutter,height:size.height-pad*2-headerHeight},group.direction==='row'?44:28,group.grid);
+      width:width-pad*2-heading.gutter,height:size.height-pad*2-headerHeight},group.direction==='row'?(rowGaps.get(id)??gapX):gapY,group.grid);
   }
   const roots=plan.roots.map(measureTree),row=plan.direction==='row';
+  // Align adjacent peer scopes when the only difference is one subtitle.
+  if(open&&row&&!plan.grid){
+    const tallest=Math.max(...roots.map(s=>s.height));
+    roots.forEach((s,i)=>{
+      if(groups.has(plan.roots[i])&&tallest-s.height<32)s.height=tallest;
+    });
+  }
   const grid=plan.grid?measureGrid(plan.grid,id=>memo.get(id)!,44,28):undefined;
-  result.width=(grid?grid.width:row?roots.reduce((n,s)=>n+s.width,0)+(roots.length-1)*48:Math.max(...roots.map(s=>s.width)))+64;
-  result.height=(grid?grid.height:row?Math.max(...roots.map(s=>s.height)):roots.reduce((n,s)=>n+s.height,0)+(roots.length-1)*28)+110;
-  placeChildren(plan.roots,plan.direction,{x:32,y:82,width:result.width-64,height:result.height-110},row?48:28,plan.grid);
+  result.width=(grid?grid.width:row?roots.reduce((n,s)=>n+s.width,0)+(roots.length-1)*rootGap:Math.max(...roots.map(s=>s.width)))+64;
+  result.height=(grid?grid.height:row?Math.max(...roots.map(s=>s.height)):roots.reduce((n,s)=>n+s.height,0)+(roots.length-1)*gapY)+110;
+  placeChildren(plan.roots,plan.direction,{x:32,y:82,width:result.width-64,height:result.height-110},row?rootGap:gapY,plan.grid);
   return result;
 }

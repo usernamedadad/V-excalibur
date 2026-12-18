@@ -43,94 +43,79 @@ it('tokenizes whole code before splitting lines, preserving all characters, empt
   expect(codeSpans(source, 'unknown').map(line => line.map(s => s.text).join('')).join('\n')).toBe(source);
 });
 
-it('splits long tables into notes without cropping source and repeats table headings', () => {
-  const source = Array.from({ length: 80 }, (_, i) => `| 第${i}项 | ${i}.50 |`).join('\n');
-  const blocks = parseMarkdown('| 项目 | 金额 |\n|---|---|\n' + source);
-  const doc: CanvasDocument = { version: 1, name: 'table.md', format: 'markdown', hash: 'a'.repeat(64), source, blocks, warnings: [] };
+it('keeps one continuous table and preserves every row and the original header', () => {
+  const source = '| 项目 | 金额 |\n|---|---|\n' + Array.from({ length: 80 }, (_, i) => `| 第${i}项 | ${i}.50 |`).join('\n');
+  const doc: CanvasDocument = { version: 1, name: 'table.md', format: 'markdown', hash: 'a'.repeat(64), source, blocks: parseMarkdown(source), warnings: [] };
   const layout = layoutCanvasDocument(doc, measure, 'test');
-  expect(layout.pages).toBeGreaterThan(1);
-  const texts = layout.elements.filter(e => e.type === 'text').map(e => e.text);
-  for (let i = 0; i < 80; i++) expect(texts).toContain(`第${i}项`);
-  expect(texts.filter(t => t === '项目')).toHaveLength(layout.pages);
-  expect(wrapDocumentText('a 中文 abc\n\n尾部', 45, 19, measure).join('').replaceAll('\n', '')).toBe('a 中文 abc尾部');
+  const texts = layout.elements.filter(e => e.type === 'text');
+  expect(texts.filter(e => e.text === '项目')).toHaveLength(1);
+  const rows = texts.filter(e => /^第\d+项$/u.test(String(e.text)));
+  expect(rows.map(e => e.text)).toEqual(Array.from({ length: 80 }, (_, i) => `第${i}项`));
+  expect(rows.every((row, i) => !i || row.y > rows[i - 1].y)).toBe(true);
+  expect(wrapDocumentText('a 中文 abc\n\n尾部', 45, 19, measure).join('')).toBe('a 中文 abc尾部');
   expect(new Set(layout.elements.map(e => e.id)).size).toBe(layout.elements.length);
   expect(layout.elements.some(e => e.type === 'arrow')).toBe(false);
-  expect(layout.elements.filter(e => e.type === 'text').every(e => e.fontFamily === 5)).toBe(true);
+  expect(texts.every(e => e.fontFamily === 5)).toBe(true);
   expect(protectedStyleIds(layout.elements as never).size).toBe(layout.elements.length);
 });
 
-it('keeps the title and preserves the content and grouping of each hand-drawn note', () => {
-  const source = '# 学习笔记\n\n引言保留。\n\n## 属性\n\n名称与年龄。\n\n## 方法\n\n```python\ndef study():\n    return 42\n```\n\n## 练习\n\n- 写一个类\n- 创建对象';
+it('keeps every chapter and very long paragraphs in source order on a single reading axis', () => {
+  const long = '本轮结论：校验失败应保留原文件。'.repeat(110);
+  const source = `# 学习笔记\n\n引言保留。\n\n## 属性\n\n名称与年龄。\n\n## 方法\n\n${long}\n\n## 练习\n\n- 写一个类\n- 创建对象`;
   const doc: CanvasDocument = { version: 1, name: 'notes.md', format: 'markdown', hash: 'b'.repeat(64), source, blocks: parseMarkdown(source), warnings: [] };
-  const layout = layoutCanvasDocument(doc, measure, 'notes');
-  const notes = layout.elements.filter(e => Boolean((e.customData as Record<string, unknown>)?.documentNote));
-  expect(notes).toHaveLength(3);
-  expect((notes[0].customData as Record<string, unknown>).documentSource).toEqual(doc);
-  expect(notes.map(note => note.backgroundColor)).toEqual(['#f0f5ff', '#fff7df', '#edf7f1']);
-  for (const note of notes) {
-    const [group] = note.groupIds as string[];
-    const texts = layout.elements.filter(e => e.type === 'text' && (e.groupIds as string[]).includes(group));
-    expect(texts.length).toBeGreaterThan(1);
-    for (const entry of texts) {
-      const lines = String(entry.text).split('\n');
-      const width = Math.max(...lines.map(line => measure(line, Number(entry.fontSize))));
-      expect(entry.x).toBeGreaterThanOrEqual(note.x);
-      expect(entry.y).toBeGreaterThanOrEqual(note.y);
-      expect(entry.x + width).toBeLessThanOrEqual(note.x + Number(note.width));
-      expect(entry.y + lines.length * Number(entry.fontSize) * Number(entry.lineHeight)).toBeLessThanOrEqual(note.y + Number(note.height));
-    }
-  }
-  expect(layout.elements.filter(e => e.text === '学习笔记')).toHaveLength(1);
-  expect(layout.elements.filter(e => e.text === 'notes.md')).toHaveLength(1);
-  expect(layout.elements.every(e => e.type !== 'arrow')).toBe(true);
+  const { elements } = layoutCanvasDocument(doc, measure, 'notes');
+  const blocks = elements.filter(e => e.type === 'text' &&
+    (e.customData as { documentCanvas?: { blockId?: string } })?.documentCanvas?.blockId);
+  expect(blocks.map(e => String(e.text).replaceAll('\n', ''))).toEqual([
+    '学习笔记', '引言保留。', '属性', '名称与年龄。', '方法', long, '练习', '• 写一个类', '• 创建对象',
+  ]);
+  expect(blocks.every((item, i) => !i || (item.x === blocks[i - 1].x && item.y > blocks[i - 1].y))).toBe(true);
+  const anchors = elements.filter(e => Boolean((e.customData as Record<string, unknown>)?.documentNote));
+  expect(anchors).toHaveLength(1);
+  expect((anchors[0].customData as Record<string, unknown>).documentSource).toEqual(doc);
+  expect(elements.filter(e => e.text === 'notes.md')).toHaveLength(1);
 });
 
-it('starts the third card below the shorter column instead of waiting for a taller card', () => {
-  const source = [
-    '# 上传交付', '', '交付说明。', '', '## 状态', '',
-    '| 状态 | 操作 |', '|---|---|', '| 失败 | 重试 |', '',
-    '## 校验', '', '```typescript', ...Array.from({ length: 11 }, (_, i) => `const limit${i} = 4;`), '```', '',
-    '## 核对', '', '- 验证重试', '',
-  ].join('\n');
-  const doc: CanvasDocument = { version: 1, name: 'handoff.md', format: 'markdown', hash: 'e'.repeat(64), source, blocks: parseMarkdown(source), warnings: [] };
-  const layout = layoutCanvasDocument(doc, measure, 'handoff');
-  const panels = layout.elements.filter(element => (element.customData as { documentNote?: unknown })?.documentNote);
-  expect(panels).toHaveLength(3);
-  const [reference, implementation, checklist] = panels;
-  expect(reference.y).toBe(implementation.y);
-  expect(implementation.x).toBeGreaterThan(reference.x + Number(reference.width));
-  expect(checklist.x).toBe(reference.x);
-  expect(checklist.y).toBeGreaterThan(reference.y + Number(reference.height));
-  expect(checklist.y).toBeLessThan(implementation.y + Number(implementation.height));
-  expect(layout.height).toBe(Math.max(...panels.map(panel => panel.y + Number(panel.height))));
-  ['状态', '校验', '核对'].forEach((title, index) => {
-    const heading = layout.elements.find(element => element.text === title)!;
-    expect(heading.groupIds).toContain((panels[index].groupIds as string[])[0]);
-  });
-  expect(documentViewport(layout.elements)).toContain(reference);
-  expect(documentViewport(layout.elements)).toContain(implementation);
-  expect(documentViewport(layout.elements)).not.toContain(checklist);
+it('keeps wide table and code widths local and wraps exceptional code without losing characters', () => {
+  const longCode = `const payload = "${'abcdefghijklmnopqrstuvwxyz'.repeat(17)}";`;
+  const paragraph = 'A readable line remains the same when wide blocks follow it. '.repeat(4).trim();
+  const header = Array.from({ length: 13 }, (_, i) => `字段${i}`);
+  const row = Array.from({ length: 13 }, (_, i) => `值${i}`);
+  const common = `# 测试文档\n\n${paragraph}`;
+  const source = [common, '', '```javascript', longCode, '```', '',
+    `|${header.join('|')}|`, `|${header.map(() => '---').join('|')}|`, `|${row.join('|')}|`].join('\n');
+  const doc: CanvasDocument = { version: 1, name: 'wide.md', format: 'markdown', hash: 'e'.repeat(64), source, blocks: parseMarkdown(source), warnings: [] };
+  const blocks = layoutCanvasDocument(doc, measure, 'wide');
+  const baseline = layoutCanvasDocument({ ...doc, source: common, blocks: parseMarkdown(common) }, measure, 'wide');
+  const getText = (elements: typeof blocks.elements, kind: string) => elements.filter(e => e.type === 'text' &&
+    (e.customData as { documentCanvas: { kind?: string } }).documentCanvas.kind === kind);
+  expect(getText(blocks.elements, 'paragraph')).toEqual(getText(baseline.elements, 'paragraph'));
+  expect(documentViewport(blocks.elements)).toEqual(documentViewport(baseline.elements).map(e =>
+    ({ ...e, customData: { ...(e.customData as Record<string, unknown>), documentSource: doc } })));
+  const code = getText(blocks.elements, 'code');
+  expect(code.map(e => e.text).join('')).toBe(longCode);
+  expect(new Set(code.map(e => e.y)).size).toBeGreaterThan(1);
+  const lastCell = getText(blocks.elements, 'table').at(-1)!;
+  expect(lastCell.text).toBe('值12');
+  expect(lastCell.x).toBeGreaterThan(blocks.bodyWidth);
 });
 
-it('allocates more width to the longer table column and prevents overlap between continuation cards', () => {
-  const label = '状态';
-  const second = '说明';
-  const third = '用户可以做什么';
+it('gives longer table cells more room and keeps each cell editable without moving the next row upward', () => {
   const detail = '网络中断时保留原文件和当前进度，并允许用户使用同一个入口再次尝试';
-  const source = `| ${label} | ${second} | ${third} |\n|---|---|---|\n`
+  const source = '| 状态 | 说明 | 用户可以做什么 |\n|---|---|---|\n'
     + Array.from({ length: 75 }, () => `| 等待 | 说明 | ${detail} |`).join('\n');
   const doc: CanvasDocument = { version: 1, name: 'table.md', format: 'markdown', hash: 'c'.repeat(64), source, blocks: parseMarkdown(source), warnings: [] };
   const layout = layoutCanvasDocument(doc, measure, 'table');
-  const papers = layout.elements.filter(e => Boolean((e.customData as Record<string, unknown>)?.documentNote));
-  expect(papers.length).toBeGreaterThan(1);
-  for (const paper of papers) {
-    const following = papers.find(other => other.x === paper.x && other.y > paper.y);
-    if (following) expect(following.y).toBeGreaterThan(paper.y + Number(paper.height));
-  }
-  const columns = [label, second, third].map(value => layout.elements.find(e => e.text === value)!.x);
-  const thirdWidth = layout.pageWidth - columns[2] - (columns[0] - 24);
-  expect(thirdWidth).toBeGreaterThan(columns[1] - columns[0]);
+  const columns = ['状态', '说明', '用户可以做什么'].map(value => layout.elements.find(e => e.text === value)!);
+  const cells = columns.map(column => layout.elements.find(e => e.type === 'rectangle' &&
+    (e.groupIds as string[])[0] === (column.groupIds as string[])[0])!);
+  expect(Number(cells[2].width)).toBeGreaterThan(Number(cells[0].width));
+  const detailRows = layout.elements.filter(e => String(e.text).replaceAll('\n', '') === detail);
+  expect(detailRows).toHaveLength(75);
+  expect(detailRows.every((row, i) => !i || row.y - detailRows[i - 1].y >= 43)).toBe(true);
 });
+
+
 
 it('wraps a long file name to the same width as the document', () => {
   const source = '# 文档';
@@ -140,7 +125,7 @@ it('wraps a long file name to the same width as the document', () => {
   const file = layout.elements.find(e => e.type === 'text' && String(e.text).replaceAll('\n', '') === name)!;
   const lines = String(file.text).split('\n');
   expect(lines.length).toBeGreaterThan(1);
-  expect(lines.every(line => file.x + measure(line, Number(file.fontSize)) < layout.pageWidth)).toBe(true);
+  expect(lines.every(line => file.x + measure(line, Number(file.fontSize)) <= layout.bodyWidth)).toBe(true);
 });
 
 it('preserves the source while keeping Chinese closing punctuation with the preceding text', () => {
@@ -173,6 +158,12 @@ it('opens the title and first note row while retaining old sheet and ordinary ca
     customData: { ...left.customData, documentNote: { index: 0, layout: 'document' } } };
   expect(documentViewport([continuous, next])).toEqual([{ ...continuous, height: 760 }]);
   expect(continuous.height).toBe(1200);
+  const reading = { ...left, x: 8, y: 62, width: 95, height: 9, angle: 0,
+    customData: { ...left.customData, documentNote: { layout: 'reading', viewport: { dx: -12, dy: -68, width: 712, height: 592 } } } };
+  expect(documentViewport([reading, { ...next, width: 2300 }])).toEqual(
+    [{ ...reading, x: -4, y: -6, width: 712, height: 592 }],
+  );
+  expect(reading).toMatchObject({ x: 8, y: 62, width: 95, height: 9 });
 });
 
 it('selects layout by explicit attachment choice or intent, leaves diagrams alone, and rejects mixed tasks', () => {

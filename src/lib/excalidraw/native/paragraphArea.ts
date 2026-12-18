@@ -23,6 +23,19 @@ export function paragraphArea(text: SceneElement, scene: SceneElement[], changes
   if (!owner) return;
   const padding = Math.min(20, Math.max(8, Number(text.x) - Number(owner.x)));
   const width = Number(owner.x) + Number(owner.width) - padding - Number(text.x);
-  const height = Number(owner.y) + Number(owner.height) - padding - Number(text.y);
-  return width > 20 && height >= lineHeight * 2 ? { width, height } : undefined;
+  const height = Number(owner.y) + Number(owner.height) - (explicit.includes(owner)?8:padding) - Number(text.y);
+  if(width<=20 || height<lineHeight*2)return;
+  // A caption may reclaim unused space above it inside an explicit panel.
+  // Never displace the illustration, its neighbours, or an unowned label.
+  let slack=0;
+  if(explicit.includes(owner)){
+    const children=new Set(declared.get(owner.id)?.children);
+    const obstacles=scene.filter(e=>children.has(e.id)&&e.id!==text.id&&!e.isDeleted
+      && Number(e.x)<Number(text.x)+width && Number(e.x)+Number(e.width)>Number(text.x));
+    if(obstacles.every(e=>!e.angle && Number(e.y)+Number(e.height)<=Number(text.y))){
+      const floor=Math.max(Number(owner.y)+padding,...obstacles.map(e=>Number(e.y)+Number(e.height)+6));
+      slack=Math.max(0,Number(text.y)-floor);
+    }
+  }
+  return {width,height,slack};
 }

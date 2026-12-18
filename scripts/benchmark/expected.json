@@ -1,0 +1,7 @@
+{
+  "checkout": { "edges": 9 },
+  "events": { "edges": 6 },
+  "shop": { "edges": 13 },
+  "rename": { "edges": 0, "edit": ["step1"] },
+  "restyle": { "edges": 6, "edit": ["svc-inv", "title"] }
+}

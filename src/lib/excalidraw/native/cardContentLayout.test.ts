@@ -106,3 +106,68 @@ it('reserves readable text width for a narrow icon-left card instead of failing 
   expect(Number(after.find(e => e.id === 'a__card_body')!.width)).toBeGreaterThanOrEqual(64);
   expect(after.find(e => e.id === 'a__card_body')!.originalText).toBe(raw.cardContent.body);
 });
+
+it('separates coincident stock marks on replay and keeps their individual strokes and authored offsets',()=>{
+  const artwork=[0,1].map(i=>({type:'library',libraryItemId:'brand-'+i,width:80,height:50,x:0,y:0}));
+  const draw=()=>{
+    const d=expandSkeleton({...card('a',''),cardContent:{title:'Stack',artwork}}) as NativeSkeleton[];
+    const original=scene(d);
+    const anchor=original[1];
+    original.push({...anchor,id:'part',type:'rectangle',customData:{autoFlowLibrary:{instanceId:anchor.id}}});
+    const rendered=layoutCardContents(original,d,measureText,bounds);
+    const [a,b]=rendered.slice(1,3);
+    expect(bounds(rendered.at(-1)!)).toEqual(bounds(a));
+    expect(layoutCardContents(rendered,d,measureText,bounds)).toEqual(rendered);
+    return Number(b.x)-Number(a.x)-Number(a.width);
+  };
+  expect(draw()).toBeGreaterThan(0);
+  artwork[1].x=25;
+  expect(draw()).toBeLessThan(0);
+});
+
+it('aligns title/body baselines for illustrated cards in one declared column without changing boxes or icons',()=>{
+  const authored = (id: string, y: number, title: string, body: string, x = 40) => {
+    const initial = card(id,body,236);
+    return expandSkeleton({...initial,x,y,height:138,
+      cardContent:{...initial.cardContent,layout:'icon-left',title,footer:undefined}});
+  };
+  const d = [
+    {id:'scope',type:'rectangle',x:20,y:40,width:276,height:480,children:['a','b']},
+    ...authored('a',90,'Short','Short'),
+    ...authored('b',290,'Longer name','And a longer explanation'),
+    ...authored('c',490,'Other lane','Not a child'),
+  ] as NativeSkeleton[];
+  const raw=scene(d);
+  const unrelated=d.map(e=>e.id==='scope'?{...e,children:undefined}:e);
+  const before=layoutCardContents(raw,unrelated,measureText,bounds), after=layoutCardContents(raw,d,measureText,bounds);
+  const get=(id:string, values=after)=>values.find(e=>e.id===id)!;
+  const top=(id:string,part:string,values=after)=>Number(get(id+'__card_'+part,values).y)-Number(get(id,values).y);
+  expect(top('a','title',before)).not.toBe(top('b','title',before));
+  expect(top('a','title')).toBe(top('b','title'));
+  expect(top('a','body')).toBe(top('b','body'));
+  for(const id of ['a','b','a__card_art0','b__card_art0','c','c__card_title','c__card_body'])
+    expect(get(id)).toEqual(get(id,before));
+  for(const id of ['a','b']) {
+    expect(top(id,'title')).toBeGreaterThanOrEqual(18);
+    const body=get(id+'__card_body');
+    expect(Number(body.y)+Number(body.height)).toBeLessThanOrEqual(Number(get(id).y)+Number(get(id).height)-18);
+  }
+});
+
+it('does not coerce text-only or differently sized cards to match a related illustration',()=>{
+  const shape = (id:string, x:number, y:number, width:number, illustrated:boolean) => {
+    const d=card(id,'A description',width);
+    return expandSkeleton({...d,x,y,height:100,
+      cardContent:{...d.cardContent,layout:illustrated?'icon-left':'text',
+        artwork:illustrated?d.cardContent.artwork:[],footer:undefined}});
+  };
+  const make=(otherIllustrated:boolean,width:number)=> [
+    {id:'scope',type:'rectangle',x:20,y:30,width:280,height:420,children:['a','b']},
+    ...shape('a',40,90,236,true),...shape('b',40,270,width,otherIllustrated),
+  ] as NativeSkeleton[];
+  for (const d of [make(false,236),make(true,210)]) {
+    const raw=scene(d);
+    const unrelated=d.map(e=>e.id==='scope'?{...e,children:undefined}:e);
+    expect(layoutCardContents(raw,d,measureText,bounds)).toEqual(layoutCardContents(raw,unrelated,measureText,bounds));
+  }
+});

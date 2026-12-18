@@ -7,7 +7,7 @@ import { libraryInstanceSource } from './visibleArtwork';
 import { withoutCatalogCaptions } from './catalogCaptions';
 import { catalogItems } from './catalog';
 import { materialPolicy } from './curation';
-import {prepareBuiltinItem} from './builtinSelection';
+import {builtinDefinition,prepareBuiltinItem} from './builtinSelection';
 import {archivedBuiltin} from './load';
 export interface LibraryPlacement extends MaterialStyle {id:string;libraryItemId?:string;x:number;y:number;width?:number;height?:number;groupIds?:string[];frameId?:string|null;opacity?:number}
 export function expandLibraryElements(placement:LibraryPlacement,elements:readonly ExcalidrawElement[],bounds:LibraryBounds) {
@@ -32,7 +32,11 @@ export function expandLibraryElements(placement:LibraryPlacement,elements:readon
     if(e.type==="text")value.fontSize=e.fontSize*scale;
     if("points" in e)value.points=e.points.map(([a,b])=>[a*scale,b*scale]);
     if("containerId" in e)value.containerId=e.containerId?idMap.get(e.containerId)||null:null;
-    value.boundElements=e.boundElements?.map(b=>({...b,id:idMap.get(b.id)!})).filter(b=>b.id)||null;
+    // Legacy SDK fallback rehydrates boundElementIds on every reopen.
+    // Only references within this instance may survive cloning.
+    const legacy = Array.isArray(value.boundElementIds) ? value.boundElementIds : [];
+    delete value.boundElementIds;
+    value.boundElements=(e.boundElements ?? legacy.map(id => ({id, type: 'arrow'})))?.map(b=>({...b,id:idMap.get(b.id)!})).filter(b=>b.id)||null;
     for(const key of ["startBinding","endBinding"] as const) {
       if(!(key in e))continue;
       const binding=value[key] as {elementId:string;gap?:number}|null|undefined;
@@ -47,7 +51,7 @@ export function expandLibraryElements(placement:LibraryPlacement,elements:readon
     customData:{autoFlowLibrary:{instanceId:p.id,libraryItemId:p.libraryItemId}},frameId:p.frameId||null};
   return harmonizeLibraryParts([anchor,...parts], elements as unknown as Record<string, unknown>[], p.libraryItemId || '', p);
 }
-export async function instantiateLibrary(p:LibraryPlacement, options?:{businessCaption?:boolean}):Promise<SceneElement[]> {
+export async function instantiateLibrary(p:LibraryPlacement, options?:{businessCaption?:boolean; captionText?:string; iconSlot?:number}):Promise<SceneElement[]> {
   const id=p.libraryItemId||"";
   const source=await workspace.libraryItems.get(id)||await archivedBuiltin(id);
   if(!source||!Array.isArray(source.elements)||!source.elements.length)throw new Error("素材不存在或已删除");
@@ -56,10 +60,54 @@ export async function instantiateLibrary(p:LibraryPlacement, options?:{businessC
   const aliases=(source as {aliases?:unknown}).aliases;
   const names=[catalogItems.get(source.id)?.name,source.name,...(Array.isArray(aliases)?aliases:[]),
     ...(materialPolicy(source.id)?.captionNames||[])].filter((name):name is string=>typeof name==='string');
-  const prepared=options?.businessCaption&&!catalogItems.has(source.id) ? withoutCatalogCaptions(original,names) : original;
-  const elements=libraryInstanceSource(prepared) as unknown as ExcalidrawElement[];
+  const replacement = options?.captionText?.trim().toLowerCase();
+  const repeatedName = replacement && names.some(name => name.toLowerCase().trim() === replacement);
+  const prepared=options?.businessCaption && (repeatedName || !builtinDefinition(id)?.preserveWordmark)
+    ? withoutCatalogCaptions(original,names) : original;
+  // Small, hatched swatches create moiré at diagram scale. Keep the pack's
+  // hue on the outline and use a translucent wash on cloned icon backplates.
+  const badge = prepared.some(part=>part.type==='ellipse' && ['hachure','cross-hatch'].includes(String(part.fillStyle)) &&
+    /^#(?:[0-4][0-9a-f]){3}$/i.test(String(part.backgroundColor)));
+  const art = prepared.map(part => {
+    if (!catalogItems.has(id) || Number(p.width) > 112) return part;
+    // High-frequency hatching on a dark badge obscures its white glyph.
+    // Preserve color and use a clean silhouette for small built-in marks.
+    if (badge && part.type==='line' && /^#(?:fff|ffff|ffffff|ffffffff)$/i.test(String(part.backgroundColor))) {
+      return {...part,roughness:0,strokeWidth:0.6};
+    }
+    if (badge && part.type === 'ellipse' && /^#(?:[0-4][0-9a-f]){3}$/i.test(String(part.backgroundColor))) {
+      return {...part,fillStyle:'solid',roughness:0};
+    }
+    if (part.type !== 'rectangle' || part.fillStyle !== 'cross-hatch' || !/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(String(part.backgroundColor))) return part;
+    const hue = String(part.backgroundColor).slice(0, 7);
+    return { ...part, fillStyle: 'solid', backgroundColor: hue + '20', strokeColor: hue, strokeWidth: 1 };
+  });
+  const elements=libraryInstanceSource(art) as unknown as ExcalidrawElement[];
   const bounds=measuredLibraryBounds(elements,getCommonBounds);
-  return restoreElements(expandLibraryElements(p,elements,bounds) as unknown as ExcalidrawElement[],null) as unknown as SceneElement[];
+  // A square slot is measured from the parent card. Equal height alone
+  // overweights wide, solid logos and shrinks thin outline marks.
+  const slot = options?.iconSlot;
+  const normalize = slot && catalogItems.has(id) && !p.strokeWidth && p.width && p.height;
+  const originalSlot = p;
+  if (normalize && slot) {
+    const filled = art.some(e=>e.backgroundColor && !['transparent','#fff','#ffffff','none'].includes(String(e.backgroundColor).toLowerCase())
+      && Number(e.width)*Number(e.height) > (bounds[2]-bounds[0])*(bounds[3]-bounds[1])*.14);
+    const ratio = (bounds[2]-bounds[0])/(bounds[3]-bounds[1]);
+    const side = Math.min(Math.max(p.width!,p.height!),slot * (filled && ratio > .85 ? .86 : 1));
+    p = {...p, x:p.x+(p.width!-side)/2, y:p.y+(p.height!-side)/2, width:side, height:side};
+  }
+  const parts = expandLibraryElements(p,elements,bounds);
+  if (normalize && slot) {
+    // Keep the authored anchor height so rows and caption baselines
+    // do not shift when dense artwork is optically inset.
+    const width = Math.max(originalSlot.width!,p.width!);
+    const height = Math.max(originalSlot.height!,p.height!);
+    Object.assign(parts[0],{width,height,x:p.x+(p.width!-width)/2,y:p.y+(p.height!-height)/2});
+    for (const part of parts.slice(1)) {
+      if (part.type !== 'text' && Number(part.strokeWidth) > slot/32) part.strokeWidth = slot/32;
+    }
+  }
+  return restoreElements(parts as unknown as ExcalidrawElement[],null) as unknown as SceneElement[];
 }
 export function libraryInstanceId(element:SceneElement):string|undefined {
   const data=element.customData as {autoFlowLibrary?:{instanceId?:string}}|undefined;

@@ -1,0 +1,47 @@
+{
+  "prompt": "只把备货改为打包，保留其他内容和位置。",
+  "elements": [
+    {
+      "type": "text",
+      "id": "step0",
+      "text": "下单",
+      "originalText": "下单",
+      "x": 0,
+      "y": 100,
+      "width": 48,
+      "height": 30,
+      "fontSize": 24,
+      "fontFamily": 5,
+      "lineHeight": 1.25
+    },
+    {
+      "type": "text",
+      "id": "step1",
+      "text": "备货",
+      "originalText": "备货",
+      "x": 180,
+      "y": 100,
+      "width": 48,
+      "height": 30,
+      "fontSize": 24,
+      "fontFamily": 5,
+      "lineHeight": 1.25
+    },
+    {
+      "type": "text",
+      "id": "step2",
+      "text": "发货",
+      "originalText": "发货",
+      "x": 360,
+      "y": 100,
+      "width": 48,
+      "height": 30,
+      "fontSize": 24,
+      "fontFamily": 5,
+      "lineHeight": 1.25
+    }
+  ],
+  "selectedIds": [
+    "step1"
+  ]
+}

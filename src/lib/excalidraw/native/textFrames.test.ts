@@ -46,3 +46,14 @@ it('uses a clear subject group or a compact enclosing box without wrapping unrel
   expect(fitNativeTextFrames([{ ...paragraph, groupIds: [] }, { ...card, groupIds: [] }], [source], measure)[0].width).toBe(140);
   expect(fitNativeTextFrames([{ ...paragraph, x: 300 }, card], [source], measure)[0].width).toBe(800);
 });
+
+it('reclaims clear space above a caption only inside its explicit panel',()=>{
+  const panel={id:'panel',type:'rectangle' as const,x:0,y:0,width:160,height:150,children:['diagram','paragraph']};
+  const diagram={id:'diagram',type:'rectangle' as const,x:20,y:10,width:90,height:48};
+  const caption={...text,y:90};
+  const declarations=[panel,diagram,{...source,y:90,height:52}];
+  const measure=()=>({...wrapped,height:75});
+  const [result]=fitNativeTextFrames([caption,panel,diagram],declarations,measure);
+  expect(result).toMatchObject({y:67,height:75,width:120});
+  expect(fitNativeTextFrames([caption,panel,{...diagram,height:75}],declarations,measure)[0]).toBe(caption);
+});

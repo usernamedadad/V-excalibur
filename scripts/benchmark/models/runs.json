@@ -1,0 +1,301 @@
+[
+  {
+    "name": "river",
+    "modelId": "qwen4-max",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000,
+      36000
+    ],
+    "complete": true,
+    "calls": [
+      200,
+      200
+    ],
+    "firstShapeMs": 104738,
+    "elapsedMs": 126269,
+    "records": 61,
+    "source": "https://github.com/ford-at-home/james-river-dashboard/issues/184",
+    "promptSHA256": "d098bdfa2980516bf4418cb4b87375a5547498a3c68685a1aa5904c3983b6b47",
+    "promptMode": "general"
+  },
+  {
+    "name": "river",
+    "modelId": "deepseek-v4.1-flash-1214",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000
+    ],
+    "failure": {
+      "stage": "stream",
+      "code": "模型在思考阶段已达到服务端输出预算"
+    },
+    "complete": false,
+    "calls": [
+      200
+    ],
+    "elapsedMs": 162105,
+    "records": 0,
+    "source": "https://github.com/ford-at-home/james-river-dashboard/issues/184",
+    "promptSHA256": "d098bdfa2980516bf4418cb4b87375a5547498a3c68685a1aa5904c3983b6b47",
+    "promptMode": "general"
+  },
+  {
+    "name": "listys",
+    "modelId": "qwen4-max",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000,
+      36000
+    ],
+    "complete": true,
+    "calls": [
+      200,
+      200
+    ],
+    "firstShapeMs": 48362,
+    "elapsedMs": 67188,
+    "records": 42,
+    "source": "https://github.com/ljaviertovar/listys-web-app/issues/130",
+    "promptSHA256": "27f124272725c544bb812389563af9a4914c2a3b6c310b043054646a83d30228",
+    "promptMode": "general"
+  },
+  {
+    "name": "listys",
+    "modelId": "deepseek-v4.1-flash-1214",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000
+    ],
+    "complete": true,
+    "calls": [
+      200
+    ],
+    "firstShapeMs": 86815,
+    "elapsedMs": 94208,
+    "records": 48,
+    "source": "https://github.com/ljaviertovar/listys-web-app/issues/130",
+    "promptSHA256": "27f124272725c544bb812389563af9a4914c2a3b6c310b043054646a83d30228",
+    "promptMode": "general"
+  },
+  {
+    "name": "forge",
+    "modelId": "qwen4-max",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000
+    ],
+    "complete": false,
+    "calls": [
+      200
+    ],
+    "firstShapeMs": 217762,
+    "elapsedMs": 240007,
+    "records": 48,
+    "source": "https://github.com/ronaldarroyowatson/CourseForge/issues/9",
+    "promptSHA256": "8920a7ddc0169be38c0bf8765894c39ac25af24261006937e0792d001a66b137",
+    "promptMode": "general"
+  },
+  {
+    "name": "forge",
+    "modelId": "deepseek-v4.1-flash-1214",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000
+    ],
+    "failure": {
+      "stage": "stream",
+      "code": "模型输出"
+    },
+    "complete": false,
+    "calls": [
+      200
+    ],
+    "firstShapeMs": 139713,
+    "elapsedMs": 143293,
+    "records": 26,
+    "source": "https://github.com/ronaldarroyowatson/CourseForge/issues/9",
+    "promptSHA256": "8920a7ddc0169be38c0bf8765894c39ac25af24261006937e0792d001a66b137",
+    "promptMode": "general"
+  },
+  {
+    "name": "resort",
+    "modelId": "qwen4-max",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000,
+      36000
+    ],
+    "complete": true,
+    "calls": [
+      200,
+      200
+    ],
+    "firstShapeMs": 54301,
+    "elapsedMs": 76335,
+    "records": 46,
+    "source": "https://github.com/alexeve05/Unspoken_Cues_Capstone/issues/11",
+    "promptSHA256": "c27ab842d88029129b4a4c697ec889e0f696a9c48acedf14fb8cbad6faa366a6",
+    "promptMode": "general"
+  },
+  {
+    "name": "resort",
+    "modelId": "deepseek-v4.1-flash-1214",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000,
+      36000
+    ],
+    "failure": {
+      "stage": "stream",
+      "code": "模型输出"
+    },
+    "complete": false,
+    "calls": [
+      200,
+      200
+    ],
+    "firstShapeMs": 109230,
+    "elapsedMs": 125866,
+    "records": 71,
+    "source": "https://github.com/alexeve05/Unspoken_Cues_Capstone/issues/11",
+    "promptSHA256": "c27ab842d88029129b4a4c697ec889e0f696a9c48acedf14fb8cbad6faa366a6",
+    "promptMode": "general"
+  },
+  {
+    "name": "claims",
+    "modelId": "qwen4-max",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000,
+      36000
+    ],
+    "complete": true,
+    "calls": [
+      200,
+      200
+    ],
+    "firstShapeMs": 81696,
+    "elapsedMs": 111937,
+    "records": 85,
+    "source": "https://github.com/new-world-coder/claim-center/issues/6",
+    "promptSHA256": "50106c0f049eb1a12d8aea4f4caa234a56c7310b219c74049ba1e35f881af2fd",
+    "promptMode": "general"
+  },
+  {
+    "name": "claims",
+    "modelId": "deepseek-v4.1-flash-1214",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000
+    ],
+    "complete": true,
+    "calls": [
+      200
+    ],
+    "firstShapeMs": 84326,
+    "elapsedMs": 94192,
+    "records": 86,
+    "source": "https://github.com/new-world-coder/claim-center/issues/6",
+    "promptSHA256": "50106c0f049eb1a12d8aea4f4caa234a56c7310b219c74049ba1e35f881af2fd",
+    "promptMode": "general"
+  },
+  {
+    "name": "cloud",
+    "modelId": "qwen4-max",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000,
+      36000
+    ],
+    "complete": true,
+    "calls": [
+      200,
+      200
+    ],
+    "firstShapeMs": 37763,
+    "elapsedMs": 51436,
+    "records": 32,
+    "source": "https://github.com/kerfaiyass54/personal-blog/issues/40",
+    "promptSHA256": "99d2b60d6dfc8352b7546ccef1614638372bbd1903663e996087b6541cbf111a",
+    "promptMode": "compact"
+  },
+  {
+    "name": "cloud",
+    "modelId": "deepseek-v4.1-flash-1214",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000,
+      36000,
+      36000
+    ],
+    "complete": true,
+    "calls": [
+      200,
+      200,
+      200
+    ],
+    "firstShapeMs": 64758,
+    "elapsedMs": 64760,
+    "records": 49,
+    "source": "https://github.com/kerfaiyass54/personal-blog/issues/40",
+    "promptSHA256": "99d2b60d6dfc8352b7546ccef1614638372bbd1903663e996087b6541cbf111a",
+    "promptMode": "compact"
+  },
+  {
+    "name": "estate",
+    "modelId": "qwen4-max",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000,
+      36000
+    ],
+    "complete": true,
+    "calls": [
+      200,
+      200
+    ],
+    "firstShapeMs": 45228,
+    "elapsedMs": 57976,
+    "records": 31,
+    "source": "https://github.com/AlbertZubovic/estatecore/issues/13",
+    "promptSHA256": "3e92ab5c411763631e187ad4ff981af697bcca73987e040f4204821a5187ef5a",
+    "promptMode": "compact"
+  },
+  {
+    "name": "estate",
+    "modelId": "deepseek-v4.1-flash-1214",
+    "low": true,
+    "shared": true,
+    "limits": [
+      36000,
+      36000,
+      36000
+    ],
+    "complete": true,
+    "calls": [
+      200,
+      200,
+      200
+    ],
+    "firstShapeMs": 2892,
+    "elapsedMs": 27376,
+    "records": 52,
+    "source": "https://github.com/AlbertZubovic/estatecore/issues/13",
+    "promptSHA256": "3e92ab5c411763631e187ad4ff981af697bcca73987e040f4204821a5187ef5a",
+    "promptMode": "compact"
+  }
+]

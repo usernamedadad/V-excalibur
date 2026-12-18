@@ -1,0 +1,11 @@
+{
+  "name": "weather",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200
+  ],
+  "firstShapeMs": 8019,
+  "elapsedMs": 14472,
+  "records": 15
+}

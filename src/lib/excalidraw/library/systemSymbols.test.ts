@@ -12,7 +12,7 @@ it('offers licensed native symbols with exact semantic identities and bounded ed
   expect(browseCategory(item.libraryItemId)).toBe(item.libraryItemId==='lib-system-symbols-10'?'oci':'architecture');
   expect(builtinDefinition(item.libraryItemId)?.appearance).toBeTruthy();
  }
- expect(pack.libraryItems).toHaveLength(11);
+ expect(pack.libraryItems).toHaveLength(98);
  for(const item of pack.libraryItems)for(const element of item.elements){
   expect(['line','rectangle','ellipse']).toContain(element.type);
   expect([element.x,element.y,element.width,element.height].every(Number.isFinite)).toBe(true);

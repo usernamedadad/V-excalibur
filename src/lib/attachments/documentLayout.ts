@@ -18,7 +18,7 @@ export async function executeDocumentLayout(items: PendingAttachment[], signal: 
   }
   const { compileCanvasDocuments } = await import('../documentCanvas/compile');
   observe('measuring');
-  const { scene, pages } = await compileCanvasDocuments(documents, signal);
+  const { scene } = await compileCanvasDocuments(documents, signal);
   signal.throwIfAborted();
   const name = documents[0].name.replace(/\.[^.]+$/, '');
   const project = await createProject({ name, lastMode: 'excalidraw' }, { signal });
@@ -28,7 +28,7 @@ export async function executeDocumentLayout(items: PendingAttachment[], signal: 
     await updateProject(project.id, { excalidrawSource: 'native', excalidrawStyle: 'original', excalidrawCorners: 'original',
       activeProjection: 'excalidraw', excalidrawData: scene, documentCanvas: documents, startNewDraft: true,
       messages: [{ role: 'user', content: `原文手绘排版：${documents.map(doc => doc.name).join('、')}` },
-        { role: 'assistant', content: `文档已排成 ${pages} 个手绘分区。标题、正文、代码和表格可在画布上编辑。${warnings.length ? '\n' + warnings.join('\n') : ''}` }],
+        { role: 'assistant', content: `已按原文顺序排成手绘稿。标题、正文、代码和表格可在画布上编辑。${warnings.length ? '\n' + warnings.join('\n') : ''}` }],
     }, { signal });
     observe('saved');
     return `/canvas/excalidraw?project=${encodeURIComponent(project.id)}`;

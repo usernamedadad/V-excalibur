@@ -1,0 +1,13 @@
+{
+  "name": "vod",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200,
+    200,
+    200
+  ],
+  "firstShapeMs": 71177,
+  "elapsedMs": 106086,
+  "records": 65
+}

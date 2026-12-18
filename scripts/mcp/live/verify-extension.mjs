@@ -1,0 +1,51 @@
+import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
+import {chromium} from 'playwright-core';
+import {strict as assert} from 'node:assert';
+const c=new Client({name:'native-follow-up-e2e',version:'1'});
+await c.connect(new StdioClientTransport({command:process.execPath,args:process.argv[2]?[process.argv[2]]:['--import','tsx','scripts/mcp/server.ts'],env:{...process.env},stderr:'pipe'}));
+const b=await chromium.launch({channel:process.platform==='win32'?'msedge':undefined});
+const call=(name,arguments_)=>c.callTool({name,arguments:arguments_},undefined,{timeout:70000});
+const tool=async(n,d)=>{const r=await call(n,d);assert.ok(!r.isError,r.content[0]?.text);return r.structuredContent};
+try {
+ assert.ok((await c.listTools()).tools.some(t=>t.name==='canvas_extend'));
+ const st=await tool('canvas_start',{title:'Native follow-up'});
+ const isolated=await tool('canvas_start',{title:'Separate test'});
+ const s={sessionId:st.sessionId};
+ const add=await tool('canvas_add',{...s,baseRevision:st.revision,graph:{style:'cards',nodes:[{id:'store',label:'Store',detail:'Inventory ledger'}],edges:[]}});
+ const p=await b.newPage({viewport:{width:1080,height:900}});
+ await p.goto(st.url); await p.getByText(add.revision.slice(0,8),{exact:false}).waitFor({timeout:25000});
+ const paths=[];
+ p.on('request',req=>{if(!req.url().startsWith('http://127.0.0.1:')&&!req.url().startsWith('blob:'))paths.push(req.url())});
+ async function box(text,x,y){
+   await p.locator('label:has([data-testid=toolbar-rectangle])').click();
+   await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+175,y+55,{steps:10});await p.mouse.up();
+   const editor=p.locator('textarea.excalidraw-wysiwyg');
+   await p.keyboard.press('Enter');
+   await editor.waitFor({timeout:4000});await editor.fill(text);
+   const saved=p.waitForResponse(r=>r.url().endsWith('/api/live')&&r.request().method()==='POST'&&r.status()===200);
+   await editor.press('Escape');await (await saved).json();
+ }
+ await box('Refund Review',715,625);
+ const read=await tool('canvas_read',{...s,query:'Refund'});
+ const native=read.nodes.find(x=>x.label==='Refund Review');assert.ok(native&&!native.id.startsWith('mcp-')&&native.textIds.length===1);
+ const stale=await call('canvas_add',{...s,baseRevision:add.revision,graph:{nodes:[{id:'bad',label:'Should not exist'}],edges:[]}});assert.equal(JSON.parse(stale.content[0].text).code,'revision-conflict');
+ const repeat=await call('canvas_extend',{...s,anchorLabel:'Refund Review',newLabel:'Store',side:'right'});
+ assert.equal(JSON.parse(repeat.content[0].text).code,'new-label-exists');
+ const next=await tool('canvas_extend',{...s,anchorLabel:'Refund Review',newLabel:'Finance Check',side:'right'});
+ assert.equal(next.anchorId,native.id);
+ await p.getByText(next.revision.slice(0,8),{exact:false}).waitFor({timeout:12000});
+ const current=await tool('canvas_read',s);
+ const old=current.scene.elements.find(e=>e.id===native.id); const finance=current.scene.elements.find(e=>e.id===next.anchors[0].elementId);
+ assert.equal(Math.round(old.x),native.x);assert.equal(Math.round(old.y),native.y);assert.ok(finance.x>=old.x+old.width&&Math.abs(finance.y+finance.height/2-old.y-old.height/2)<20);
+ assert.ok(current.scene.elements.some(e=>e.type==='arrow'&&e.startBinding?.elementId===old.id&&e.endBinding?.elementId===finance.id));
+ assert.equal((await tool('canvas_read',{sessionId:isolated.sessionId})).scene.elements.length,0);
+ await box('Refund Review',445,765);
+ const latest=await tool('canvas_read',s);
+ const ambiguous=await call('canvas_extend',{...s,anchorLabel:'Refund Review',newLabel:'Do not add',side:'right'});
+ assert.equal(JSON.parse(ambiguous.content[0].text).code,'anchor-ambiguous');
+ assert.equal((await tool('canvas_read',s)).revision,latest.revision);
+ assert.deepEqual(paths,[]);
+ await p.screenshot({path:'output/mcp/manual-extension.png'});
+ console.log(JSON.stringify({status:'pass',tools:(await c.listTools()).tools.length,nativeIsBound:true,unchangedHandGeometry:true,actualDirectedBinding:true,relativeRight:true,duplicateReject:true,staleReject:true,sessionIsolation:true,noExternal:true}));
+}finally{await b.close();await c.close();}

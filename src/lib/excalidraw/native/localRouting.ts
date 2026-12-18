@@ -3,9 +3,10 @@ import { endpointIds, sceneObstacles, unrelatedObstacles } from './pathObstacles
 import { crossesBox, length, pathHits, pathPoints, type Obstacle, type Point } from './pathGeometry';
 import { libraryInstanceId } from '../library/catalog';
 import { labelFits, type ArrowLabelLayout } from './arrowLabelRouting';
-import { returnRouteCandidates } from './returnRouting';
+import { returnRouteCandidates, sparePortRoutes } from './returnRouting';
 import { placeRouteLabel } from './routeLabelPlacement';
-import { routingCandidates } from './routingCandidates';
+import { arrowWithPath, parallelRoutes, routingCandidates } from './routingCandidates';
+import { connectorConflicts } from './connectorConflicts';
 import {orthogonalSearch} from './orthogonalSearch';
 
 const GAP = 10;
@@ -66,7 +67,8 @@ export function routeNativeArrows(scene: SceneElement[], eligible: ReadonlySet<s
       && obstacle.element.containerId !== startId && obstacle.element.containerId !== endId);
     const blocked=others.some(obstacle => pathHits(points, obstacle));
     const originalLength=length(points),direct=Math.hypot(points.at(-1)![0]-points[0][0],points.at(-1)![1]-points[0][1]);
-    const shorten=options.shortenDetours?.has(arrow.id)&&points.length>2&&originalLength>direct*1.7+80;
+    const repeats = points.some(([x,y],i) => points.slice(i+2).some(([u,v]) => Math.hypot(x-u,y-v)<1));
+    const shorten = options.shortenDetours?.has(arrow.id) && points.length>2 && (repeats || originalLength>direct*1.7+80);
     if(!blocked&&!shorten)return arrow;
     const maximumLength=blocked?originalLength*1.65+40:originalLength-32;
     const first = points[0], last = points.at(-1)!;
@@ -85,9 +87,7 @@ export function routeNativeArrows(scene: SceneElement[], eligible: ReadonlySet<s
     paths.sort((a, b) => (length(a) + (a.length - 2) * 18) - (length(b) + (b.length - 2) * 18));
     for(const candidate of paths.slice(0,8)) {
       if(!blocked&&length(candidate)+(candidate.length-2)*18>=originalLength+(points.length-2)*18-32)continue;
-      const path=candidate.map(([x,y]):Point=>[x-Number(arrow.x),y-Number(arrow.y)]);
-      const changed={...arrow,points:path,width:Math.max(...path.map(point=>point[0]))-Math.min(...path.map(point=>point[0])),
-        height:Math.max(...path.map(point=>point[1]))-Math.min(...path.map(point=>point[1]))};
+      const changed = arrowWithPath(arrow, candidate);
       if(!labels.length)return changed;
       const label=layoutLabel!(changed,relocatedLabels.get(labels[0].id)||labels[0]);
       if(!label||!labelFits(label,obstacles))continue;
@@ -110,4 +110,64 @@ export function routeNativeArrows(scene: SceneElement[], eligible: ReadonlySet<s
     return arrow;
   });
   return routed.map(element=>relocatedLabels.get(element.id)||element);
+}
+
+/** Local obstacle detours can collapse separate branches onto the same contact.
+ * Reduce intersecting pairs first, then shared stroke length. Re-measure every moved label. */
+export function separateDraftBranches(scene: SceneElement[], flexible: ReadonlySet<string>, layout?: ArrowLabelLayout) {
+  if (!flexible.size || flexible.size > 80) return scene;
+  let nodes = sceneObstacles(scene);
+  const byId = new Map(scene.map(e => [e.id, e]));
+  let working = scene, attempts = 0;
+  // Resolve conflicts by moving secondary routes first. Preserve the
+  // strongest continuous stroke even when it was emitted first.
+  const priority = (edge: SceneElement) => Number(edge.strokeWidth ?? 2) *
+    (edge.strokeStyle === 'dashed' || edge.strokeStyle === 'dotted' ? 0.5 : 1);
+  const branches = scene.filter(edge => flexible.has(edge.id)).sort((a,b) => priority(a) - priority(b));
+  for (const edge of branches) {
+    if (edge.type !== 'arrow' || edge.frameId || edge.locked ||
+        edge.isDeleted || edge.opacity === 0 || libraryInstanceId(edge)) continue;
+    const label = working.find(e => e.containerId === edge.id);
+    if (label && !layout) continue;
+    const path = pathPoints(edge);
+    if (!path) continue;
+    const current=connectorConflicts(edge,working);
+    if (!current.length) continue;
+    const [a, b] = endpointIds(edge);
+    const start = a && byId.get(a), end = b && byId.get(b);
+    if (!start || !end || a === b || start.type !== 'rectangle' || end.type !== 'rectangle' || start.angle || end.angle) continue;
+    if (++attempts > 12) break;
+    const limit = length(path) + (label ? Math.min(420, length(path)*.5 + 140) : 24);
+    const others = unrelatedObstacles(edge, nodes);
+    const targets = nodes.filter(n => n.id === a || n.id === b);
+    const candidates = [...parallelRoutes(path).filter(p=>allowed(p,others,targets)).map(p=>arrowWithPath(edge,p)),
+      ...sparePortRoutes(edge,start,end,[...others,...targets],limit),
+      ...returnRouteCandidates(edge,start,end,others,targets,limit,192)]
+      .sort((a,b) => {
+        const x=pathPoints(a)!, y=pathPoints(b)!;
+        return length(x)-length(y)+(x.length-y.length)*20;
+      });
+    const score = (issues:typeof current) => issues
+      .reduce((sum, c) => sum + 1000 + Math.min(c.cost, 300), 0);
+    const conflicts=new Set(current.map(c=>c.id));
+    let best = score(current);
+    let replacement: SceneElement[] | undefined;
+    for (const candidate of candidates) {
+      if (length(pathPoints(candidate)!) > limit) continue;
+      const issues=connectorConflicts(candidate,working);
+      const cost = score(issues);
+      if (cost >= best || issues.some(c=>!conflicts.has(c.id))) continue;
+      const measured = label && layout?.(candidate, label);
+      const caption = measured && placeRouteLabel(candidate, measured, nodes, working, { beside: true });
+      if (label && !caption) continue;
+      replacement = working.map(e => e.id === edge.id ? candidate : caption && e.id === caption.id ? caption : e);
+      best = cost;
+      if (!best) break;
+    }
+    if (replacement) {
+      working = replacement;
+      nodes = sceneObstacles(working);
+    }
+  }
+  return working;
 }

@@ -1,0 +1,13 @@
+{
+  "name": "foodloop",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200,
+    200,
+    200
+  ],
+  "firstShapeMs": 90968,
+  "elapsedMs": 134650,
+  "records": 53
+}

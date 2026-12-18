@@ -1,0 +1,70 @@
+[
+  {
+    "source": "https://github.com/Veltara-Technologies/votesphere/issues/1",
+    "promptSHA256": "291e2bab00451cad925ed6c70d43cb3a3f2efba87fb4bccb67b739929aa33a23",
+    "name": "votes",
+    "modelId": "qwen4-max",
+    "complete": true,
+    "calls": [
+      200,
+      200
+    ],
+    "firstShapeMs": 60034,
+    "elapsedMs": 72002,
+    "records": 30
+  },
+  {
+    "source": "https://github.com/aiarchbootcamp-labs/Cloud-AI-Bootcamp-Cohort3-POD-2/issues/2",
+    "promptSHA256": "51be1e181e4b044d6d9de18afa38f1dd306f1fc6068952e6ea83c7be5cd39d71",
+    "name": "nova",
+    "modelId": "qwen4-max",
+    "complete": true,
+    "calls": [
+      200,
+      200
+    ],
+    "firstShapeMs": 81864,
+    "elapsedMs": 108591,
+    "records": 65
+  },
+  {
+    "source": "https://github.com/RMIT-Full-Stack-Development-2026A/Group7/issues/10",
+    "promptSHA256": "e8e3924427e8f471678583e5df7a8548c16e173054c432720ad84813f5eb07f5",
+    "name": "premium",
+    "modelId": "qwen4-max",
+    "complete": true,
+    "calls": [
+      200
+    ],
+    "firstShapeMs": 44588,
+    "elapsedMs": 65079,
+    "records": 43
+  },
+  {
+    "source": "https://github.com/josehorta21/nsc-coursemate/issues/1",
+    "promptSHA256": "b1d46b13db30432b423239b7d77b0da83f60cb7a2e8eeac64c0230150f987dec",
+    "name": "courses",
+    "modelId": "qwen4-max",
+    "complete": true,
+    "calls": [
+      200,
+      200
+    ],
+    "firstShapeMs": 93219,
+    "elapsedMs": 129653,
+    "records": 44
+  },
+  {
+    "source": "https://github.com/OpenAgentHQ/repo-heart/issues/43",
+    "promptSHA256": "fbdc1c04205bad3c7bc51240f835b7e72ba5086ac7081bacf5b7fbd6fbd872e6",
+    "name": "pipeline",
+    "modelId": "qwen4-max",
+    "complete": true,
+    "calls": [
+      200
+    ],
+    "firstShapeMs": 94794,
+    "elapsedMs": 118030,
+    "records": 59
+  }
+]

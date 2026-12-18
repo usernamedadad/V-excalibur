@@ -4,16 +4,14 @@ import { createDocumentLayoutSample } from './documentLayoutSample';
 import { drawingTemplates, type DrawingTemplate } from './templates';
 
 type Sample = 'document' | 'image';
-export type ComposerExample = Pick<DrawingTemplate, 'id' | 'title' | 'prompt' | 'preview' | 'mode' | 'animation'>
+export type ComposerExample = Pick<DrawingTemplate, 'id' | 'title' | 'prompt' | 'preview' | 'nativeFile' | 'mode' | 'animation'>
   & { sample?: Sample };
 
 const imagePreview = '/templates/cases/image-to-diagram.png';
 
 export const featuredExamples: ComposerExample[] = [
-  { ...drawingTemplates.find(item => item.id === 'upload-widget')!,
-    title: ['文字生成图表', 'Draw from text'] },
-  { ...drawingTemplates.find(item => item.id === 'kubernetes-shop')!,
-    title: ['使用素材库', 'Draw with library assets'], animation: undefined },
+  drawingTemplates.find(item=>item.id==='receipt-ocr')!,
+  drawingTemplates.find(item=>item.id==='debugging-penguin')!,
   {
     id: 'document-layout', mode: 'excalidraw', sample: 'document',
     title: ['文档手绘排版', 'Handwritten document layout'],

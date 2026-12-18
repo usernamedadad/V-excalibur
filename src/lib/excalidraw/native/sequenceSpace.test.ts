@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { coordinateSequenceSpace } from './sequenceSpace';
+import { coordinateSequenceSpace, restoreMessageRows } from './sequenceSpace';
 import type { SceneElement } from './design';
 const scene: SceneElement[] = [
   ...[100, 300].map(x => ({ id: `header${x}`, type: 'rectangle', x: x - 50, y: 0, width: 100, height: 40 })),
@@ -19,4 +19,21 @@ it('does not rearrange general illustrations or infer a sequence from a title al
   expect(coordinateSequenceSpace(scene, '系统架构').elements).toBe(scene);
   const missing = scene.filter(element => element.id !== 'header300');
   expect(coordinateSequenceSpace(missing, '时序图').elements).toBe(missing);
+});
+
+it('preserves repeated messages and self calls between bindable lifelines', () => {
+  const rails = ['left','right'].map((id,i)=>({type:'rectangle',id,x:i*180,y:0,width:3,height:400,strokeStyle:'dashed'}));
+  const arrows = ['right','right','left'].map((elementId,i)=>({type:'arrow',id:String(i),x:0,y:50+60*i,
+    startBinding:{elementId:'left'},endBinding:{elementId}}));
+  expect([...coordinateSequenceSpace([...rails,...arrows],'sequence').messageIds]).toEqual(['0','1','2']);
+  expect(coordinateSequenceSpace([...rails,...arrows],'network').messageIds.size).toBe(0);
+});
+
+it('recovers authored time after SDK center binding without detaching captions',()=>{
+  const rails = ['a','b'].map((id,i)=>({type:'rectangle',id,x:i*200,y:0,width:2,height:500}));
+  const result = restoreMessageRows([...rails,{id:'msg',type:'arrow',x:0,y:250},
+    {id:'caption',type:'text',width:60,height:16,containerId:'msg'}],new Set(['msg']),
+    [{type:'arrow',id:'msg',x:1,y:120,points:[[0,0],[200,0]],start:{id:'a'},end:{id:'b'}}]);
+  expect(result[2]).toMatchObject({y:120,startBinding:{elementId:'a'},endBinding:{elementId:'b'}});
+  expect(result[3]).toMatchObject({y:112,containerId:'msg'});
 });

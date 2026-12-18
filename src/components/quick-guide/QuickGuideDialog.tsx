@@ -21,7 +21,7 @@ export default function QuickGuideDialog({open,onOpenChange,en,onFeedback,onMode
     previousView.current=view;
   },[view]);
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className={`quick-guide-dialog is-${view}`} showCloseButton={false} aria-describedby={undefined} finalFocus={()=>!handingOffFocus.current}>
+    <DialogContent overlayClassName="guide-backdrop" className={`quick-guide-dialog is-${view}`} showCloseButton={false} aria-describedby={undefined} finalFocus={()=>!handingOffFocus.current}>
       <button type="button" className="quick-guide-close" onClick={()=>onOpenChange(false)} aria-label={en?'Close':'关闭'}><X size={19}/></button>
       {view==='support' ? <>
         <header className="quick-guide-heading">
@@ -45,7 +45,7 @@ export default function QuickGuideDialog({open,onOpenChange,en,onFeedback,onMode
             <button ref={support} type="button" aria-label={en?'Support':'赞赏'} title={en?'Support':'赞赏'} onClick={()=>setView('support')}><Heart size={18}/></button>
           </nav>
         </header>
-        <div className="guide-board-body"><QuickGuideCards en={en} onModels={onModels?()=>{handingOffFocus.current=true;onModels();}:undefined}/></div>
+        <div className="guide-board-body"><QuickGuideCards onClose={()=>onOpenChange(false)} en={en} onModels={onModels?()=>{handingOffFocus.current=true;onModels();}:undefined}/></div>
       </>}
     </DialogContent>
   </Dialog>;

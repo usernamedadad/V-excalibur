@@ -1,0 +1,12 @@
+{
+  "name": "events",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200,
+    200
+  ],
+  "firstShapeMs": 27868,
+  "elapsedMs": 36043,
+  "records": 24
+}

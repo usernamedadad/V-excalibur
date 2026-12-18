@@ -1,0 +1,11 @@
+{
+  "name": "billing",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200
+  ],
+  "firstShapeMs": 197453,
+  "elapsedMs": 232560,
+  "records": 74
+}

@@ -59,6 +59,14 @@
  .quick-guide-close{top:20px;right:13px;width:32px;height:34px}
  .quick-guide-heading{padding:27px 24px 20px}.quick-guide-support{padding:0 24px 28px}
 }
-@media(max-width:480px){.workspace-app-shell .workbench-top-actions .workbench-github{display:none}.workspace-app-shell .workbench-mobile-brand .workbench-brand span{display:none}}
+@media(max-width:480px){.workspace-app-shell .workbench-top-actions .workbench-github{display:none}.workspace-app-shell .workbench-mobile-brand .workbench-brand>span:last-child{display:none}}
 @media(max-width:360px){.guide-board-heading{padding-left:15px;padding-right:49px;gap:6px}.guide-board-heading h2{font-size:18px}.guide-board-heading>div{gap:7px}.guide-resources>a,.guide-resources>button{width:26px}.guide-board-body{padding-inline:12px}.guide-info-card{padding:18px}}
 @media(prefers-reduced-motion:reduce){.guide-resources>a,.guide-resources>button{transition:none}}
+
+.studio-overlay.guide-backdrop{background:rgb(10 19 38 / 62%);backdrop-filter:blur(7px)}
+.guide-mcp{display:flex;grid-column:1/-1;align-items:center;gap:16px;padding:17px 22px;background:var(--popover);border:1px solid var(--border);border-radius:18px;color:var(--wb-blue)}
+.guide-mcp span{flex:1;color:var(--muted-foreground);font-size:14px;line-height:1.65}
+.guide-mcp strong{display:block;color:var(--foreground);font-size:16px}
+.guide-mcp b{display:flex;align-items:center;gap:5px;font-weight:600}
+.guide-mcp:hover{border-color:currentColor}
+@media(max-width:600px){.guide-mcp{display:grid;grid-template-columns:auto 1fr}.guide-mcp b{grid-column:2}}

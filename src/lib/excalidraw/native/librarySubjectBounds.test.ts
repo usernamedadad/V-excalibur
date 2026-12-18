@@ -33,3 +33,14 @@ it('recognises a unique immediately-below caption but leaves an ambiguous one un
  const ambiguous={...caption,x:0,width:60};
  expect(encloseLibraryCaptions([anchor,{...anchor,id:'b',x:20},ambiguous],[a,b]).changed.size).toBe(0);
 });
+
+it('does not claim a card heading as an external icon caption',()=>{
+  const icon:NativeSkeleton={id:'icon',type:'library',x:10,y:10,width:50,height:50,groupIds:['subject']};
+  const card:NativeSkeleton={id:'card',type:'rectangle',x:0,y:0,width:200,height:80,
+    contentSlots:{artwork:['icon'],title:'caption',layout:'icon-left'},children:['icon','caption']};
+  const anchor={...icon,type:'rectangle',strokeColor:'transparent',backgroundColor:'transparent'};
+  const heading={type:'text',id:'caption',text:'Account',x:70,y:20,width:100,height:20,groupIds:['subject']};
+  const result=encloseLibraryCaptions([anchor,heading],[icon,card]);
+  expect(result.changed.size).toBe(0);
+  expect(result.elements[0]).toEqual(anchor);
+});

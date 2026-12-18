@@ -8,16 +8,19 @@ import type {ArrowLabelLayout} from './arrowLabelRouting';
  * invisible binding anchor, never the artwork or the caption's coordinates. */
 export function encloseLibraryCaptions(scene:SceneElement[],changes:NativeSkeleton[]) {
   const updates=new Map<string,SceneElement>();
-  const icons=changes.filter(e=>e.type==='library');
+  // A card owns its heading and body. Its interior marks must never
+  // expand across the text column, even when they share a selection group.
+  const interior = new Set(changes.flatMap(e=>e.contentSlots?.artwork ?? []));
+  const icons=changes.filter(e=>e.type==='library' && !interior.has(e.id));
   const below=(caption:SceneElement,anchor:SceneElement)=>{
     const gap=Number(caption.y)-Number(anchor.y)-Number(anchor.height);
     const offset=Math.abs(Number(caption.x)+Number(caption.width)/2-Number(anchor.x)-Number(anchor.width)/2);
     return gap>=-2&&gap<=24&&offset<=Math.max(8,Math.min(Number(anchor.width)*.4,Number(caption.width)*.3));
   };
-  for(const icon of changes.filter(e=>e.type==='library')){
+  for(const icon of icons){
     const anchor=scene.find(e=>e.id===icon.id);
     if(!anchor||anchor.type!=='rectangle'||anchor.strokeColor!=='transparent'||anchor.backgroundColor!=='transparent')continue;
-    const group=icon.groupIds?.find(g=>changes.filter(e=>e.type==='library'&&e.groupIds?.includes(g)).length===1);
+    const group=icon.groupIds?.find(g=>icons.filter(e=>e.groupIds?.includes(g)).length===1);
     const nearby=scene.filter(e=>{
       const groups=Array.isArray(e.groupIds)?e.groupIds as string[]:[];
       return e.type==='text'&&!libraryInstanceId(e)

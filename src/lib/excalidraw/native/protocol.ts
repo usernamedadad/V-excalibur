@@ -17,6 +17,7 @@ const label = z.object({ text: z.string().max(6000), fontSize: fontSize.optional
 // A small transport envelope around official Skeletons, not a semantic document.
 const skeleton = z.object({
   id, type: z.enum(["rectangle", "ellipse", "diamond", "text", "arrow", "line", "frame", "library"]),
+  emphasis: z.enum(["focus", "peer", "support", "boundary", "exception"]).optional(),
   libraryItemId: id.optional(),
   x: coordinate, y: coordinate,
   width: coordinate.optional(), height: coordinate.optional(),
@@ -62,7 +63,7 @@ const explicitSkeleton = skeleton.superRefine((element, context) => {
     }
   }
   if (element.contentSlots) {
-    const slots = element.contentSlots, refs = [slots.title, slots.body, slots.footer, ...slots.artwork].filter(Boolean);
+    const slots = element.contentSlots, refs = [slots.title, slots.body, slots.footer, slots.supplementalArtwork, ...slots.artwork].filter(Boolean);
     if (element.type !== 'rectangle' || element.label || element.contentLayout || element.contentRows || element.portLayout || element.angle
       || refs.some(id => !element.children?.includes(id!))) fail('组合内容需要唯一归属的独立矩形卡片');
   }
@@ -90,6 +91,28 @@ const connectedSkeleton = skeleton.extend({
 });
 export const artworkSkeletonSchema = z.union([explicitSkeleton, connectedSkeleton]);
 export const skeletonSchema = artworkSkeletonSchema.transform(element=>{
+  // Resolve intent once on the wire. SDK, replay and subsequent edits see
+  // ordinary editable colors. Explicit overrides always win.
+  if (element.emphasis) {
+    const { emphasis, ...shape } = element;
+    element = shape;
+    const [ink, paper, weight] = {
+      focus: ['#2456c4', '#e1ecff', 2.6],
+      peer: ['#384c65', '#ffffff', 1.7],
+      support: ['#697e94', '#f5f8fc', 1.25],
+      boundary: ['#b2c1d3', '#f7f9fd', 1],
+      exception: ['#b84b15', '#fff2de', 2],
+    }[emphasis] as [string,string,number];
+    const box = ['rectangle','ellipse','diamond'].includes(shape.type);
+    if (box || shape.type === 'arrow' || shape.type === 'line' || shape.type === 'text') {
+      element = {
+        strokeColor: ink, strokeWidth: weight, roughness: 0.4,
+        ...(box ? { backgroundColor: paper, fillStyle: 'solid' as const } : {}),
+        ...shape,
+        ...(shape.label ? { label: { strokeColor: emphasis === 'focus' ? '#123b88' : '#20334c', ...shape.label } } : {}),
+      };
+    }
+  }
   const local=element.groupIds?.some(group=>{
     const match=group.match(/^nc-subject-([a-z][a-z0-9-]{0,47})$/);
     return match&&element.id.startsWith(`art-${match[1]}-`);

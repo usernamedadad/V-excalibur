@@ -1,0 +1,30 @@
+[
+  {
+    "type": "action",
+    "action": "edit"
+  },
+  {
+    "type": "note",
+    "text": "仅将第二个节点的文字由“备货”改为“打包”，位置与字号保持不变。"
+  },
+  {
+    "type": "upsert",
+    "elements": [
+      {
+        "id": "step1",
+        "type": "text",
+        "x": 180,
+        "y": 100,
+        "width": 48,
+        "height": 30,
+        "text": "打包",
+        "fontSize": 24,
+        "fontFamily": 5
+      }
+    ]
+  },
+  {
+    "type": "finish",
+    "title": "下单 打包 发货"
+  }
+]

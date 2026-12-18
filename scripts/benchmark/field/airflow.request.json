@@ -1,0 +1,1 @@
+{"elements": [], "selectedIds": [], "overview": false, "prompt": "给数据工程新人画一张 Airflow 3 分布式执行架构图。DAG Bundle 提供版本化代码给 DAG Processor 和 Worker。Processor 解析并将序列化 DAG 写入元数据库，Scheduler 读取后通过 Executor 和消息队列分发任务。Worker 经 Execution API 更新任务状态，API Server 读写元数据库，运维人员从 Web UI 查看运行情况。补充 Triggerer 对延迟任务的异步等待与唤醒，以及远端日志存储。标出哪些组件能直接访问数据库。"}

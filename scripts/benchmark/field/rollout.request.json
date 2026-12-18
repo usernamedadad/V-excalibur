@@ -1,0 +1,1 @@
+{"elements": [], "selectedIds": [], "overview": false, "prompt": "给发布工程师画 Argo Rollouts 渐进式发布流程图。发布新版本，先分配 5% 流量，等待 5 分钟，启动 AnalysisRun 查询 Prometheus 的错误率与延迟。分析成功，放量到 25%、50%、100%，每次放量前重复检查；指标失败，流量切回稳定版并通知负责人；结果不确定则暂停，人工决定重试或中止。画清楚回路与终态。"}

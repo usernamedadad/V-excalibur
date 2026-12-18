@@ -1,0 +1,121 @@
+import type { SceneElement } from './design';
+import { elementContent } from './elementContent';
+import { decorationOwner, isStyleDecoration } from '../style/metadata';
+import { libraryInstanceId } from '../library/catalog';
+import { endpointIds } from './pathObstacles';
+
+const visible = (e: SceneElement) => !e.isDeleted && !isStyleDecoration(e);
+const content = (e: SceneElement) => elementContent({ ...e, isDeleted: false });
+export type ChangeKind = 'added' | 'modified' | 'removed';
+
+export function editChanges(original: readonly SceneElement[], edited: readonly SceneElement[]) {
+  const remaining = new Map(original.filter(visible).map(element => [element.id, element]));
+  const changes = new Map<string, ChangeKind>();
+  for (const element of edited.filter(visible)) {
+    const before = remaining.get(element.id);
+    if (!before) changes.set(element.id, 'added');
+    else if (content(before) !== content(element)) changes.set(element.id, 'modified');
+    remaining.delete(element.id);
+  }
+  for (const id of remaining.keys()) changes.set(id, 'removed');
+  return changes;
+}
+
+export interface EditGroup {
+  id: string;
+  ids: string[];
+  title: string;
+  locked: boolean;
+  outside: boolean;
+}
+
+function owners(e: SceneElement) {
+  return [e.containerId, e.frameId, libraryInstanceId(e), ...(Array.isArray(e.groupIds) ? e.groupIds.map(id => 'group:' + id) : [])]
+    .filter((id): id is string => typeof id === 'string');
+}
+
+/** Join both versions of an attachment. A detached label still depends on its old host.
+ * Unchanged nodes do not join every modified edge in the graph. */
+export function planEdits(original: SceneElement[], edited: SceneElement[], scope: string[] = [], atomic = false) {
+  for (const scene of [original, edited]) {
+    if (new Set(scene.map(e => e.id)).size !== scene.length) throw Error('Duplicate element ID');
+  }
+  const changes = editChanges(original, edited);
+  const before = new Map(original.filter(visible).map(e => [e.id, e]));
+  const after = new Map(edited.filter(visible).map(e => [e.id, e]));
+  const selected = new Set(scope);
+  const protectedIds = new Set([...before.values()].filter(e => e.locked).map(e => e.id));
+  const captions = new Map<string, string>();
+  for (const element of [...before.values(), ...after.values()]) {
+    if (typeof element.containerId === 'string' && typeof element.text === 'string') {
+      captions.set(element.containerId, element.text);
+    }
+  }
+  // Free-standing card headings have no containerId. Use the topmost
+  // enclosed text as a display hint only. It grants no edit permissions.
+  function heading(card: SceneElement | undefined) {
+    if (card?.type !== 'rectangle' || card.angle) return;
+    return [...after.values()].filter(e => e.type === 'text' && !e.containerId && !e.angle &&
+      Number(e.x) >= Number(card.x) && Number(e.y) >= Number(card.y) &&
+      Number(e.x)+Number(e.width)<=Number(card.x)+Number(card.width) &&
+      Number(e.y)+Number(e.height)<=Number(card.y)+Number(card.height))
+      .sort((a,b)=>Number(a.y)-Number(b.y))[0]?.text;
+  }
+  const links = new Map<string, Set<string>>();
+  function join(a: string, b: string) {
+    if (!links.has(a)) links.set(a, new Set());
+    if (!links.has(b)) links.set(b, new Set());
+    links.get(a)!.add(b);
+    links.get(b)!.add(a);
+  }
+  for (const e of [...before.values(), ...after.values()]) {
+    if (!changes.has(e.id)) continue;
+    for (const owner of owners(e)) join(e.id, owner);
+    for (const other of endpointIds(e)) if (other && changes.has(other)) join(e.id, other);
+    for (const bound of Array.isArray(e.boundElements) ? e.boundElements : []) {
+      if (changes.has(bound.id)) join(e.id, bound.id);
+    }
+  }
+  if (atomic) {
+    const [first, ...others] = changes.keys();
+    for (const key of others) join(first, key);
+  }
+  const groups: EditGroup[] = [];
+  const seen = new Set<string>();
+  for (const id of changes.keys()) {
+    if (seen.has(id)) continue;
+    const component = new Set([id]);
+    for (const key of component) {
+      seen.add(key);
+      for (const other of links.get(key) ?? []) component.add(other);
+    }
+    const ids = [...component].filter(key => changes.has(key));
+    const titles = ids.map(key => after.get(key)?.text || before.get(key)?.text || captions.get(key) || after.get(key)?.name || heading(after.get(key)));
+    const title = String(titles.find(Boolean) || id).replace(/\s+/g, ' ').slice(0, 45);
+    const locked = [...component].some(key => protectedIds.has(key));
+    const outside = !!scope.length && (![...component].some(key => selected.has(key)) || ids.some(key => {
+      const old = before.get(key);
+      return old && !selected.has(key) && !owners(old).some(owner => selected.has(owner));
+    }));
+    groups.push({ id, ids, title, locked, outside });
+  }
+  const defaults = groups.filter(g => !g.locked && !g.outside).map(g => g.id);
+  function select(accepted: readonly string[]) {
+    const keys = new Set(accepted);
+    const chosen = groups.filter(g => keys.has(g.id));
+    if (chosen.length !== keys.size || chosen.some(g => g.locked)) throw Error('Unknown or locked edit group');
+    const ids = new Set(chosen.flatMap(group => group.ids));
+    const approved = (e: SceneElement) => ids.has(decorationOwner(e) ?? e.id);
+    if (!ids.size) return { elements: original, changes: new Map<string, ChangeKind>() };
+    // Keep the original z-order and versions for every declined edit, including removals.
+    const replacements = new Map(edited.filter(approved).map(e => [e.id, e]));
+    const existing = new Set(original.map(e => e.id));
+    const elements = ids.size === changes.size ? edited : [
+      ...original.flatMap(e => approved(e) ? replacements.get(e.id) ?? [] : e),
+      ...edited.filter(e => approved(e) && !existing.has(e.id)),
+    ];
+    return { elements, changes: new Map([...changes].filter(([key]) => ids.has(key))) };
+  }
+  return { groups, defaults, select, changes };
+}
+export type EditPlan = ReturnType<typeof planEdits>;

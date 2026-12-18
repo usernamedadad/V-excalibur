@@ -1,0 +1,12 @@
+{
+  "name": "cloudhunt",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200,
+    200
+  ],
+  "firstShapeMs": 94075,
+  "elapsedMs": 113754,
+  "records": 42
+}

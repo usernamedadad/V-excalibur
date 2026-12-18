@@ -2,6 +2,7 @@ import type {DesignLibraryItem} from '@/lib/excalidraw/library/metadata';
 import {materialScopeText} from '@/lib/excalidraw/library/materialScopeText';
 import {materialEcosystem,materialEcosystems,mentionsProduct,requestedMaterialEcosystems,type MaterialEcosystem} from '@/lib/excalidraw/library/productScope';
 import {browseCategories,browseCategory} from '@/lib/excalidraw/library/browseCategories';
+import {nativeAssetFitsIntent} from './nativeRoleLibrary';
 
 export const nativeLibraryGroups=['general',...browseCategories.filter(category=>category.id!=='all').map(category=>category.id)] as const;
 export type NativeLibraryGroup=typeof nativeLibraryGroups[number];
@@ -24,6 +25,7 @@ export function requestNativeLibrary(items:DesignLibraryItem[],prompt:string|Lib
   const intent=materialScopeText(context.text),platforms=requestedMaterialEcosystems(intent),retained=new Set(retainedIds);
   return items.filter(item=>{
     if(retained.has(item.libraryItemId))return true;
+    if(!nativeAssetFitsIntent(item.libraryItemId,intent))return false;
     const group=nativeLibraryGroup(item);
     const platform=materialEcosystems.find(platform=>platform===group);
     if(platform&&context.excluded.includes(platform))return false;

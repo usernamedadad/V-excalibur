@@ -27,8 +27,8 @@ export function fitNativeTextFrames(scene: SceneElement[], changes: readonly Nat
     if (!cache.has(key)) cache.set(key, measure({ ...element, width, autoResize: false }));
     const fitted = cache.get(key);
     if (!fitted || !Number.isFinite(Number(fitted.width)) || !Number.isFinite(Number(fitted.height))
-      || Number(fitted.width) > width + .5 || Number(fitted.height) > height + .5 || Number(fitted.height) <= 0
+      || Number(fitted.width) > width + .5 || Number(fitted.height) > height + (owned?.slack??0) + .5 || Number(fitted.height) <= 0
       || content(fitted.text) !== content(element.originalText ?? element.text)) return element;
-    return { ...element, width: fitted.width, height: fitted.height, text: fitted.text, autoResize: false };
+    return { ...element, y:Number(element.y)-Math.max(0,Number(fitted.height)-height), width: fitted.width, height: fitted.height, text: fitted.text, autoResize: false };
   });
 }

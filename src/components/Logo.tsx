@@ -14,9 +14,9 @@ export default function Logo({ size = 40, className = "", onClick }: LogoProps) 
       style={{ width: size, height: size }}
       onClick={onClick}
       role={onClick ? "button" : undefined}
-      aria-label="V-excalibur"
+      aria-label="V-Excalibur"
     >
-      <Image src="/brand/v-excalibur.svg" width={size} height={size} alt="" aria-hidden="true" priority />
+      <Image src="/brand/sketch-v.svg" width={size} height={size} style={{width:size,height:size}} alt="" aria-hidden="true" priority />
     </span>
   );
 }

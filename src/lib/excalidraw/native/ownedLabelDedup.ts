@@ -26,6 +26,21 @@ export function deduplicateOwnedLabels(scene: SceneElement[], declarations: read
       if (overlap(label, text) >= .6) removed.add(text.id);
     }
   }
+  // A preserved wordmark can be the icon's own caption. Only coalesce a
+  // matching, adjacent standalone copy, never an attached or referenced label.
+  const referenced = new Set(declarations.flatMap(e => e.children ?? []));
+  const wordmarks = scene.filter(e => e.type === 'text' && libraryInstanceId(e) && ink(e));
+  for (const text of scene) {
+    if (!wordmarks.length) break;
+    if (text.type !== 'text' || text.containerId || libraryInstanceId(text) || text.angle ||
+      text.locked || Array.isArray(text.groupIds) && text.groupIds.length || connected.has(text.id) || referenced.has(text.id)) continue;
+    const near = wordmarks.filter(mark => {
+      const gap = Number(text.y) - Number(mark.y) - Number(mark.height);
+      return ink(mark) === ink(text) && gap >= -2 && gap <= 26 &&
+        Math.abs(Number(mark.x) + Number(mark.width) / 2 - Number(text.x) - Number(text.width) / 2) <= 14;
+    });
+    if (near.length === 1) removed.add(text.id);
+  }
   if (!removed.size) return scene;
   return scene.filter(e => !removed.has(e.id)).map(e => {
     const bound = e.boundElements as { id: string; type: string }[] | undefined;

@@ -15,13 +15,12 @@ export default function ProductTour({en}:{en:boolean}){
   const video=ref.current;if(!video)return;
   video.currentTime=seconds;setTime(seconds);void video.play().catch(()=>{});
  };
- return <section className="product-tour" aria-label={en?'Product walkthrough':'功能演示'}>
-  <div className="product-tour-heading"><h3>{en?'Product demo':'功能演示'}</h3></div>
+ return <div role="group" className="product-tour" aria-label={en?'Product walkthrough':'功能演示'}>
   <div className="product-tour-screen"><video ref={ref} src="/showcase/product-demo.mp4" poster="/showcase/product-demo.jpg" controls playsInline preload="metadata" onTimeUpdate={event=>setTime(event.currentTarget.currentTime)} aria-label={en?'Product demonstration':'功能演示'}>
    <track kind="subtitles" src="/showcase/product-demo.en.vtt" srcLang="en" label="English" default={en}/>
   </video></div>
   <div className="product-tour-chapters" role="group" aria-label={en?'Choose chapter':'选择演示章节'}>
-   {chapters.map((item,i)=><button type="button" key={item.time} className="workbench-button" aria-pressed={index===i} onClick={()=>select(item.time)}>{item.title[lang]}</button>)}
+   {chapters.map((item,i)=><button type="button" id={['tour-start','tour-edit','tour-style','tour-flow'][i]} key={item.time} className="workbench-button" aria-pressed={index===i} onClick={()=>select(item.time)}>{item.title[lang]}</button>)}
   </div>
- </section>;
+ </div>;
 }

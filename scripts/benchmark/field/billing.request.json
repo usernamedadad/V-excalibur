@@ -1,0 +1,1 @@
+{"elements": [], "selectedIds": [], "overview": false, "prompt": "为后端评审画 Stripe 订阅续费 Webhook 的时序图。参与方是 Stripe、接收端、事件表、消息队列、Worker、权限服务。验签失败返回 400；验签通过按 event.id 去重，已处理返回 200，新事件落库入队后快速响应。Worker 异步处理 invoice.paid 时续期，invoice.payment_failed 时通知催收，订阅删除时撤销权限。暂时失败重试，超过上限送入死信队列。清楚区分同步响应与异步分支。"}

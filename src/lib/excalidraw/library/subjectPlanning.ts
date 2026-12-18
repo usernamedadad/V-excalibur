@@ -14,6 +14,7 @@ export function needsSubjectPlanning(prompt:string) {
 export function needsLibraryLookup(prompt: string) {
   const request = materialScopeText(prompt);
   return needsSubjectPlanning(request)
+    || /信息图|图解|旅程图|故事板|科普|示意图|插画|\b(?:infographic|storyboard|illustrated|journey map|visual guide)\b/i.test(request)
     || requestedBrowseCategories(request).length>0
     || /素材库|素材包|复用.{0,12}(素材|图标)|(?:现成|官方|品牌).{0,8}(素材|图标|标志)|阿里云|华为云|腾讯云/i.test(request)
     || /\b(?:AWS|Azure|GCP|Google Cloud|Kubernetes|VMware|Oracle Cloud|stock (?:assets?|icons?)|(?:asset|icon) librar(?:y|ies)|(?:official|brand) (?:icons?|logos?))\b/i.test(request);

@@ -1,0 +1,1 @@
+{"elements": [], "selectedIds": [], "overview": false, "prompt": "给视频平台团队画一张 AWS 点播架构图。视频上传到源 S3 后触发 Lambda，由 Step Functions 编排接收、转码和发布。MediaConvert 把多种清晰度的成片写到目标 S3，观众经 CloudFront 观看。工作流用 DynamoDB 记录状态，转码完成或出错时经 EventBridge 通知 Lambda，失败经 SNS 通知值班人员。区分媒体流、控制和异常，清楚区分两个桶。"}

@@ -45,7 +45,7 @@ export class NativeCompositionRenderer {
     };
     for(const group of plan.groups.filter(g=>g.role==='scope')){
       const box=layout.groups.get(group.id)!,style=styles.get(group.id)!;
-      source.push({id:subjectAnchor(group.id),type:'rectangle',...box,roundness:{type:3},roughness:.7,strokeWidth:1.2,
+      source.push({id:subjectAnchor(group.id),type:'rectangle',...box,roundness:{type:3},roughness:plan.spacing==='open'?1.25:.7,strokeWidth:1.2,
         strokeColor:group.appearance==='none'?'transparent':style.strokeColor,backgroundColor:group.appearance==='none'?'transparent':style.backgroundColor,fillStyle:'solid'});
       metadata.set(subjectAnchor(group.id),{nativeScope:{id:group.id,children:group.children}});
       if(group.title)text(`nc-heading-${group.id}`,group.title,layout.headings.get(group.id)!,17,group.style?.textColor||style.strokeColor);
@@ -129,7 +129,8 @@ export class NativeCompositionRenderer {
     for(const relation of plan.relations)metadata.set(`nc-edge-${relation.id}`,{nativeRelation:relation});
     scene.push(...connectors);
     if(plan.title){
-      const box={x:32,y:20,width:layout.width-64,height:48};
+      const width=Math.max(layout.width-64,measure(plan.title,34,Infinity).width+4);
+      const box={x:(layout.width-width)/2,y:20,width,height:48};
       const label=api.convertToExcalidrawElements([{id:'nc-title',type:'text',x:32,y:20,text:plan.title,fontSize:34,fontFamily:5}] as never,{regenerateIds:false})[0] as unknown as SceneElement;
       scene.push({...label,...box,height:Number(label.height),textAlign:'center',autoResize:false,strokeColor:plan.ink});
       metadata.set('nc-title',{nativeComposition:plan});

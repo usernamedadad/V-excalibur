@@ -1,0 +1,11 @@
+{
+  "name": "intellidoc",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200
+  ],
+  "firstShapeMs": 61752,
+  "elapsedMs": 84980,
+  "records": 48
+}

@@ -1,0 +1,155 @@
+# 为什么用 V-Excalibur MCP
+
+**代理只需给出业务路径，V-Excalibur 负责把它们画成可编辑的图。** 例如你让 Codex 读完项目后，画出移动端查商品和取图片的流程。代理只需要调用一次 `diagram_from_paths`。
+
+```json
+{
+  "paths": [
+    ["Mobile app", "Catalog", "PostgreSQL"],
+    ["Mobile app", "Catalog", "Object storage"]
+  ],
+  "symbols": [{"node":"Catalog","role":"Search engine"}]
+}
+```
+
+两条路径自动合并成四个节点、三条连线。相同名称共享一个节点，重名的独立服务请加上各自所属模块。业务名称和图标语义可以分开指定。代理会收到 PNG、图标选择、关系数据和版本号，可以继续修改或导出原稿。
+
+| 代理要完成的工作 | V-Excalibur 提供的能力 |
+| --- | --- |
+| 从代码梳理系统 | 从路径直接成图，自动生成 ID、排版、绑定。复杂的边标签和事件类型可用 `diagram_create` 单独指定 |
+| 核对素材是否合适 | `scene_search` 返回可编辑候选及预览，支持中英文别名 |
+| 核对图是否表达了原关系 | `diagram_view` 返回可追踪的关系和重开后的检查结果，`diagram_trace` 高亮链路 |
+
+- **画一次，回答多种问题。** 用 `diagram_trace` 从故障节点反查上游，或单独高亮两点间的有向最短路径。其他部分留在原位，切换视角不用重新找节点。
+- **把图直接发给同事。** 单个 HTML 支持左右键切换讲解步骤、点击放大、下载当前 PNG 和完整原稿。接收者只需浏览器。文件包含整个场景，淡化不等于脱敏。
+- **把修改权交还给评审者。** 在已有图稿上按依赖分组预览变更，标记越界影响，保护锁定元素，只合并明确接受的组。
+
+[官方工具清单](https://github.com/excalidraw/excalidraw-mcp/blob/main/manifest.json)列出的 `create_view` 接收 Excalidraw 图元。V-Excalibur 让代理直接提交路径，省去编排坐标和维护图元引用的工作。服务器本身不调用付费模型。当前通过 stdio 返回预览，图结构改版会重新排版，手工布局请走原稿审查流程。
+
+## 自由绘图
+
+画界面线框图、教学示意图或插画时，让 Agent 调用 `scene_create`。它接受带坐标的原生图形，可用 `scene_search` 查找素材。响应包含 PNG、质量检查和可直接保存为 .excalidraw 的 scene。需要自动布局或后续追踪路径时，使用 `diagram_create`。长图会比较整组换行与单排布局，优先保留连线说明。
+
+## 让主体本身表达含义
+
+默认的 `sketch` 用手绘主体、图下标题和分区组织画面。`diagram_from_paths` 适合快速整理路径。`diagram_create` 还能指定分区、局部绘图和连线方向。需要统一卡片时传 `"style":"cards"`，省略分区、笔画和端口。
+
+```json
+{
+  "title": "Review queue",
+  "nodes": [
+    {"id":"in","label":"Requests","role":"Message queue"},
+    {"id":"check","label":"Review","drawing":"person"},
+    {"id":"out","label":"Approved","drawing":[
+      {"type":"ellipse","x":15,"y":5,"width":70,"height":70,"backgroundColor":"#b7efd7"},
+      {"type":"line","x":30,"y":40,"points":[[0,0],[14,14],[40,-16]],"strokeWidth":4}
+    ]}
+  ],
+  "sections":[{"title":"Intake","rows":[["in"]]},{"title":"Decision","rows":[["check","out"]]}],
+  "edges":[{"from":"in","to":"check"},{"from":"check","to":"out","emphasis":"focus"}]
+}
+```
+
+- 每个节点的 `drawing` 可选内置手绘主题，或在 100 × 80 的局部画板上组合最多 40 个椭圆、矩形、菱形和折线。折线的点相对起点，首点为 `[0,0]`。优先级为 `drawing`、明确指定的 `asset`、通用角色、名称匹配。设 `drawing:null` 清除手动绘图。
+- 省略 `sections` 时按关系自动分层。指定分区时，每个节点 ID 必须恰好出现一次。每行从左向右排列，空标题隐藏边框。修改分区成员时，随 `diagram_revise` 一起传入完整分区。传空数组恢复自动布局。
+- 连线可用 `fromSide` 和 `toSide` 指定入口和出口。检查 `layouts[0].missingLabels` 中从零开始的边序号，必要时缩短文字或调整走线。导出 `json` 可保存分区、笔画和连线意图。
+
+## 可复现的公开需求
+
+在源码仓库运行 `node scripts/mcp/gallery.mjs output/mcp/new-gallery`，使用新的输出目录。示例由代理按公开需求整理为关系和笔画，输出 Excalidraw 原稿、PNG 和可重放 JSON。原需求中指定的 Mermaid 格式和文档交付范围不在这些示例内。
+
+- [Omni #6](https://github.com/Fall1ar/Omni/issues/6) 展示本地插件与独立服务的边界。
+- [triage4s #70](https://github.com/pavanvamsi3/triage4s/issues/70) 展示两种输入来源和校验回程。
+- [SafaiOS #150](https://github.com/TheVicky1/Safai_OS/issues/150) 把上报、核验、超时复核和积分结算合在一张流程图中。
+
+## 安装独立包
+
+在源码目录执行 `npm run mcp:pack` 可构建 `output/mcp/v-excalibur-mcp-1.4.2.tgz`。拿到这个文件后，使用 Node 22 或 24 安装，无需克隆项目或配置模型密钥。
+
+```sh
+npm install -g ./v-excalibur-mcp-1.4.2.tgz
+```
+
+在 MCP 客户端中选择 stdio，命令填 `v-excalibur-mcp`。Windows 默认用 Edge，其他系统可设置 `CHROME_CHANNEL=chrome` 使用已安装的 Chrome。需要写文件时，把 `MCP_EXPORT_DIR` 设为现有目录的绝对路径。首次安装需要获取 playwright-core。绘制和导出在本机完成。
+
+> 请读当前仓库的入口和调用关系，用 V-Excalibur 画一张适合 README 的架构图。先看 PNG，检查主路径、素材和连线。导出可编辑文件和能逐条演示路径的 HTML。
+
+第一条路径会高亮。省略方向时，有连线的图会尝试横排和竖排，检查原稿重开后的遮挡、交叉和画幅。返回的 `layouts` 按推荐顺序列出可用方案。代理仍需核对 PNG 和实际业务含义。用 `role` 指定通用符号，用 `detail` 说明职责，用 `emphasis` 标明主次。具体产品可用 `asset` 指定素材 ID。
+
+## Connect from source
+
+Use Node 24. Install development dependencies with `npm ci --legacy-peer-deps`. Install Edge on Windows or set `CHROME_CHANNEL` to an installed Chrome channel. On Linux and macOS you can also install the Playwright Chromium build with `npx playwright-core install chromium`. Add the following entry to the client's MCP configuration and replace the directory with the repository root.
+
+```json
+{
+  "mcpServers": {
+    "v-excalibur": {
+      "command": "node",
+      "args": ["--import", "tsx", "scripts/mcp/server.ts"],
+      "cwd": "/absolute/path/to/V-excalibur",
+      "env": { "CHROME_CHANNEL": "chrome", "MCP_EXPORT_DIR": "/existing/export/folder" }
+    }
+  }
+}
+```
+
+Remove the channel override for Edge on Windows. For clients without `cwd`, use a launcher that changes to this repository before running `npm run --silent mcp`. Set `MCP_EXPORT_DIR` to an existing output directory to enable file creation. Only new files are created. Without it the server returns JSON or PNG in the tool response. It cannot read a user's files by path. The MCP client itself may share tool results with its model.
+
+## Agent-assisted installation from a checkout
+
+1. Check for Node.js 22 or 24 and npm. From the intended source checkout, run npm run mcp:pack to make output/mcp/v-excalibur-mcp-1.4.2.tgz; use that file, not an older website download.
+2. Install with npm install --ignore-scripts --prefix <user-owned-install-directory> ./output/mcp/v-excalibur-mcp-1.4.2.tgz. Use a dedicated folder. Resolve the installed node_modules/v-excalibur-mcp/scripts/mcp/server.mjs and node executable to absolute paths.
+3. Register a local stdio server named v-excalibur using the node executable and installed script as its sole argument. Keep other configuration unchanged. On Windows the renderer uses Edge by default; the optional CHROME_CHANNEL setting can point to Chrome. Set MCP_EXPORT_DIR only when file exports are needed.
+4. Reconnect, call canvas_start and open the returned local URL in a full browser tab or the client’s built-in browser. Call canvas_add to publish App → API → DB. Only report success once the editable graph appears.
+
+## Try it
+
+> 用 V-Excalibur 画一个构建流水线。GitHub 触发构建，成功后发布到 Kubernetes，失败时通知 Slack。先看素材，再画图。检查连线，给我预览和可编辑文件。
+
+1. Call `scene_search` with `{"query":"Kubernetes Ingress","preview":true}`. It returns up to 12 asset IDs and an optional sheet showing the first six. Use an exact ID to specify artwork. Unknown or ambiguous labels stay plain. Use `"asset":"none"` to force text.
+2. Call `diagram_create` with this graph. Inspect its PNG and check `quality`, especially `captionOverlaps`, `conflicts` and `restored`. A zero count does not validate the meaning of the drawing.
+
+```json
+{
+  "title": "Build & release",
+  "nodes": [
+    {"id":"repo","label":"GitHub"},
+    {"id":"build","label":"Build","role":"Build service","detail":"Run tests","emphasis":"focus"},
+    {"id":"deploy","label":"Kubernetes"},
+    {"id":"notify","label":"Slack"}
+  ],
+  "edges": [
+    {"from":"repo","to":"build","label":"push"},
+    {"from":"build","to":"deploy","label":"passed"},
+    {"from":"build","to":"notify","kind":"event","label":"failed"}
+  ]
+}
+```
+
+3. Use `diagram_revise` with the returned `revision` and `"direction":"down"`. It creates a separate revision. Optional `upsert` merges fields by ID, `remove` drops nodes and their incident links, and `edges` replaces the whole edge list. `diagram_view` recalls any of the last 12 versions in this process. The limit is 40 nodes and 72 links. The graph API supports distinct endpoints, so draw self-loops manually.
+4. Use `diagram_export` with the chosen `revision` and `format` of `excalidraw` or `png`. Supply `basename` only for disk export. Save the native file for manual editing. Export `json` for later use with `diagram_create` in a fresh session. This graph preserves intent and recomputes geometry.
+5. For existing drawings, pass the complete JSON values as `original` and `candidate` to `scene_review`. The optional `scope` is an array of element IDs. Show the groups to the user, then call `scene_apply` with the same inputs and explicit `accept` group IDs. An empty array preserves the original. Pass the returned scene to `scene_inspect` as `scene`.
+
+## Ship a walkthrough
+
+Use the revision returned in step 2. Run `diagram_trace` with `{"revision":"…","from":"deploy","upstream":true}` to see everything that can reach production. With a destination, the tool follows one shortest route in edge input order. Events are directed and `both` works in either direction. Unreachable requests fail explicitly.
+
+Pass this to `diagram_export` with a fresh basename in the configured directory.
+
+```json
+{
+  "revision": "<revision from diagram_create>",
+  "format": "html",
+  "basename": "release",
+  "steps": [
+    {"title":"Release","from":"repo","to":"deploy"},
+    {"title":"Build failure","from":"repo","to":"notify"}
+  ]
+}
+```
+
+Up to eight views share the original layout. The offline file includes the complete editable scene. Review it before sharing. Use the arrow keys to switch paths and click to zoom.
+
+Run `node scripts/mcp/smoke.mjs` to exercise the offline tools through a real stdio client, open the walkthrough offline and verify that the download retains the original scene.
+
+Run `node scripts/mcp/example.mjs <new-directory> [installed-server.mjs]` from the repository to regenerate the two-entry architecture diagram and offline walkthrough.

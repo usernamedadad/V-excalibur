@@ -1,0 +1,12 @@
+{
+  "name": "shop",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200,
+    200
+  ],
+  "firstShapeMs": 64902,
+  "elapsedMs": 87759,
+  "records": 56
+}

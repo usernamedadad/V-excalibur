@@ -17,18 +17,37 @@ export function hasDraftContent(project: ProjectRecord): boolean {
     || project.visualDocument?.parts.length);
 }
 
-/** Keep the latest complete snapshot per draft; ordinary autosaves are not new drafts. */
-export function collectProjectDrafts(project: ProjectRecord, versions: ProjectVersionRecord[]): ProjectDraft[] {
-  const drafts = new Map<string, ProjectDraft>();
-  const put = (snapshot: ProjectRecord, versionId?: string) => {
-    if (snapshot.lastMode === 'drawio') return;
-    const id = projectDraftId(snapshot), previous = drafts.get(id);
-    drafts.set(id, { id, title: snapshot.draftTitle || snapshot.name || '未命名图稿',
-      createdAt: snapshot.draftCreatedAt || previous?.createdAt || snapshot.updatedAt,
-      updatedAt: snapshot.updatedAt, versionId: versionId || previous?.versionId, snapshot,
-      current: id === projectDraftId(project) });
+/** Only these fields belong in the history list. Never retain a scene, attachment or chat here. */
+export function describeDraft(snapshot: ProjectRecord, versionId?: string) {
+  return {
+    id: projectDraftId(snapshot), versionId, mode: snapshot.lastMode,
+    title: snapshot.draftTitle || snapshot.name || '未命名图稿',
+    createdAt: snapshot.draftCreatedAt, updatedAt: snapshot.updatedAt,
+    hasContent: hasDraftContent(snapshot),
   };
-  [...versions].sort((a, b) => a.versionNumber - b.versionNumber).forEach(version => put(version.snapshot, version.id));
-  put(project);
-  return [...drafts.values()].filter(value=>hasDraftContent(value.snapshot)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+type DraftInfo = ReturnType<typeof describeDraft>;
+export type DraftSummary = Omit<ProjectDraft, 'snapshot'> & { mode: ProjectRecord['lastMode'] };
+
+/** Fold in ascending version order. A later empty draft must hide its older, non-empty versions. */
+export function collectDraftSummaries(project: ProjectRecord, ordered: Iterable<DraftInfo>): DraftSummary[] {
+  const currentId = projectDraftId(project);
+  const drafts = new Map<string, DraftSummary & { hasContent: boolean }>();
+  const put = (info: DraftInfo) => {
+    if (info.mode === 'drawio') return;
+    const previous = drafts.get(info.id);
+    drafts.set(info.id, { ...info, current: info.id === currentId,
+      createdAt: info.createdAt || previous?.createdAt || info.updatedAt,
+      versionId: info.versionId || previous?.versionId });
+  };
+  for (const info of ordered) put(info);
+  put(describeDraft(project));
+  return [...drafts.values()].filter(value => value.hasContent).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function collectProjectDrafts(project: ProjectRecord, versions: ProjectVersionRecord[]): ProjectDraft[] {
+  const ordered = [...versions].sort((a, b) => a.versionNumber - b.versionNumber);
+  const byId = new Map(versions.map(v => [v.id, v.snapshot]));
+  return collectDraftSummaries(project, ordered.map(v => describeDraft(v.snapshot, v.id)))
+    .map(row => ({ ...row, snapshot: row.current ? project : byId.get(row.versionId!)! }));
 }

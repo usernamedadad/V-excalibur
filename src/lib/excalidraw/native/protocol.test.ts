@@ -54,3 +54,16 @@ it("rejects unbindable endpoints, invalid frames and generated label ID collisio
   expect(make([{ ...card, label: { text: "标题" } }, { id: "card__label", type: "text", x: 0, y: 0, text: "独立文字" }])).toThrow("冲突");
   expect(make([{ ...card, type: "frame", children: ["card"] }])).toThrow("自身引用");
 });
+
+it("compiles visual roles once and keeps authored overrides", () => {
+  const record = recordSchema.parse({type:"upsert",elements:[
+    {...card,emphasis:"focus",label:{text:"API"},strokeColor:"#111111"},
+    {id:"link",type:"arrow",emphasis:"support",connection:{start:{id:"card"},end:{id:"db"}}},
+  ]});
+  expect(record).toMatchObject({elements:[
+    {strokeColor:"#111111",backgroundColor:"#e1ecff",label:{text:"API",strokeColor:"#123b88"}},
+    {strokeWidth:1.25,strokeColor:"#697e94"},
+  ]});
+  expect(recordSchema.parse(record)).toEqual(record);
+  expect(JSON.stringify(record)).not.toContain("emphasis");
+});

@@ -15,5 +15,15 @@ jobs:
           cache: npm
       - run: npm ci --legacy-peer-deps
       - run: npm run lint
+      - run: npx tsc -p scripts/tsconfig.json
       - run: npm test
+      - run: npm run bench:replay -- ci
+        env:
+          CHROME_CHANNEL: chrome
+      - run: npm run bench:replay -- field --field
+        env:
+          CHROME_CHANNEL: chrome
+      - run: node scripts/mcp/smoke.mjs
+        env:
+          CHROME_CHANNEL: chrome
       - run: npm run build

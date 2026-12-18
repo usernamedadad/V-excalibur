@@ -3,7 +3,7 @@ import {beforeEach,expect,it,vi} from "vitest";
 import {workspace} from "./database";
 import {createProject,getProject,updateProject,deleteProject,getProjectHistory,restoreProjectVersion,listProjects} from "../projectApi";
 import {exportWorkspace,importWorkspace} from "./backup";
-import {sceneEditSignature} from "../diagram/planning/draftScene";
+import {sceneEditSignature, storedSceneRevision, SceneConflictError} from "../diagram/planning/draftScene";
 import {commitLocalContext} from "./attachmentContext";
 import {attachmentContextRevision} from "../attachments/context";
 beforeEach(async()=>{await Promise.all(workspace.tables.map(t=>t.clear()));vi.restoreAllMocks();});
@@ -52,4 +52,23 @@ it("commits context against content rather than overwriting newer references",as
 it("rolls back project writes when recording a version fails",async()=>{
   const p=await createProject();vi.spyOn(workspace.versions,"add").mockRejectedValueOnce(new Error("QuotaExceededError"));
   await expect(updateProject(p.id,{mermaidCode:"graph TD\nA-->B"})).rejects.toThrow();expect((await getProject(p.id)).mermaidCode).toBe("");
+});
+
+it('rejects stale approval, chat and autosave after a background-only change', async () => {
+  const original = await createProject({ initialScene: {
+    elements: [{ id: "title", version: 1 }], appState: { viewBackgroundColor: "#ffffff" },
+  } });
+  const expectedSceneRevision = storedSceneRevision(original);
+  const newer = await updateProject(original.id, {
+    expectedSceneRevision, excalidrawData: { ...original.excalidrawData, appState: { viewBackgroundColor: "#ffec99" } },
+  });
+  for (const patch of [
+    { excalidrawData: { elements: [{ id: "title", version: 2 }] } },
+    { messages: [] },
+    { excalidrawData: original.excalidrawData },
+  ]) {
+    await expect(updateProject(original.id, { ...patch, expectedSceneRevision })).rejects.toBeInstanceOf(SceneConflictError);
+  }
+  expect(await getProject(original.id)).toEqual(newer);
+  expect(await getProjectHistory(original.id)).toHaveLength(2);
 });

@@ -1,0 +1,11 @@
+{
+  "name": "rollout",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200
+  ],
+  "firstShapeMs": 206477,
+  "elapsedMs": 230976,
+  "records": 37
+}

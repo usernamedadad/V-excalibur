@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "incremental": false, "plugins": [] },
+  "include": ["./mcp/**/*.ts", "./mcp/**/*.tsx", "./renderer/*.ts", "./benchmark/*.ts"],
+  "exclude": ["../node_modules"]
+}

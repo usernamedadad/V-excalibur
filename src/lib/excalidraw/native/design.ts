@@ -122,6 +122,7 @@ export class NativeDesign {
     if (element.contentSlots) {
       const slots = element.contentSlots;
       if ([slots.title, slots.body, slots.footer].filter(Boolean).some(id => target(id!)?.type !== 'text')
+        || slots.supplementalArtwork && target(slots.supplementalArtwork)?.type !== 'library'
         || slots.artwork.some(id => !['rectangle', 'ellipse', 'diamond', 'text', 'line', 'library'].includes(String(target(id)?.type)))) {
         throw new Error(`元素 ${element.id} 的组合内容角色无效`);
       }

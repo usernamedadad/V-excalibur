@@ -92,7 +92,7 @@ function detectedCapability(config: ModelProtocolConfig): ThinkingCapability {
       'qwen3.6-plus-2026-04-02', 'qwen3.7-flash-2026-07-15', 'qwen3.6-flash-2026-04-16'].includes(family);
     if (datedQwen && !verifiedSnapshot) return unknown;
     if (qwen(family) || deepseek(family) || kimi(family) || glm(family)) return known('enable-thinking', true,
-      /^qwen3\.8-|^qwen4-max(?:-|$)|^kimi-k3\.1-pro$/.test(family));
+      /^deepseek-v4\.1-flash-1214$|^qwen3\.8-|^qwen4-max(?:-|$)|^kimi-k3\.1-pro$/.test(family));
     return unknown;
   }
   if (['api.siliconflow.cn', 'api.siliconflow.com'].includes(host)) {

@@ -1,0 +1,11 @@
+{
+  "name": "restyle",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200
+  ],
+  "firstShapeMs": 5463,
+  "elapsedMs": 6169,
+  "records": 5
+}

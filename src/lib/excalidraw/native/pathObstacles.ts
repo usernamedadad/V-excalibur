@@ -28,11 +28,12 @@ export function sceneObstacles(scene: readonly SceneElement[]): Obstacle[] {
     const heading = labels?.some(label => measured.some(item => item.id === label.id && item.element.verticalAlign === 'top'));
     // A titled layer containing independently connected subjects is still a
     // region. Its heading remains an obstacle; its background is not a wall.
-    if (heading && children.filter(child => child.kind === 'node' && connectedIds.has(child.id)).length >= 2) return false;
+    const endpoints = children.filter(child => child.kind === 'node' && connectedIds.has(child.id)).length;
+    if (heading && (endpoints >= 2 || (endpoints === 1 && !connectedIds.has(obstacle.id)))) return false;
     // A connected illustrated subject remains solid even if its own artwork
     // contains small shapes. Multiple independently connected children still
     // establish a region containing a real local graph.
-    if(connectedIds.has(obstacle.id)&&children.filter(child=>child.kind==='node'&&connectedIds.has(child.id)).length<2)return true;
+    if (connectedIds.has(obstacle.id) && endpoints < 2) return true;
     if (labels?.some(label => label.type === 'text')) return true;
     return !children.some(child => child.kind === 'node') && children.filter(child => child.kind === 'text').length < 2;
   });

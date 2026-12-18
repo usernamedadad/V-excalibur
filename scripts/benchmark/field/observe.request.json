@@ -1,0 +1,1 @@
+{"elements": [], "selectedIds": [], "overview": false, "prompt": "为值班手册画 Prometheus 监控架构。服务发现给 Prometheus 提供目标，Prometheus 主动拉取 API、节点 Exporter、Pushgateway 三路指标；短任务只推到 Pushgateway。标明本地 TSDB、规则评估和远程写入。Grafana 通过 PromQL 查询。告警交给 Alertmanager 分组去重，再按严重度发到 Slack 或 PagerDuty。区分查询、采集和告警方向。"}

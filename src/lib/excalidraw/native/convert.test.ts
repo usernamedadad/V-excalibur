@@ -6,7 +6,7 @@ import { inspectNativeReadability } from './inspection';
 import {loadSkeletonFonts} from '@/lib/converter/loadSkeletonFonts';
 
 vi.mock("@/lib/converter/loadSkeletonFonts", () => ({ loadSkeletonFonts: vi.fn() }));
-vi.mock("@excalidraw/excalidraw", () => ({ FONT_FAMILY: {},
+vi.mock("@excalidraw/excalidraw", () => ({ FONT_FAMILY: { Excalifont: 5, Helvetica: 2, Nunito: 6 },
   getCommonBounds: (elements: Array<Record<string, number>>) => [Math.min(...elements.map(e => e.x)), Math.min(...elements.map(e => e.y)),
     Math.max(...elements.map(e => e.x + e.width)), Math.max(...elements.map(e => e.y + e.height))],
   restoreElements: (elements: Array<Record<string, unknown>>) => elements,
@@ -360,4 +360,51 @@ it('follows a locally moved target with its existing arrow and owned label while
   expect(result.find(element => element.id === 'edge-label')).toMatchObject({ text: '请求', containerId: 'edge', strokeColor: '#1971c2' });
   expect(result.find(element => element.id === untouched.id)).toEqual(untouched);
   expect(await converter.render(true)).toEqual(result);
+});
+
+it.each([
+  ['default',5,5,.4,1.7],
+  ['handdrawn',5,5,1,1.7],
+  ['plain',2,2,0,0],
+] as const)('applies %s to cards, free text and declarative connectors in preview and final', async (style,cardFont,otherFont,rough,authoredRough) => {
+  const design = new NativeDesign();
+  const longBody = 'Exchange an authorization token and retain the full request history without truncating labels.';
+  design.accept(recordSchema.parse({type:'upsert',elements:[
+    {id:'auth',type:'rectangle',x:20,y:50,width:280,height:130,emphasis:'peer',
+      children:['auth-title','auth-body'],contentSlots:{title:'auth-title',body:'auth-body',artwork:[],layout:'text'}},
+    {id:'auth-title',type:'text',x:45,y:70,text:'Authentication',fontFamily:5},
+    {id:'auth-body',type:'text',x:45,y:94,text:longBody,fontFamily:5},
+    {id:'db',type:'rectangle',x:400,y:50,width:220,height:118,roughness:1.7,label:{text:'存储'}},
+    {id:'heading',type:'text',x:20,y:0,text:'票据 OCR',fontSize:30},
+    {id:'link',type:'arrow',emphasis:'focus',connection:{start:{id:'auth'},end:{id:'db'}},label:{text:'提交请求'}},
+  ]}));
+  const converter = new NativeSceneConverter(design,'Draw an architecture diagram',style);
+  const preview = await converter.render();
+  design.accept({type:'finish',title:'票据 OCR'});
+  for (const scene of [preview,await converter.render(true)]) {
+    const find = (id:string) => scene.find(e=>e.id===id);
+    expect(find('auth-title')).toMatchObject({fontFamily:cardFont,text:'Authentication'});
+    expect(find('auth-body')).toMatchObject({fontFamily:cardFont,originalText:longBody,text:longBody});
+    expect(find('heading')).toMatchObject({fontFamily:otherFont});
+    expect(find('db__label')).toMatchObject({fontFamily:otherFont});
+    expect(find('link__label')).toMatchObject({fontFamily:otherFont});
+    expect(find('auth')).toMatchObject({roughness:rough});
+    expect(find('db')).toMatchObject({roughness:authoredRough});
+    expect(find('link')).toMatchObject({roughness:rough,startBinding:{elementId:'auth'},endBinding:{elementId:'db'}});
+  }
+});
+
+it('does not apply a fresh appearance to existing artwork during an ordinary title edit', async () => {
+  const existing = [
+    {id:'handmade',type:'rectangle',x:20,y:50,width:280,height:130,roughness:2.5},
+    {id:'title',type:'text',x:45,y:70,text:'Old Title',fontFamily:5,width:160,height:25},
+  ];
+  const design = new NativeDesign(existing);
+  design.accept(recordSchema.parse({type:'upsert',elements:[
+    {id:'title',type:'text',x:45,y:70,text:'New Title',fontFamily:5},
+  ]}));
+  design.accept({type:'finish',title:'Another title'});
+  const result = await new NativeSceneConverter(design,'No hand-drawn lines', 'plain').render(true);
+  expect(result.find(e=>e.id==='handmade')).toEqual(existing[0]);
+  expect(result.find(e=>e.id==='title')).toMatchObject({text:'New Title',fontFamily:5});
 });

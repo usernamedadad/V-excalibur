@@ -51,7 +51,7 @@ it('keeps the whole enabled directory available to lookup beyond the former 500 
 });
 
 it('adds rare named products and UI stocks without turning fixed examples into parameterized drawings',()=>{
- expect(libraryCatalog.items.filter(item=>activeBuiltin(item.id))).toHaveLength(1333);
+ expect(libraryCatalog.items.filter(item=>activeBuiltin(item.id))).toHaveLength(1420);
  const pool=libraryDesignCatalog();
  expect(executeNativeLibraryTool('search_library',{queries:['AWS Cost Explorer','Google Cloud Cloud Tasks','表单按钮','三档定价卡片示例']},pool)
   .results?.map(row=>row.items[0]?.libraryItemId)).toEqual(['lib-aws-architecture-237','lib-google-cloud-67','lib-form-controls-0','lib-web-components-8']);

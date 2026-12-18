@@ -5,6 +5,7 @@ import { DRAWING_REASONING_EFFORT } from "@/lib/shared/reasoning";
 
 import AppShell from "@/components/AppShell";
 import HomeHero from "@/components/HomeHero";
+import { useTemplateProject } from '@/components/workbench/useTemplateProject';
 import QuickStarts from "@/components/workbench/QuickStarts";
 import { loadExampleAttachment, type ComposerExample } from '@/components/workbench/featuredExamples';
 import { drawingTemplates } from '@/components/workbench/templates';
@@ -26,11 +27,11 @@ import './workbench-create.css';
 const modeExamples: Record<Locale, Record<EditorMode, string>> = {
   "zh-CN": {
     mermaid: "描述想梳理的流程、系统或关系…",
-    excalidraw: "描述想画的内容，或从一个想法开始…",
+    excalidraw: "画一张手绘图，讲讲一封邮件是怎样从发件箱到达收件人的…",
   },
   en: {
     mermaid: "Describe a workflow, system, or relationship…",
-    excalidraw: "Describe a diagram, or start with an idea…",
+    excalidraw: "Sketch how an email travels from the outbox to the inbox…",
   },
 };
 
@@ -50,6 +51,8 @@ export default function HomePage() {
   const [draftReady, setDraftReady] = useState(false);
   const [startError, setStartError] = useState("");
   const en = locale === 'en';
+  const { opening, open } = useTemplateProject(en);
+  const ready = draftReady && !loadingExample && !opening;
   const draftId = useRef("");
   const draftQueue = useRef(Promise.resolve());
   const activeTask = useRef<AttachmentRun | null>(null);
@@ -98,7 +101,7 @@ export default function HomePage() {
       } else {
         setAttachments(items => items.some(item => item.exampleSample) ? items.filter(item => !item.exampleSample) : items);
       }
-      
+
       setPrompt(example.prompt[en ? 1 : 0]);
       setMode(example.mode);
       requestAnimationFrame(() => {
@@ -119,12 +122,15 @@ export default function HomePage() {
   useEffect(() => {
     if (!draftReady) return;
     const url = new URL(window.location.href);
-    const item = drawingTemplates.find(template => template.id === url.searchParams.get('template'));
+    const item = drawingTemplates.find(template => !template.mcpOnly && template.id === url.searchParams.get('template'));
     if (!item) return;
     url.searchParams.delete('template');
     window.history.replaceState(window.history.state, '', url);
-    if(item.prompt[en?1:0]?.trim())void applyExample(item);
-  }, [applyExample, draftReady,en]);
+    if(item.prompt[en?1:0]?.trim()) {
+      if(prompt.trim() && !window.confirm(en?'Replace your current draft with this prompt?':'用模板提示词替换当前草稿？'))return;
+      void applyExample(item);
+    }
+  }, [applyExample, draftReady,en,prompt]);
 
   const openBlank = async () => {
     if (creating || loadingExample || !draftReady) return;
@@ -135,14 +141,14 @@ export default function HomePage() {
       const instruction = instructionFor('home', mode);
       carryInstruction(project.id, instruction); finishInstruction('home', instruction);
       router.push(`/canvas/${mode}?mode=new&project=${project.id}`);
-    } catch (error) {
-      setStartError(error instanceof Error ? error.message : (locale === 'en' ? 'Could not open canvas.' : '无法打开画布，请重试。'));
+    } catch {
+      setStartError(en ? 'Could not create a canvas. Check browser storage.' : '无法创建画布，请检查浏览器存储空间。');
     } finally { setCreating(false); }
   };
 
   const start = async () => {
     if (creating || loadingExample || !draftReady) return;
-    setStartError(""); 
+    setStartError("");
     const nextPrompt = prompt.trim();
     const instruction = instructionFor('home', mode);
     let task;
@@ -187,9 +193,9 @@ export default function HomePage() {
     <HomeHero mode={mode} onMode={selectMode} prompt={prompt} onPrompt={setPrompt} promptRef={promptRef}
       progress={attachmentProgress}
       attachments={attachments} onAttachments={setAttachments} locale={locale} t={t} placeholder={modeExamples[locale][mode]}
-      creating={creating} ready={draftReady && !loadingExample} onSend={() => void start()} error={startError}
+      creating={creating} ready={ready} onSend={() => void start()} error={startError}
       onBlank={() => void openBlank()}
       onCancel={() => { activeTask.current?.cancel(); setStartError(locale === "en" ? "Cancelled. Draft preserved." : "已取消，草稿和附件已保留。"); }}/>
-    <QuickStarts en={en} mode={mode} disabled={creating || loadingExample || !draftReady} onChoose={example => void applyExample(example)}/>
+    <QuickStarts en={en} mode={mode} disabled={creating || !ready} onEdit={open} opening={opening} hasDraft={Boolean(prompt.trim())} onChoose={example => void applyExample(example)}/>
   </div></AppShell>;
 }

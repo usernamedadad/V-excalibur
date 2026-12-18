@@ -1,3 +1,5 @@
+import { drawingTemplates } from '@/components/workbench/templates';
+import { libraryDesignCatalog } from '@/lib/excalidraw/library/catalog';
 import {beforeEach, expect, it, vi} from 'vitest';
 import {POST} from '@/app/api/excalidraw/stream/route';
 import {selectLibraryCandidates} from '@/lib/excalidraw/library/candidates';
@@ -52,4 +54,70 @@ it('repairs a catalogue-array response as a scene without restarting discovery',
   expect(callLLMStream).toHaveBeenCalledTimes(2);
   expect(vi.mocked(callLLMStream).mock.calls[1][2]).toMatchObject({responseFormat:{type:'json_schema'}});
   expect(vi.mocked(callLLMStream).mock.calls[1][2]?.tools).toBeUndefined();
+});
+
+it('gives a native Web OCR request only supported role hints, without another model turn or a forced icon', async () => {
+  const availableLibraryItems=[
+    ['lib-system-symbols-50','Authentication service'],
+    ['lib-system-symbols-16','Object storage'],
+    ['lib-system-symbols-66','Event broadcast'],
+    ['lib-system-symbols-12','Backend service'],
+    ['lib-astronomy-5','Gemini zodiac symbol'],
+    ['lib-aws-architecture-74','AWS S3'],
+  ].map(([libraryItemId,name])=>({libraryItemId,name,width:70,height:70}));
+  const prompt='Draw an architecture diagram: Supabase (Auth, Storage, Realtime, Edge Functions), receipt OCR with Gemini, AWS S3.';
+  const response=await POST(new Request('http://localhost/api/excalidraw/stream',{method:'POST',
+    headers:{'content-type':'application/json','x-autoflow-model':encodeURIComponent(JSON.stringify(config))},
+    body:JSON.stringify({projectId:'fixture',runId:'ocr-role-hints',mode:'generate',prompt,intentPrompt:prompt,baseRevision:'',libraryCatalogue:true,availableLibraryItems}),
+  }));
+  const events=(await response.text()).split('\n').filter(line=>line.startsWith('data: ')).map(line=>JSON.parse(line.slice(6)));
+  const context=events.find(event=>event.type==='context').context;
+  expect(context.initialLibraryIds).toEqual([
+    'lib-system-symbols-50','lib-system-symbols-16','lib-system-symbols-66','lib-system-symbols-12','lib-aws-architecture-74',
+  ]);
+  expect(context.libraryItems.map((item:{id:string})=>item.id)).not.toContain('lib-astronomy-5');
+  const records=events.filter(event=>event.type==='record').map(event=>event.record);
+  expect(records.flatMap(record=>record.elements||[]).map(element=>element.type)).toEqual(['ellipse']);
+  expect(events.some(event=>event.type==='complete')).toBe(true);
+  expect(callLLMStream).toHaveBeenCalledTimes(1);
+});
+
+const receiptPrompt=drawingTemplates.find(template=>template.id==='receipt-ocr')!.prompt[0];
+const receiptRoleCandidates=['lib-system-symbols-50','lib-system-symbols-66'];
+it.each([
+  ['real template',receiptPrompt,[],receiptRoleCandidates],
+  ['other vendor',receiptPrompt.replace('Supabase','Azure'),[],receiptRoleCandidates],
+  ['disabled symbols',receiptPrompt,receiptRoleCandidates,[]],
+] as const)('uses scoped Chinese role aliases on the first real Web request: %s',async(_case,prompt,disabled,expected)=>{
+  const availableLibraryItems=libraryDesignCatalog().filter(item=>!(disabled as readonly string[]).includes(item.libraryItemId));
+  const response=await POST(new Request('http://localhost/api/excalidraw/stream',{method:'POST',
+    headers:{'content-type':'application/json','x-autoflow-model':encodeURIComponent(JSON.stringify(config))},
+    body:JSON.stringify({projectId:'fixture',runId:'receipt-zh',mode:'generate',prompt,baseRevision:'',libraryCatalogue:true,availableLibraryItems}),
+  }));
+  const events=(await response.text()).split('\n').filter(line=>line.startsWith('data: ')).map(line=>JSON.parse(line.slice(6)));
+  expect(events.some(event=>event.type==='complete')).toBe(true);
+  expect(callLLMStream).toHaveBeenCalledTimes(1);
+  const sent=JSON.parse(String(vi.mocked(callLLMStream).mock.calls[0][0][1].content));
+  const ids=sent.availableLibraryItems.rows.map((row:unknown[])=>row[0]);
+  expect(ids).toEqual(events.find(event=>event.type==='context').context.initialLibraryIds);
+  expect(ids.filter((id:string)=>receiptRoleCandidates.includes(id))).toEqual(expected);
+  expect(ids).not.toContain('lib-astronomy-5');
+  const records=events.filter(event=>event.type==='record').map(event=>event.record);
+  expect(records.flatMap(record=>record.elements||[]).map(element=>element.type)).toEqual(['ellipse']);
+});
+
+it.each(['',' Use a hand-drawn style.'])('sends the peer rule with the first model request for architecture%s',async style=>{
+  const prompt=drawingTemplates.find(template=>template.id==='receipt-ocr')!.prompt[1]+style;
+  const availableLibraryItems=libraryDesignCatalog();
+  const response=await POST(new Request('http://localhost/api/excalidraw/stream',{method:'POST',
+    headers:{'content-type':'application/json','x-autoflow-model':encodeURIComponent(JSON.stringify(config))},
+    body:JSON.stringify({projectId:'fixture',runId:'peer-rules',mode:'generate',prompt,baseRevision:'',libraryCatalogue:true,availableLibraryItems}),
+  }));
+  expect(await response.text()).toContain('"type":"complete"');
+  expect(callLLMStream).toHaveBeenCalledTimes(1);
+  const system=String(vi.mocked(callLLMStream).mock.calls[0][0][0].content);
+  expect(system.match(/For genuinely comparable cards in a group/g)).toHaveLength(1);
+  expect(system).toContain('reuse the same neutral symbol for the same role');
+  expect(system).toContain('never force a long name onto one line');
+  expect(system).toContain('Use text-only for deliberate omissions');
 });

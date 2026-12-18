@@ -54,3 +54,24 @@ async function render(project: ProjectRecord): Promise<string> {
   }
   return "";
 }
+
+/** The history dialog displays a 614×330 preview, not the full export. Avoid asking
+ * the browser to lay out thousands of SVG paths while animating the dialog. */
+export async function renderDraftPreview(project: ProjectRecord): Promise<Blob | null> {
+  const scene = project.excalidrawData;
+  if (project.lastMode === 'excalidraw' && scene?.elements?.length) {
+    const { exportToBlob } = await loadExcalidraw();
+    return exportToBlob({
+      elements: scene.elements.filter(element => !element.isDeleted) as Parameters<typeof exportToBlob>[0]['elements'],
+      appState: { viewBackgroundColor: String(scene.appState?.viewBackgroundColor || '#ffffff'), exportBackground: true },
+      files: (scene.files || {}) as Parameters<typeof exportToBlob>[0]['files'],
+      mimeType: 'image/png', exportPadding: 20,
+      getDimensions(width: number, height: number) {
+        const scale = Math.min(1228 / width, 660 / height, 2);
+        return { width: Math.ceil(width * scale), height: Math.ceil(height * scale), scale };
+      },
+    });
+  }
+  const svg = await renderProjectThumbnail(project);
+  return svg ? new Blob([svg], { type: 'image/svg+xml' }) : null;
+}

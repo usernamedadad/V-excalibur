@@ -1,4 +1,5 @@
-import { Blocks, BookOpen, Database, Network, Palette, Workflow } from 'lucide-react';
+import { Database } from 'lucide-react';
+import { Blocks, BookOpen, Network, Palette, Workflow } from '@/components/ui/SketchIcons';
 import type { EditorMode } from '@/lib/shared/types';
 
 export const templateGroups = [
@@ -18,19 +19,47 @@ export type DrawingTemplate = {
   animation?: string;
   nativeFile?: string;
   archived?: boolean;
+  mcpOnly?: boolean;
 };
 
 const definitions: (Omit<DrawingTemplate, 'preview'> & { preview?: string })[] = [
+  {id:'mcp-optim',mcpOnly:true,group:'knowledge',mode:'excalidraw',title:['优化算法选择指南','Algorithm selection'],
+    preview:'/readme/mcp-optim.png',nativeFile:'/readme/mcp-optim.excalidraw',
+    prompt:['用曲线解释常见优化失败，画出算法选择树和速查表。','Illustrate optimization pitfalls with curves, a decision tree and a solver guide.']},
+  {id:'mcp-power',mcpOnly:true,group:'interface',mode:'excalidraw',title:['移动端产品原型','Mobile wireframes'],
+    preview:'/readme/mcp-power.png',nativeFile:'/readme/mcp-power.excalidraw',
+    prompt:['为小店画六个手机页面，记录电费、燃油、续航和成本。','Sketch six mobile screens for electricity, fuel, battery runtime and costs.']},
+  {id:'mcp-feedback',mcpOnly:true,group:'process',mode:'excalidraw',title:['用户反馈流程','Feedback workflow'],
+    preview:'/readme/mcp-feedback.png',nativeFile:'/readme/mcp-feedback.excalidraw',
+    prompt:['画出反馈提交、校验、保存和人工复核后的邮件通知。','Show submission, validation, storage and notification after review.']},
+  {id:'civic-flow',mcpOnly:true,group:'process',mode:'excalidraw',title:['城市清运流程','City cleanup workflow'],
+    preview:'/readme/mcp-safai.png',nativeFile:'/readme/mcp-safai.excalidraw',
+    prompt:['用手绘图讲清街道垃圾清运流程。按上报、清运与核验、结算分区。市民拍照提交，司机清运后上传照片，市民验收。7 天未处理转管理员复核。通过后记账，积分只发一次。','Sketch a city cleanup workflow in three stages. A resident reports litter, a driver uploads a cleanup photo, and the resident verifies it. Escalate after seven days. Credit points once after approval.']},
+  {id:'receipt-ocr',group:'systems',mode:'excalidraw',title:['收据 OCR 架构','Receipt OCR architecture'],
+    preview:'/showcase/receipt-architecture.png',nativeFile:'/showcase/receipt-architecture.excalidraw',
+    prompt:[
+      '画一张收据识别平台的技术架构总览图：前端是用 Next.js App Router 做的可安装网页应用（PWA）；后端用 Supabase 做登录认证、数据库（带行级权限控制）、文件存储、实时更新和边缘函数。收据文字识别优先用 Gemini，失败时用 OpenAI 兜底。AWS 上的收据处理流程异步运行，用 S3 存文件、SQS 排队、Lambda 执行任务，并用 CDK 部署这些资源。',
+      'Architecture overview with a diagram: Next.js App Router PWA, Supabase (Auth, Postgres with RLS, Storage, Realtime, Edge Functions), OCR with Gemini/OpenAI fallback, async receipt pipeline on AWS (S3/SQS/Lambda via CDK).',
+    ]},
+  {id:'plugin-map',mcpOnly:true,group:'systems',mode:'excalidraw',title:['桌面插件架构','Desktop plugin architecture'],
+    preview:'/readme/mcp-omni.png',nativeFile:'/readme/mcp-omni.excalidraw',
+    prompt:['画出桌面界面通过 Tauri 核心调用 Python 插件的过程。标明主题、插件目录和 SDK，用双向箭头表示标准输入输出。独立的云服务放在调用链外。','Draw a desktop UI calling a Python plugin through Tauri. Include themes, the plugin directory and SDK. Show bidirectional standard I/O and keep the cloud service separate.']},
   {id:'azure-aks',group:'systems',mode:'excalidraw',title:['Azure AKS 微服务架构','Azure AKS microservices architecture'],preview:'/gallery/azure-aks.png',nativeFile:'/gallery/azure-aks.excalidraw',prompt:['Draw Azure AKS architecture for microservices: AKS cluster, Application Gateway for Containers, Ingress, Deployments, Redis StatefulSet, HPA, ConfigMap, Secret, Virtual Network.','Draw Azure AKS architecture for microservices: AKS cluster, Application Gateway for Containers, Ingress, Deployments, Redis StatefulSet, HPA, ConfigMap, Secret, Virtual Network.']},
   {id:'oci-azure-hybrid',group:'systems',mode:'excalidraw',title:['OCI × Azure 混合云架构','OCI + Azure hybrid cross-cloud architecture'],preview:'/gallery/oci-azure-hybrid.png',nativeFile:'/gallery/oci-azure-hybrid.excalidraw',prompt:['Draw OCI + Azure hybrid cross-cloud architecture: application on Azure, OCI Autonomous Database, FastConnect peering.','Draw OCI + Azure hybrid cross-cloud architecture: application on Azure, OCI Autonomous Database, FastConnect peering.']},
   {id:'vpc-web-app',group:'systems',mode:'excalidraw',title:['VPC 三层 Web 应用','Three-tier web application in a VPC'],preview:'/gallery/vpc-web-app.png',nativeFile:'/gallery/vpc-web-app.excalidraw',prompt:['Draw a three-tier web application in a VPC (10.0.0.0/16): users connect through the Internet to a firewall and load balancer in the public subnet (10.0.1.0/24), then to an autoscaled application tier without public IPs in the private subnet (10.0.2.0/24). Place a Multi-AZ relational database and cache in the data subnet (10.0.3.0/24). Show object storage accessed through a private service endpoint. Label the subnets and traffic directions.','Draw a three-tier web application in a VPC (10.0.0.0/16): users connect through the Internet to a firewall and load balancer in the public subnet (10.0.1.0/24), then to an autoscaled application tier without public IPs in the private subnet (10.0.2.0/24). Place a Multi-AZ relational database and cache in the data subnet (10.0.3.0/24). Show object storage accessed through a private service endpoint. Label the subnets and traffic directions.']},
   {id:'release-mindmap',group:'process',mode:'excalidraw',title:['产品发布规划思维导图','Product release mind map'],preview:'/gallery/release-mindmap.png',nativeFile:'/gallery/release-mindmap.excalidraw',prompt:['Draw a mind map for planning a product launch: goals, audience, messaging, channels, timeline, budget and metrics, each with a few ideas.','Draw a mind map for planning a product launch: goals, audience, messaging, channels, timeline, budget and metrics, each with a few ideas.']},
   {id:'kubernetes-shop',group:'systems',mode:'excalidraw',title:['Kubernetes 网店部署','Web shop on Kubernetes'],preview:'/gallery/kubernetes-shop.png',animation:'/gallery/kubernetes-shop.svg',nativeFile:'/gallery/kubernetes-shop.excalidraw',
-    prompt:['Draw a Kubernetes deployment for a web shop: an ingress, web and API deployments with their services and pods, a Redis StatefulSet with a persistent volume, a ConfigMap, a Secret, and an autoscaler on the API.','Draw a Kubernetes deployment for a web shop: an ingress, web and API deployments with their services and pods, a Redis StatefulSet with a persistent volume, a ConfigMap, a Secret, and an autoscaler on the API.']},
+    prompt:['画一个 Kubernetes 网店部署：Ingress、Web 和 API Deployment 及对应 Service 和 Pod、带持久卷的 Redis StatefulSet、ConfigMap、Secret，以及 API 自动扩缩容。','Draw a Kubernetes deployment for a web shop: an ingress, web and API deployments with their services and pods, a Redis StatefulSet with a persistent volume, a ConfigMap, a Secret, and an autoscaler on the API.']},
   {id:'air-quality-platform',group:'systems',mode:'excalidraw',title:['城市空气质量监测平台','Air-quality monitoring platform'],preview:'/gallery/air-quality-platform.png',nativeFile:'/gallery/air-quality-platform.excalidraw',
     prompt:['画一个城市空气质量监测平台的横向白板架构图，宽高比约 3:2，标题在顶部。四列从左到右依次为：01 感知层、02 接入层、03 处理与存储、04 应用层，处理与存储列稍宽。感知层上下放固定监测站和移动终端；接入层从上到下放边缘网关、MQTT 接入、消息队列；处理与存储列中，规则引擎和时序数据库并排，历史归档放在数据库下方；应用层上下放城市大屏和告警通知。两类终端汇入网关，经 MQTT 到消息队列，队列分别供规则引擎和历史归档消费；规则引擎写入时序库，并将超标事件发送给告警通知；大屏查询时序库并接收结果。用带箭头的短折线标明数据方向，尽量沿节点间留白走线，避免穿过图形和文字。四列用淡蓝、淡绿、淡紫、淡米黄区分，节点用白底、简洁线稿图标、统一字号和轻微手绘边框；图标在左，名称和简短说明在右，留白紧凑均衡。','Draw a landscape whiteboard architecture diagram for a city air-quality monitoring platform, about 3:2, with a title at the top. Arrange four columns left to right: 01 Sensing, 02 Ingestion, 03 Processing and storage, 04 Applications. Make the third column slightly wider. Stack a fixed monitoring station and mobile sensors in Sensing. Stack an edge gateway, MQTT ingestion and a message queue in Ingestion. Place a rules engine beside a time-series database in Processing and storage, with historical archive below the database. Stack a city dashboard and alert notifications in Applications. Both sensor types feed the gateway, then MQTT and the queue. Separate consumer groups feed the rules engine and archive. The rules engine writes readings to the database and sends threshold events to alerts. The dashboard queries the database and receives results. Use short elbow arrows through clear gutters, avoiding shapes and text. Shade the columns pale blue, green, purple and warm cream. Use white nodes with simple line icons on the left, names and brief descriptions on the right, consistent typography, subtle hand-drawn borders and compact, balanced spacing.']},
   {id:'ddos-objects',group:'systems',mode:'excalidraw',title:['DDoS · 对象动画','DDoS · Object animation'],preview:'/gallery/ddos-objects.png',animation:'/gallery/ddos-objects.svg',nativeFile:'/gallery/ddos-objects.excalidraw',
     prompt:['画一个简洁的 DDoS 攻击动画：左侧两台攻击主机，右侧一台服务器。红色数据包从主机飞向服务器，服务器随负载轻微缩放。循环播放，不显示连线或轨迹，标签静止。','Draw a simple DDoS animation with two attacking hosts on the left and a server on the right. Red packets fly toward the server, which pulses slightly with load. Loop the animation without visible connectors or tracks; keep labels static.']},
+  {id:'mcp-renderer',group:'systems',mode:'excalidraw',title:['V-Excalibur 出图路径','V-Excalibur rendering paths'],
+    preview:'/readme/agent-architecture.png',nativeFile:'/downloads/architecture.excalidraw',
+    prompt:['画出网页画布和编程助手怎样共用原生渲染器，分别输出可编辑画布和本地文件。','Map web and agent inputs to the shared native renderer, editor and file export.']},
+  {id:'triage-flow',group:'systems',mode:'excalidraw',title:['AI 工单分类','AI issue triage'],
+    preview:'/readme/mcp-triage.png',nativeFile:'/readme/mcp-triage.excalidraw',
+    prompt:['画一张工单分类架构图。浏览器调用本地服务，从 GitHub 或快照读取工单。分类模块通过模型客户端请求外部模型，校验后返回。用虚线标出返回路径。','Map issue triage from a browser through a local service. Load GitHub issues or a snapshot, call an external model via a client, validate its reply and show the return path with a dashed line.']},
   { id: 'rag-search', archived:true, group: 'systems', mode: 'excalidraw', title: ["RAG 离线索引与在线检索", "RAG indexing and retrieval"], preview: "/examples/excalidraw-rag.png",
     prompt: ["画一个 RAG 离线索引和在线检索图", "Draw a RAG offline indexing and online retrieval diagram."] },
   { id: 'aws-serverless', archived:true, group: 'systems', mode: 'excalidraw', title: ["AWS 无服务器订单处理", "AWS serverless order processing"],
@@ -85,7 +114,7 @@ const definitions: (Omit<DrawingTemplate, 'preview'> & { preview?: string })[] =
   { id: 'tcp-handshake', group: 'knowledge', mode: 'excalidraw', title: ['TCP 建连与关闭', 'TCP connection lifecycle'],
     prompt: ['画 TCP 客户端和服务器的 UML 时序图。按从上到下的时间轴展示 SYN、SYN+ACK、ACK 三次握手，接一段数据传输，然后展示主动方 FIN、对端 ACK、对端 FIN、主动方 ACK。标注报文方向、连接状态和主动方进入 TIME_WAIT 的位置。', 'Draw a UML sequence diagram for a TCP client and server. Show SYN, SYN+ACK, and ACK, a data exchange, and then FIN, ACK, FIN, ACK. Label packet directions and indicate where the active closer enters TIME_WAIT.'] },
   { id: 'debugging-penguin', group: 'creative', mode: 'excalidraw', title: ["捉 Bug 的企鹅", "The bug-catching penguin"],
-    preview: '/readme/penguin-bug-hunt.png',
+    preview: '/readme/penguin-bug-hunt.png', nativeFile: '/showcase/penguin.excalidraw',
     prompt: ['画一只正在捉 Bug 的企鹅。', 'Draw a penguin catching a bug.'] },
   { id: 'sponge-character', group: 'creative', mode: 'excalidraw', title: ['海绵宝宝', 'SpongeBob'],
     preview: '/templates/cases/sponge-character.png',
@@ -96,3 +125,6 @@ export const drawingTemplates: DrawingTemplate[] = definitions.map(template => (
   ...template,
   preview: template.preview ?? `/templates/cases/${template.id}.webp`,
 }));
+
+// MCP samples still need their bundled editable sources, but are not workbench templates.
+export const workbenchTemplates = drawingTemplates.filter(template => !template.archived && !template.mcpOnly);

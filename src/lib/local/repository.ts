@@ -1,7 +1,7 @@
 import { workspace } from "./database";
 import type { ProjectRecord, ProjectVersionRecord, VersionSource } from "../shared/types";
 import { projectGenerationUpdates } from "../server/projectGenerationMetadata";
-import { sceneEditSignature } from "../diagram/planning/draftScene";
+import { SceneConflictError, storedSceneRevision } from "../diagram/planning/draftScene";
 import { hasDraftContent, projectDraftSession } from '../projectDrafts';
 export const localId=(prefix:string)=>`${prefix}_${crypto.randomUUID().replaceAll("-","")}`;
 export function newDraftFields(title:string): Pick<ProjectRecord,'draftId'|'draftSessionId'|'draftTitle'|'draftCreatedAt'> {
@@ -13,9 +13,11 @@ export async function requireProject(id:string) {
   return project;
 }
 export async function recordVersion(project:ProjectRecord,source:VersionSource,label?:string) {
-  const versions=await workspace.versions.where("projectId").equals(project.id).toArray();
+  // Read only the last index key, never the full history of scene snapshots.
+  const [last] = await workspace.versions.where("[projectId+versionNumber]")
+    .between([project.id, 0], [project.id, Infinity]).reverse().limit(1).keys();
   const version:ProjectVersionRecord={id:localId("ver"),projectId:project.id,
-    versionNumber:Math.max(0,...versions.map(v=>v.versionNumber))+1,snapshot:structuredClone(project),
+    versionNumber:Array.isArray(last) ? Number(last[1]) + 1 : 1,snapshot:structuredClone(project),
     source,label,createdAt:new Date().toISOString()};
   await workspace.versions.add(version);
 }
@@ -24,7 +26,7 @@ export async function writeProject(id:string,input:Partial<ProjectRecord>&{gener
   return workspace.transaction("rw",workspace.projects,workspace.versions,async()=>{
     const current=await requireProject(id),{expectedSceneRevision,expectedDraftSessionId,startNewDraft,...payload}=input;
     if(expectedDraftSessionId!==undefined && projectDraftSession(current)!==expectedDraftSessionId)throw new Error('图稿已切换，旧图稿的保存未覆盖当前内容');
-    if(expectedSceneRevision!==undefined && sceneEditSignature(current.excalidrawData?.elements||[])!==expectedSceneRevision)throw new Error("画布已被其他操作修改，未覆盖保存 / Scene changed");
+    if (expectedSceneRevision !== undefined && storedSceneRevision(current) !== expectedSceneRevision) throw new SceneConflictError();
     const changes=projectGenerationUpdates(current,payload);
     if(startNewDraft) Object.assign(changes,newDraftFields(payload.generatedTitle || payload.prompt?.split('\n')[0] || current.name));
     if(Object.entries(changes).every(([k,v])=>JSON.stringify(current[k as keyof ProjectRecord])===JSON.stringify(v)))return current;

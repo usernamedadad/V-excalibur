@@ -1,0 +1,11 @@
+{
+  "name": "rename",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200
+  ],
+  "firstShapeMs": 2378,
+  "elapsedMs": 2383,
+  "records": 4
+}

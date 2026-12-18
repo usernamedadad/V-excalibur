@@ -1,0 +1,55 @@
+[
+  {
+    "type": "action",
+    "action": "edit"
+  },
+  {
+    "type": "note",
+    "text": "仅把标题文字改为“订单处理流程”，并将库存服务卡片填充改为浅黄色，其余图形、文字与连线保持原样。"
+  },
+  {
+    "type": "upsert",
+    "elements": [
+      {
+        "id": "title",
+        "type": "text",
+        "x": 80,
+        "y": 30,
+        "width": 196,
+        "height": 35,
+        "text": "订单处理流程",
+        "fontSize": 28,
+        "fontFamily": 5,
+        "textAlign": "left",
+        "verticalAlign": "top",
+        "strokeColor": "#1e1e1e"
+      }
+    ]
+  },
+  {
+    "type": "upsert",
+    "elements": [
+      {
+        "id": "svc-inv",
+        "type": "rectangle",
+        "x": 640,
+        "y": 120,
+        "width": 180,
+        "height": 150,
+        "strokeColor": "#2f9e44",
+        "backgroundColor": "#fff9db",
+        "fillStyle": "solid",
+        "strokeWidth": 2,
+        "strokeStyle": "solid",
+        "roughness": 1,
+        "roundness": {
+          "type": 3
+        }
+      }
+    ]
+  },
+  {
+    "type": "finish",
+    "title": "订单处理流程"
+  }
+]

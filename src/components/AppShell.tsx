@@ -1,21 +1,22 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CircleHelp, FolderOpen, Heart, LayoutGrid, LibraryBig, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
+import { CircleHelp, Heart, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Cable, FolderOpen, LayoutGrid, LibraryBig, Sparkles } from '@/components/ui/SketchIcons';
 import dynamic from 'next/dynamic';
+import { useQuickGuide } from './quick-guide/useQuickGuide';
 import Logo from '@/components/Logo';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useLanguage } from '@/components/LanguageProvider';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import NewProject, { NewProjectAction } from '@/components/workbench/NewProject';
-import { DocumentationPreview, GithubAction, WorkbenchLanguageToggle } from '@/components/workbench/WorkbenchTopActions';
+import { DocumentationPreview, GithubAction, ProductOverviewPreview, WorkbenchLanguageToggle } from '@/components/workbench/WorkbenchTopActions';
 import ModelSettingsDialog, { ModelSettingsTrigger } from '@/app/settings/ModelSettingsDialog';
 import { useWorkbenchSidebar } from './workbench/useWorkbenchSidebar';
 import '@/app/workspace.css';
 import '@/components/feedback/feedback.css';
-import {useQuickGuide} from './quick-guide/useQuickGuide';
 import './quick-guide/quick-guide.css';
 
 const FeedbackDialog = dynamic(() => import('./feedback/FeedbackDialog'), { ssr: false });
@@ -23,6 +24,12 @@ const QuickGuideDialog = dynamic(() => import('./quick-guide/QuickGuideDialog'),
 
 export default function AppShell({ title, children }: { title: string; children: ReactNode }) {
   const pathname = usePathname();
+  const overviewTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== '#workspace-return') return;
+    const frame = requestAnimationFrame(() => overviewTrigger.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [pathname]);
   const { t, locale } = useLanguage();
   const en = locale === 'en';
   const { collapsed, toggle } = useWorkbenchSidebar(pathname);
@@ -30,14 +37,14 @@ export default function AppShell({ title, children }: { title: string; children:
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackEnabled, setFeedbackEnabled] = useState(false);
-  const guide=useQuickGuide(!settingsOpen&&!mobileOpen&&!feedbackOpen);
-  const openFeedback=()=>{guide.changeOpen(false);setFeedbackOpen(true);};
+  const [guide, setGuide] = useQuickGuide(pathname==='/');
+  const openFeedback=()=>{setGuide(null);setFeedbackOpen(true);};
   const guideLabel=en?'Quick guide':'快速了解';
   const guideTrigger=(mobile=false)=><button type="button" className={mobile?'workbench-icon quick-guide-mobile':'quick-guide-trigger'}
-    aria-label={guideLabel} title={guideLabel} onClick={()=>guide.show('guide')}><CircleHelp size={19} aria-hidden="true"/></button>;
+    aria-label={guideLabel} title={guideLabel} onClick={()=>setGuide('guide')}><CircleHelp size={19} aria-hidden="true"/></button>;
   const supportLabel=en?'Support':'赞赏';
   const supportTrigger=(mobile=false)=><button type="button" className={mobile?'workbench-icon quick-guide-mobile':'quick-guide-trigger'}
-    aria-label={supportLabel} title={supportLabel} onClick={()=>guide.show('support')}><Heart size={19} aria-hidden="true"/></button>;
+    aria-label={supportLabel} title={supportLabel} onClick={()=>setGuide('support')}><Heart size={19} aria-hidden="true"/></button>;
   useEffect(() => {
     const controller = new AbortController();
     void fetch('/api/feedback', { cache: 'no-store', signal: controller.signal })
@@ -56,12 +63,13 @@ export default function AppShell({ title, children }: { title: string; children:
     { href: '/projects', label: t('nav.projects'), icon: FolderOpen },
     { href: '/templates', label: en ? 'Templates' : '模板库', icon: LayoutGrid },
     { href: '/library', label: en ? 'Asset library' : '素材库', icon: LibraryBig },
+    { href: '/mcp', label: en ? 'MCP for agents' : 'MCP 接入', icon: Cable },
   ];
   const navLink = ({ href, label, icon: Icon }: typeof links[number]) =>
     <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined} title={label}
       onClick={() => setMobileOpen(false)}><Icon aria-hidden="true" size={18}/><span>{label}</span></Link>;
-  const brand = (size = 29) => <Link href="/" className="workbench-brand" onClick={() => setMobileOpen(false)} aria-label="V-excalibur">
-    <Logo size={size}/><span>V-excalibur</span>
+  const brand = (size = 29) => <Link href="/" className="workbench-brand" onClick={() => setMobileOpen(false)} aria-label="V-Excalibur">
+    <Logo size={size}/><span>V-Excalibur</span>
   </Link>;
   const navigation = () => <nav className="workbench-primary" aria-label={en ? 'Workspace navigation' : '工作台导航'}>
     {links.map(navLink)}
@@ -70,7 +78,7 @@ export default function AppShell({ title, children }: { title: string; children:
     <div className={`workbench-shell workspace-app-shell${collapsed ? ' is-collapsed' : ''}`}>
       <div className="workbench-rail">
         <aside className="workbench-sidebar" id="workbench-sidebar">
-          <header>{brand(37)}</header>
+          <header>{brand(45)}</header>
           <NewProjectAction className="workbench-rail-create"/>
           {navigation()}
           <footer><div className="workbench-help-actions">{feedbackEnabled && <button type="button" className="quick-guide-trigger" aria-label={en?'Feedback':'反馈'} title={en ? 'Feedback' : '反馈'} onClick={openFeedback}><MessageSquare size={19}/></button>}{guideTrigger()}{supportTrigger()}</div><ModelSettingsTrigger/></footer>
@@ -94,6 +102,7 @@ export default function AppShell({ title, children }: { title: string; children:
               </Dialog>
               {brand()}
             </div>
+            <ProductOverviewPreview triggerRef={overviewTrigger}/>
             <DocumentationPreview/>
           </div>
           <div className="workbench-top-actions">
@@ -101,15 +110,22 @@ export default function AppShell({ title, children }: { title: string; children:
             {guideTrigger(true)}
             {supportTrigger(true)}
             <GithubAction/>
-            <WorkbenchLanguageToggle/>
             <ThemeToggle className="workbench-theme-toggle"/>
+            <WorkbenchLanguageToggle/>
             <ModelSettingsTrigger className="workbench-mobile-model"/>
           </div>
         </header>
-        <main className={`workbench-main${pathname === '/' ? ' is-creation' : ''}`} aria-label={title}>{children}</main>
+        <main id="workspace-return" className={`workbench-main${pathname === '/' ? ' is-creation' : ''}`} aria-label={title}>
+          {['/projects','/templates','/library'].includes(pathname) && <header className="section-intro">
+            <h1>{title}</h1>
+            <p>{pathname==='/projects'?(en?'Saved in this browser. Back up your work before switching devices.':'作品保存在此浏览器，换设备前请先备份。'):
+              pathname==='/templates'?(en?'Open an editable copy or adapt a prompt.':'打开副本直接编辑，或借用提示词重新创作。'):
+              (en?'Find an icon or component, or select assets to download as a pack.':'搜索图标和组件，也可以多选并下载素材包。')}</p>
+          </header>}
+          {children}</main>
       </div>
     </div>
     {feedbackOpen && <FeedbackDialog open onOpenChange={setFeedbackOpen} en={en}/>}
-    {guide.open && !feedbackOpen && <QuickGuideDialog open initialView={guide.view} onOpenChange={guide.changeOpen} en={en} onFeedback={feedbackEnabled?openFeedback:undefined} onModels={()=>{guide.changeOpen(false);setSettingsOpen(true);}}/>}
+    {guide && !feedbackOpen && <QuickGuideDialog open initialView={guide} onOpenChange={open => { if (!open) setGuide(null); }} en={en} onFeedback={feedbackEnabled?openFeedback:undefined} onModels={()=>{setGuide(null);setSettingsOpen(true);}}/>}
   </ModelSettingsDialog></NewProject>;
 }

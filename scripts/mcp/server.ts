@@ -1,0 +1,292 @@
+import {skeletonSchema} from '../../src/lib/excalidraw/native/protocol';
+import {neutralResolver} from '../../src/lib/excalidraw/library/visualRoles';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { openRenderer } from '../renderer/session';
+import { graphSchema, graphRecords, type Graph } from './illustrate';
+import { compilePaths, pathSchema } from './paths';
+import { trace, focus, slide, handoff } from './tour';
+import type { replay, spotlight } from '../renderer/browser';
+import type { SceneElement } from '../../src/lib/excalidraw/native/design';
+import {registerLiveTools} from './live/register';
+import {mcpVersion} from './version';
+import { z } from 'zod';
+import { planEdits } from '../../src/lib/excalidraw/native/editPlan';
+import { sceneQuality } from '../../src/lib/excalidraw/native/quality';
+import { builtinDefinition } from '../../src/lib/excalidraw/library/builtinSelection';
+import { libraryDesignCatalog } from '../../src/lib/excalidraw/library/catalog';
+import { searchQuery, searchScore, searchTerms } from '../../src/lib/excalidraw/library/search';
+
+const id = z.string().min(1).max(512);
+const ids = z.array(id).max(2000);
+const scene = z.object({
+  type: z.literal('excalidraw'),
+  elements: z.array(z.object({
+    id, type: z.string(), points: z.array(z.tuple([z.number(), z.number()])).optional(),
+    groupIds: ids.optional(), boundElements: z.array(z.object({ id }).passthrough()).nullish(),
+  }).passthrough()).max(2000),
+}).passthrough().refine(value => new Set(value.elements.map(e => e.id)).size === value.elements.length, 'Duplicate element ID');
+
+const review = z.object({ original: scene, candidate: scene, scope: ids.optional() });
+const inputs = {
+  inspect: z.object({ scene }),
+  search: z.object({ query: z.string().trim().min(1).max(80) }),
+  review,
+  apply: review.extend({ accept: ids }),
+};
+type Operation = keyof typeof inputs;
+
+// All operations receive JSON values. No client-supplied paths are opened.
+function execute(op: Operation, value: unknown) {
+  if (op === 'inspect') return sceneQuality(inputs.inspect.parse(value).scene.elements);
+  if (op === 'search') {
+    const term=inputs.search.parse(value).query;
+    const query=searchQuery(term);
+    const role=neutralResolver(libraryDesignCatalog())(term,true);
+    return libraryDesignCatalog().filter(item => !builtinDefinition(item.libraryItemId)?.template).map(item => ({
+      item, score: item.libraryItemId===role?1000:searchScore(query, searchTerms(item.name, item.aliases)),
+    })).filter(entry => entry.score > 0).sort((a, b) => b.score - a.score).slice(0, 12).map(entry => entry.item);
+  }
+  const { original, candidate, scope } = review.parse(value);
+  const plan = planEdits(original.elements, candidate.elements, scope);
+  if (op === 'review') return { groups: plan.groups, suggested: plan.defaults, changes: Object.fromEntries(plan.changes) };
+  const { elements } = plan.select(inputs.apply.parse(value).accept);
+  const files = original.files as Record<string, unknown> | undefined;
+  if (elements.some(e => e.type === 'image' && !e.isDeleted && !Object.hasOwn(files ?? {}, String(e.fileId)))) {
+    throw Error('The original scene does not contain the referenced image.');
+  }
+  if (sceneQuality(elements).dangling.length) throw Error('Dangling element reference');
+  return { ...original, elements };
+}
+
+
+type Render = Awaited<ReturnType<typeof replay>>;
+type Layout = { direction: NonNullable<Graph['direction']>; missingLabels:number[]; obstructions:number; crossings:number; aspect:number };
+type Draft = { layouts:Layout[]; graph: Graph; image: Render; revision: string; assets: {id:string; asset?:string}[] };
+let disconnected = false;
+let session: ReturnType<typeof openRenderer> | undefined;
+async function candidate(graph: Graph, direction:Layout['direction'], liveOnly=false,wrap=0) {
+  graph = {...graph,direction};
+  const {nodes,records,composition,unresolvedRoles} = await graphRecords(graph,wrap);
+  if (disconnected) throw Error('Client disconnected');
+  session ??= openRenderer().catch(error => { session = undefined; throw error; });
+  const { page } = await session;
+  const image = await page.evaluate(({records,composition,emphasis,skipPng}) =>
+    (window as unknown as {benchmark:{replay:typeof replay}}).benchmark.replay({
+      records, composition,emphasis,skipPng,prompt:'', elements:[], selectedIds:[], overview:false,
+    }), {records,composition,emphasis:graph.edges.map(e=>e.emphasis),skipPng:liveOnly});
+  if (image.report.omitted.length || image.report.metrics.bound !== graph.edges.length ||
+    image.report.restored.dangling || image.report.restored.bound !== graph.edges.length) throw Error('Native binding check failed');
+  const m = image.report.restored;
+  const png = Buffer.from(image.png,'base64');
+  const elements=image.data.elements;
+  const max=(k:'x'|'y',d:'width'|'height')=>Math.max(...elements.map(e=>Number(e[k])+Number(e[d]||0)));
+  const min=(k:'x'|'y')=>Math.min(...elements.map(e=>Number(e[k])));
+  const aspect=liveOnly?(56+max('x','width')-min('x'))/Math.max(1,56+max('y','height')-min('y')):png.readUInt32BE(16)/png.readUInt32BE(20);
+  const rendered=new Set(image.data.elements.map(e=>e.id));
+  const missingLabels=composition?graph.edges.flatMap((e,i)=>e.label&&!rendered.has('nc-edge-e'+i+'-caption')?[i]:[]):[];
+  const layout = {direction,wrap,unresolvedRoles,missingLabels,obstructions:m.textOverlap+m.lineText+m.lineNode+m.captionNode,
+    crossings:m.conflictPairs,aspect};
+  return {graph,image,layout,assets:nodes.map(n=>({id:n.id,asset:n.asset,drawing:'drawing' in n?n.drawing:undefined}))};
+}
+
+// Never trade a covered label for a better crop. Prefer a readable landscape
+// preview when layouts have the same number of obstructed objects.
+async function render(graph:Graph,liveOnly=false): Promise<Draft> {
+  const directions:Layout['direction'][] = graph.direction ? [graph.direction] : graph.edges.length ? ['right','down'] : ['right'];
+  const results:Awaited<ReturnType<typeof candidate>>[]=[];
+  let failure:unknown;
+  for (const direction of directions) {
+    try { results.push(await candidate(graph,direction,liveOnly)); }
+    catch (error) { failure=error; }
+  }
+  if (!results.length) throw failure;
+  // Respect the order and internal rows of each section. For extreme strips
+  // compare a second arrangement of complete sections on the same main axis.
+  const count=graph.sections?.length??0;
+  if(count>=3 && results.every(r=>r.layout.aspect<.5 || r.layout.aspect>3)){
+    for(const {layout} of [...results]){
+      for(const wrap of new Set([Math.ceil(Math.sqrt(count)),count])){
+        try{results.push(await candidate(graph,layout.direction,liveOnly,wrap));}
+        catch{ /* keep the valid single-axis layout */ }
+      }
+    }
+  }
+  const cost = (l:Layout) => Math.log1p(l.crossings)*.6+Math.abs(Math.log(l.aspect/1.45));
+  results.sort(({layout:a},{layout:b})=>a.missingLabels.length-b.missingLabels.length || a.obstructions-b.obstructions || cost(a)-cost(b));
+  const {image,assets,graph:selected}=results[0];
+  return {graph:selected,image,assets,revision:randomUUID(),layouts:results.map(r=>r.layout)};
+}
+const drafts = new Map<string,Draft>();
+function remember(draft: Draft) {
+  drafts.set(draft.revision,draft);
+  while (drafts.size > 12) drafts.delete(drafts.keys().next().value!);
+}
+function get(revision:string) {
+  const draft = drafts.get(revision);
+  if (!draft) throw Error('Unknown or expired revision. Supply the graph again.');
+  return draft;
+}
+function response(data:unknown, png?:string) {
+  return { content:[{type:'text' as const,text:JSON.stringify(data)},
+    ...(png ? [{type:'image' as const, mimeType:'image/png',data:png}] : [])] };
+}
+function show(draft: Draft) {
+  const {graph,revision,assets,image} = draft;
+  return response({revision,graph,assets,layouts:draft.layouts,quality:image.report},image.png);
+}
+
+const server = new McpServer({name:'v-excalibur', version:mcpVersion},{
+  instructions:'When the user requests a live drawing, run canvas_start before reading the project, then show the user its link and draw the complete requested flow with canvas_add. Split into batches only for requested sections still missing. Once the latest request is fulfilled, stop calling tools and reply with the link. For a later user request to add one genuinely new connected node beside a named box, use canvas_extend with the SAME session and requested side; it finds the exact latest hand-drawn or generated box itself. Do not redraw the flow. For other edits read canvas_read and pass the latest baseRevision. Use scene_create for freeform illustrations, UI wireframes and spatial teaching diagrams. For offline tools, read source facts first. Use diagram_from_paths for a main flow plus branches, diagram_create for named roles, detail and emphasis. Omit direction for automatic layout. Check layouts[0].unresolvedRoles for node IDs rendered as text and layouts[0].missingLabels (zero-based edge indices). Shorten missing labels or change ports. Inspect the PNG for hierarchy, symbols and route clarity. Revise if needed before exporting. Save the graph as JSON to resume with diagram_create.',
+});
+async function renderLiveEdit(elements:SceneElement[], selectedIds:string[], changes:unknown[]) {
+  if(disconnected)throw Error('Client disconnected');
+  session ??= openRenderer().catch(error=>{session=undefined;throw error;});
+  const {page}=await session;
+  const result=await page.evaluate(({elements,selectedIds,changes})=>
+    (window as unknown as {benchmark:{replay:typeof replay}}).benchmark.replay({
+      elements,selectedIds,skipPng:true,overview:false,prompt:'scoped change to this architecture drawing',
+      records:[{type:'action',action:'edit'},{type:'upsert',elements:changes},{type:'finish',title:'Live edit'}],
+    }),{elements,selectedIds,changes});
+  if(result.report.omitted.length || result.report.restored.dangling)throw Error('Native live edit did not preserve the bindings.');
+  return result.data.elements;
+}
+const live=registerLiveTools(server,async graph=>{
+  const draft=await render(graph,true);
+  return {elements:draft.image.data.elements,layout:draft.layouts[0]};
+},renderLiveEdit,()=>{
+  if(disconnected||session)return;
+  session=openRenderer().catch(error=>{session=undefined;throw error;});
+  void session.catch(()=>{});
+});
+const descriptions = {
+  inspect:'Check native scene text, crossings, lost references and arrow binding coverage.',
+  search:'Find built-in editable artwork by product name or alias.',
+  review:'Group proposed native edits by dependency and identify locked or out-of-scope changes.',
+  apply:'Return original scene with explicitly accepted review groups only. Locked groups stay protected.',
+};
+for (const op of ['inspect','review','apply'] as const) {
+  server.registerTool('scene_'+op,{description:descriptions[op],inputSchema:inputs[op].shape},
+    (value:unknown)=>response(execute(op,value)));
+}
+server.registerTool('scene_search',{description:descriptions.search+' Set preview to see the first six in order.',
+  inputSchema:inputs.search.extend({preview:z.boolean().optional()}).shape}, async args => {
+  const matches = execute('search',args) as ReturnType<typeof libraryDesignCatalog>;
+  if (!args.preview || !matches.length) return response(matches);
+  const draft = await render({nodes:matches.slice(0,6).map((item,i)=>({
+    id:'s'+i,label:(i+1)+' · '+item.name.slice(0,72),asset:item.libraryItemId})), edges:[]});
+  return response(matches,draft.image.png);
+});
+server.registerTool('diagram_from_paths',{
+  description:'Fast first drawing from named paths. No coordinates, IDs or prior searches required. Put the primary route first. Shared nodes merge automatically. Get an editable graph, PNG and revision for tracing or export.',
+  inputSchema:pathSchema.shape,
+},async args=>{
+  const draft = await render(compilePaths(args));
+  remember(draft);
+  return show(draft);
+});
+server.registerTool('scene_create',{
+  description:'Draw freeform editable artwork, wireframes or teaching panels with positioned shapes. Returns native scene JSON, PNG and quality checks. For automatic graph layout use diagram_create.',
+  inputSchema:{
+    title:z.string().trim().min(1).max(120),
+    elements:z.array(z.record(z.string(),z.unknown())).min(1).max(500).describe(
+      'Canvas units from upper left. Each object needs id,type,x,y. rectangle/diamond/ellipse: width,height. text: text,fontSize,width,height. line/arrow: points relative to x,y starting [0,0]. library: libraryItemId from scene_search,width,height. Optional strokeColor,backgroundColor,fillStyle,groupIds. Draw background before content.'),
+  },
+},async ({title,elements})=>{
+  if(disconnected)throw Error('Client disconnected');
+  if(Buffer.byteLength(JSON.stringify(elements))>2*1024*1024)throw Error('Scene exceeds 2 MiB');
+  const shapes=elements.map(e=>skeletonSchema.parse(e));
+  if(new Set(shapes.map(e=>e.id)).size!==shapes.length)throw Error('Duplicate shape ID');
+  const records:unknown[]=[{type:'action',action:'create'}];
+  for(let i=0;i<shapes.length;i+=200)records.push({type:'upsert',elements:shapes.slice(i,i+200)});
+  records.push({type:'finish',title});
+  session??=openRenderer().catch(error=>{session=undefined;throw error;});
+  const {page}=await session;
+  const image=await page.evaluate(args=>(window as unknown as {benchmark:{replay:typeof replay}}).benchmark.replay(args),
+    {records,prompt:title,elements:[],selectedIds:[],overview:false});
+  return response({scene:image.data,quality:image.report},image.png);
+});
+
+server.registerTool('diagram_create',{
+  description:'Draw a native Excalidraw diagram without coordinates. Choose drawing motifs or sketch local artwork, arrange related nodes in sections, keep edges semantic. Inspect the PNG and quality report. The last 12 revisions live in this session.',
+  inputSchema:graphSchema.shape,
+},async args=>{
+  const draft = await render(graphSchema.parse(args));
+  remember(draft);
+  return show(draft);
+});
+const revision = z.string().uuid();
+server.registerTool('diagram_view',{description:'Recall a revision, its editable graph, PNG, asset choices and quality report.',
+  inputSchema:{revision}},({revision})=>show(get(revision)));
+server.registerTool('diagram_revise',{
+  description:'Create a new version by upserting nodes by id, removing nodes and incident links or replacing the edge list. The previous revision stays available. Partial upserts retain unspecified fields. Omit direction to compare layouts again.',
+  inputSchema:{revision,sections:graphSchema.shape.sections,style:graphSchema.shape.style,upsert:z.array(graphSchema.shape.nodes.element.partial().required({id:true})).max(40).optional(),remove:z.array(id).max(40).optional(),
+    edges:graphSchema.shape.edges.optional(),title:graphSchema.shape.title,direction:graphSchema.shape.direction},
+}, async args=>{
+  const prev = get(args.revision).graph;
+  const nodes = new Map(prev.nodes.map(n=>[n.id,n]));
+  for (const id of args.remove ?? []) if(!nodes.delete(id)) throw Error('Unknown node '+id);
+  for (const n of args.upsert ?? []) nodes.set(n.id,graphSchema.shape.nodes.element.parse({...nodes.get(n.id),...n}));
+  const sections=args.sections??prev.sections?.map(s=>({...s,rows:s.rows.map(row=>row.filter(id=>nodes.has(id))).filter(row=>row.length)})).filter(s=>s.rows.length);
+  const graph = graphSchema.parse({sections,style:args.style??prev.style,title:args.title ?? prev.title, direction:args.direction,
+    nodes:[...nodes.values()],edges:args.edges ?? prev.edges.filter(e=>nodes.has(e.from)&&nodes.has(e.to))});
+  const draft = await render(graph);
+  remember(draft);
+  return show(draft);
+});
+async function highlight(draft:Draft, selection:ReturnType<typeof trace>) {
+  const {page} = await session!;
+  return page.evaluate(input => (window as unknown as {benchmark:{spotlight:typeof spotlight}}).benchmark.spotlight(input),
+    {elements:draft.image.data.elements,...selection,indices:selection.nodes.map(id=>draft.graph.nodes.findIndex(n=>n.id===id))});
+}
+
+server.registerTool('diagram_trace',{
+  description:'Follow a directed path or inspect all upstream/downstream dependencies without moving the diagram. Returns ordered nodes, matching relations and highlighted PNG.',
+  inputSchema:{revision,...focus.shape},
+},async ({revision,...spec})=>{
+  const draft=get(revision);
+  const selection=trace(draft.graph,spec);
+  return response({revision,nodes:selection.nodes,edges:selection.edges.map(i=>draft.graph.edges[i])},
+    await highlight(draft,selection));
+});
+
+server.registerTool('diagram_export',{
+  description:'Return native Excalidraw JSON inline. With MCP_EXPORT_DIR configured, supply a new basename to save an .excalidraw, .png, a .json graph for diagram_create in future sessions, or offline .html presentation with optional guided path slides and a downloadable full native drawing. Never overwrites.',
+  inputSchema:{revision,basename:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/).optional(),format:z.enum(['png','excalidraw','html','json']).optional(),steps:z.array(slide).max(8).optional()},
+},async ({revision,basename,format='excalidraw',steps})=>{
+  const draft = get(revision);
+  const { image } = draft;
+  if (steps && format !== 'html') throw Error('Use HTML for guided steps');
+  if (format === 'html' && !basename) throw Error('Supply a basename for HTML export');
+  const data = format==='json' ? draft.graph : image.data;
+  if (!basename) return format==='png'?response({revision},image.png):response(data);
+  const directory = process.env.MCP_EXPORT_DIR;
+  if (!directory || /^(?:con|prn|aux|nul|com\d|lpt\d)$/i.test(basename)) throw Error('Configure MCP_EXPORT_DIR and use a safe filename');
+  const name = basename+'.'+format;
+  let output:Buffer|string = format==='png' ? Buffer.from(image.png,'base64') : JSON.stringify(data);
+  if (format === 'html') {
+    const slides = [{title:'Overview',png:image.png}];
+    for (const step of steps ?? []) {
+      slides.push({title:step.title,png:await highlight(draft,trace(draft.graph,step))});
+    }
+    output = handoff(draft.graph.title || 'V-Excalibur',image.data,slides);
+  }
+  try {
+    await writeFile(join(directory,name),output,{flag:'wx'});
+  } catch { throw Error('Cannot create export. Check the directory and use a new name.'); }
+  return response({revision,name});
+});
+// The stdio transport does not forward stdin EOF to onclose. A renderer
+// can also still be starting when the host disconnects.
+function disconnect() {
+  if (disconnected) return;
+  disconnected = true;
+  live.close();
+  void session?.then(renderer=>renderer.close()).catch(()=>{process.exitCode=1;});
+}
+process.stdin.once('end',disconnect);
+server.server.onclose=disconnect;
+server.connect(new StdioServerTransport()).catch(()=>{process.exitCode=1;});

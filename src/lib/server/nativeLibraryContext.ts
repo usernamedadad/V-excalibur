@@ -3,13 +3,15 @@ import {metadataTerms} from '@/lib/excalidraw/library/metadata';
 import {matchesLibraryTerm} from '@/lib/excalidraw/library/matchTerm';
 import {materialScopeText} from '@/lib/excalidraw/library/materialScopeText';
 import {productCandidateInScope} from '@/lib/excalidraw/library/productScope';
+import {nativeAssetFitsIntent, nativeRoleHints} from './nativeRoleLibrary';
 
 /** Small initial hints; discovery tools retain access to the enabled pool. */
 export function nativeSceneLibraryContext(items:DesignLibraryItem[],prompt:string,retainedIds:string[]){
-  const scope=materialScopeText(prompt),retained=new Set(retainedIds);
+  const scope=materialScopeText(prompt),retained=new Set(retainedIds),roleHints=nativeRoleHints(scope);
   return nativeLibraryContext(items.filter(item=>retained.has(item.libraryItemId)
-    ||productCandidateInScope(item,scope)===true
-    ||metadataTerms({name:item.name,aliases:item.aliases||[]}).some(term=>matchesLibraryTerm(scope,term))));
+    ||nativeAssetFitsIntent(item.libraryItemId,scope) && (roleHints.has(item.libraryItemId)
+      || productCandidateInScope(item,scope)===true
+      || metadataTerms({name:item.name,aliases:item.aliases||[]}).some(term=>matchesLibraryTerm(scope,term)))));
 }
 
 /** Lossless LLM representation of already validated candidates; HTTP input stays an array. */

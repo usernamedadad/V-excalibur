@@ -236,7 +236,7 @@ const messages: Record<Locale, Record<string, string>> = {
     "nav.open": "Open navigation",
     "nav.close": "Close navigation",
     "language.label": "Switch interface language",
-    "home.heroTitle": "An AI workspace for freeform drawing",
+    "home.heroTitle": "An AI workspace for freehand drawing",
     "home.heroLead": "An AI workspace ",
     "home.heroSubject": "for freeform drawing",
     "home.subtitle": "From diagrams in natural language to freeform canvas creation, make your ideas easier to see.",

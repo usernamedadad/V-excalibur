@@ -37,3 +37,17 @@ it('keeps the unproven planning and composite-card experiment out of ordinary ge
   expect(events.some(e=>e.type==='validation-status'&&e.stage==='expression')).toBe(false);
   expect(events.at(-1)?.type).toBe('complete');
 });
+
+it('uses a shorter single-pass contract for catalogue-backed technical overviews', async()=>{
+  const scene={action:'create',note:'overview',title:'Architecture',elements:[
+    {id:'api',type:'rectangle',x:0,y:120,width:240,height:150,cardContent:{title:'API',body:'Read only'}}]};
+  vi.mocked(callLLMStream).mockResolvedValue(new Response('data: '+JSON.stringify({choices:[
+    {delta:{content:JSON.stringify(scene)},finish_reason:'stop'}]})+'\n\n').body!);
+  const events:NativeEvent[]=[];
+  await streamNativeScene({prompt:'系统架构图',libraryCatalogue:true,mode:'generate',reasoningEffort:'low',elements:[],selectedIds:[]},
+    {apiKey:'fixture',baseUrl:'https://example.test/v1',modelId:'fixture',maxTokens:6000},[],
+    new AbortController().signal,{requestedAt:Date.now()},e=>events.push(e));
+  expect(callLLMStream).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(callLLMStream).mock.calls[0][0][0].content).toContain('cardContent');
+  expect(events.at(-1)?.type).toBe('complete');
+});

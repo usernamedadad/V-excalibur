@@ -22,7 +22,7 @@ export async function compileCanvasDocuments(input: CanvasDocument[], signal: Ab
     widths.set(key, measured.width);
     return measured.width;
   };
-  let offsetY = 0, pages = 0;
+  let offsetY = 0;
   const files: Record<string, unknown> = {};
   const skeletons: Record<string, unknown>[] = [];
   for (const [index, value] of input.entries()) {
@@ -39,11 +39,11 @@ export async function compileCanvasDocuments(input: CanvasDocument[], signal: Ab
     }
     const layout = layoutCanvasDocument(doc, measure, `doc-${doc.hash.slice(0, 10)}-${index}`, images);
     skeletons.push(...layout.elements.map(element => ({ ...element, y: element.y + offsetY })));
-    offsetY += layout.height + 120; pages += layout.pages;
+    offsetY += layout.height + 120;
   }
-  if (skeletons.length > 12_000 || pages > 40) throw new Error('总内容超过 40 个笔记分区或 12000 个元素，请分批排版');
+  if (skeletons.length > 12_000 || input.length > 40) throw new Error('总内容超过 40 份文档或 12000 个元素，请分批排版');
   signal.throwIfAborted();
   const primitives = sdk.convertToExcalidrawElements(skeletons.filter(element => element.type !== 'image') as ExcalidrawElementSkeleton[], { regenerateIds: false });
   const elements = sdk.restoreElements([...primitives, ...skeletons.filter(element => element.type === 'image')] as never, null);
-  return { scene: { elements: elements as unknown as Record<string, unknown>[], files, appState: { viewBackgroundColor: '#ffffff' } }, pages };
+  return { scene: { elements: elements as unknown as Record<string, unknown>[], files, appState: { viewBackgroundColor: '#ffffff' } } };
 }

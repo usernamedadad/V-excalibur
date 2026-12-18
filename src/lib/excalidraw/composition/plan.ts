@@ -9,6 +9,7 @@ const side=z.enum(['left','right','top','bottom']).optional();
 export const compositionPlanSchema=z.object({
   title:z.string().max(120),direction:z.enum(['column','row']),
   view:z.object({kind:z.enum(['business','application','deployment','data','interaction']),focus:short,boundary:short,level:short}).strict().optional(),
+  spacing:z.enum(['open','compact']).optional(),
   arrangement:z.enum(['relations','listed']).optional(),
   ink:z.string().max(40).default('#34465b'),accent:z.string().max(40).default('#3976b8'),
   subjects:z.array(z.object({id,name:short,kind:z.enum(['object','capability','resource']),
@@ -20,7 +21,7 @@ export const compositionPlanSchema=z.object({
   }).strict()).min(1).max(45),
   groups:z.array(z.object({id,title:z.string().max(100),description:z.string().max(180).optional(),role:z.enum(['scope','layout']),direction:z.enum(['row','column']),
     appearance:z.enum(['none','outline','tint']),children:z.array(id).min(1).max(30),style,grid,
-  }).strict()).max(20),
+  }).strict()).max(40),
   roots:z.array(id).min(1).max(30),grid,
   relations:z.array(z.object({id,from:id,to:id,label:z.string().max(100).default(''),
     kind:z.enum(['request','data','event','dependency']),direction:z.enum(['forward','both']),fromSide:side,toSide:side,

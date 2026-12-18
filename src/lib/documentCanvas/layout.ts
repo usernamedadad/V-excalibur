@@ -4,9 +4,8 @@ import { EXCALIFONT_FAMILY } from '../constants';
 
 export type MeasureText = (text: string, size: number) => number;
 export type LayoutElement = Record<string, unknown> & { id: string; type: string; x: number; y: number };
-const ink = '#243145', muted = '#64748b', accent = '#5e76d0';
-const PAD = 36, NOTE_START = 55, BODY_BOTTOM = 1050, GAP = 28;
-const papers = ['#f0f5ff', '#fff7df', '#edf7f1', '#f5f0fc'];
+const ink = '#23324b', muted = '#546781', accent = '#364e7b';
+const TEXT_WIDTH = 680;
 const noLineStart = /[，。！？、；：…）》〉」』】〕）％]/u;
 const noLineEnd = /[（《〈「『【〔［]/u;
 
@@ -36,203 +35,160 @@ export function wrapDocumentText(text: string, width: number, size: number, meas
     parts.push(buffer); return parts;
   });
 }
-/** Fit hand-drawn chapter notes into columns without synchronizing row heights. */
+/** One reading axis, with local width for tables and code. */
 export function layoutCanvasDocument(doc: CanvasDocument, measure: MeasureText, prefix: string,
   images: Record<string, { width: number; height: number; fileId: string }> = {}) {
-  let widest = 740;
-  doc.blocks.filter(block => block.kind === 'code').forEach(block => {
-    if (block.kind !== 'code') return;
-    codeSpans(expandCodeTabs(block.text), block.language).forEach(spans => {
-      widest = Math.max(widest, spans.reduce((width, span) => width + measure(span.text, 17), 0) + 64);
-    });
-  });
-  doc.blocks.filter(block => block.kind === 'table').forEach(block => {
-    if (block.kind === 'table') widest = Math.max(widest, ...block.rows.map(row => row.length * 150));
-  });
-  if (widest > 2300) throw new Error('代码行或表格过宽，请拆分长行或列后再排版；未截断内容');
-  const pageWidth = widest + PAD * 2, elements: LayoutElement[] = [];
-  const columnCount = pageWidth <= 1050 ? 2 : 1;
-  const notes: { start: number; end: number; height: number }[] = [];
-  let page = -1, cursor = 0, serial = 0, start = 0;
-  let paper: LayoutElement | undefined;
+  const elements: LayoutElement[] = [];
+  let cursor = 0, serial = 0;
   const metadata = (block?: DocumentBlock) => ({ documentCanvas: { version: 1, documentHash: doc.hash, blockId: block?.id,
     ...(block ? { kind: block.kind } : {}) } });
   const add = (type: string, x: number, y: number, properties: Record<string, unknown>, group?: string): LayoutElement => {
-    const value: LayoutElement = { id: `${prefix}-${serial++}`, type, x, y, roughness: type === 'text' || type === 'image' ? 0 : 1, strokeWidth: 1,
-      groupIds: [...(group ? [group] : []), ...(page >= 0 ? [`${prefix}-note-${page}`] : [])], customData: metadata(), ...properties };
+    if (elements.length >= 12_000) throw new Error('排版元素超过上限，请拆分文档；未部分保存');
+    const value: LayoutElement = { id: `${prefix}-${serial++}`, type, x, y, roughness: type === 'text' || type === 'image' ? 0 : 1,
+      strokeWidth: 1, groupIds: group ? [group] : [], customData: metadata(), ...properties };
     elements.push(value); return value;
   };
   const rect = (x: number, y: number, width: number, height: number, fill: string, group?: string) =>
     add('rectangle', x, y, { width, height, backgroundColor: fill, strokeColor: 'transparent', fillStyle: 'solid', roundness: { type: 3 } }, group);
-  const text = (value: string, x: number, y: number, size = 19, color = ink, group?: string) =>
-    add('text', x, y, { text: value || ' ', fontSize: size, fontFamily: EXCALIFONT_FAMILY, strokeColor: color, lineHeight: 1.4, textAlign: 'left', verticalAlign: 'top' }, group);
-  const rule = (x: number, y: number, dx: number, dy: number, color: string, group?: string) =>
-    add('line', x, y, { width: dx, height: dy, points: [[0, 0], [dx, dy]], strokeColor: color, roughness: 0.6 }, group);
-  const finishPage = () => {
-    if (!paper) return;
-    const height = Math.max(160, cursor + PAD - 13);
-    paper.height = height;
-    notes.push({ start, end: elements.length, height });
-  };
-  const newPage = () => {
-    finishPage();
-    if (++page >= 40) throw new Error('文档超过 40 个笔记分区，请按章节拆分；未部分保存');
-    start = elements.length;
-    paper = rect(0, 0, pageWidth, 160, papers[page % papers.length]);
-    paper.strokeColor = '#c3cddd'; paper.strokeWidth = 1.2;
-    paper.customData = { ...metadata(), documentNote: { index: page, layout: 'notes' }, ...(page === 0 ? { documentSource: doc } : {}) };
-    text(String(page + 1).padStart(2, '0'), PAD, 18, 22, accent);
-    cursor = NOTE_START;
-  };
-  const space = (height: number) => { if (cursor + height > BODY_BOTTOM && cursor > NOTE_START) newPage(); };
+  const text = (value: string, x: number, y: number, size: number, color = ink, group?: string) =>
+    add('text', x, y, { text: value || ' ', fontSize: size, fontFamily: EXCALIFONT_FAMILY, strokeColor: color,
+      lineHeight: 1.5, textAlign: 'left', verticalAlign: 'top' }, group);
+  const rule = (x: number, y: number, dx: number, dy: number, color: string, group?: string, strokeWidth = 1) =>
+    add('line', x, y, { width: dx, height: dy, points: [[0, 0], [dx, dy]], strokeColor: color, roughness: 0.6, strokeWidth }, group);
+
   const prose = (block: DocumentBlock & { text: string }, size: number, color: string, indent = 0) => {
-    const heading = block.kind === 'heading';
-    const inset = block.kind === 'quote' ? 12 : 0;
-    const lines = wrapDocumentText(block.text, widest - indent - inset - 6, size, measure), lineHeight = size * 1.5;
-    let index = 0;
-    while (index < lines.length) {
-      space(lineHeight + 24);
-      const count = Math.max(1, Math.min(lines.length - index, Math.floor((BODY_BOTTOM - cursor - 24) / lineHeight)));
-      const group = `${prefix}-${block.id}-${page}-${index}`, height = count * lineHeight;
-      const painted = lines.slice(index, index + count);
-      if (block.kind === 'quote') {
-        const box = rect(PAD + indent, cursor - 4, widest - indent, height + 8, '#eef2fc', group);
-        box.strokeColor = '#b8c6db';
-      }
-      if (heading) {
-        const width = Math.min(widest, Math.max(...painted.map(line => measure(line, size))) + 12);
-        rect(PAD - 4, cursor + 5, width, height - 9, '#e9ecfc', group).roundness = null;
-      }
-      const entry = text(painted.join('\n'), PAD + indent + inset, cursor, size, color, group);
-      entry.customData = metadata(block); entry.lineHeight = 1.5;
-      cursor += height + (heading ? 12 : block.kind === 'list' ? 8 : 15); index += count;
-    }
+    const quote = block.kind === 'quote';
+    const inset = quote ? 19 : 0;
+    const lines = wrapDocumentText(block.text, TEXT_WIDTH - indent - inset - 8, size, measure);
+    const height = size * 1.5 * lines.length;
+    const group = quote ? `${prefix}-${block.id}` : undefined;
+    if (quote) rule(indent + 2, cursor + 3, 0, height - 4, '#92a9de', group, 2);
+    const item = text(lines.join('\n'), indent + inset, cursor, size, color, group);
+    item.customData = metadata(block);
+    cursor += height + (block.kind === 'list' ? 7 : 14);
   };
+
   const code = (block: Extract<DocumentBlock, { kind: 'code' }>) => {
-    const expanded = expandCodeTabs(block.text);
-    const lines = codeSpans(expanded, block.language), lineHeight = 25;
-    let index = 0;
-    while (index < lines.length) {
-      space(110);
-      const count = Math.max(1, Math.min(lines.length - index, Math.floor((BODY_BOTTOM - cursor - 58) / lineHeight)));
-      const group = `${prefix}-${block.id}-${page}-${index}`, height = count * lineHeight + 58;
-      const card = rect(PAD, cursor, widest, height, '#182333', group);
-      card.strokeColor = '#344785'; card.strokeWidth = 1.2; card.roughness = 0;
-      card.customData = { ...metadata(block), documentCode: { text: block.text, language: block.language } };
-      text(block.language || 'CODE', PAD + 22, cursor + 12, 12, '#a5b4fc', group);
-      lines.slice(index, index + count).forEach((spans, row) => paintCodeLine(spans, cursor + 40 + row * lineHeight, group));
-      cursor += height + 22; index += count;
-    }
-  };
-  const paintCodeLine = (spans: CodeSpan[], y: number, group: string) => {
-    let offset = 0;
-    spans.forEach(span => {
-      text(span.text, PAD + 22 + offset, y, 17, span.color, group);
-      offset += measure(span.text, 17);
+    const fontSize = 17, lineHeight = 25, padding = 22;
+    const spans = codeSpans(expandCodeTabs(block.text), block.language);
+    const lineWidth = (line: CodeSpan[]) => line.reduce((width, span) => width + measure(span.text, fontSize), 0);
+    const width = Math.min(2000, Math.max(TEXT_WIDTH, spans.reduce((max, line) => Math.max(max, lineWidth(line) + padding * 2 + 8), 0)));
+    // Let normal code expand locally; wrap exceptional lines without dropping even whitespace.
+    const lines = spans.flatMap(line => lineWidth(line) <= width - padding * 2 ? [line]
+      : wrapCodeLine(line, width - padding * 2, fontSize, measure));
+    const group = `${prefix}-${block.id}`, height = lines.length * lineHeight + 60;
+    const card = rect(0, cursor, width, height, '#f1f5fc', group);
+    card.strokeColor = '#c5d1e8'; card.strokeWidth = 1; card.roughness = 0;
+    card.customData = { ...metadata(block), documentCode: { text: block.text, language: block.language } };
+    text(block.language || 'CODE', padding, cursor + 11, 13, '#52668c', group);
+    lines.forEach((line, row) => {
+      let x = padding;
+      line.forEach(span => {
+        const item = text(span.text, x, cursor + 37 + row * lineHeight, fontSize, span.color, group);
+        item.customData = metadata(block);
+        x += measure(span.text, fontSize);
+      });
     });
+    cursor += height + 18;
   };
+
   const table = (block: Extract<DocumentBlock, { kind: 'table' }>) => {
-    const width = measureColumns(block.rows, widest, measure);
+    const count = Math.max(1, ...block.rows.map(row => row.length));
+    const widths = measureColumns(block.rows, Math.max(TEXT_WIDTH, count * 132), measure);
     const fontSize = 18, rowLineHeight = 26;
-    const rows = block.rows.map(cells => {
-      const wrapped = width.map((columnWidth, column) => wrapDocumentText(cells[column] ?? '', columnWidth - 24, fontSize, measure));
-      return { wrapped, height: Math.max(1, ...wrapped.map(lines => lines.length)) * rowLineHeight + 17 };
-    });
-    const [header, ...body] = rows;
-    if (header.height > BODY_BOTTOM - NOTE_START || body.some(row => row.height + header.height > BODY_BOTTOM - NOTE_START)) {
-      throw new Error('表格单行过长，请拆分单元格内容后再排版');
-    }
-    const drawRow = ({ wrapped, height }: typeof header, isHeader: boolean, index: number) => {
-      const group = `${prefix}-${block.id}-${index}-${page}`;
-      let x = PAD;
-      wrapped.forEach((lines, column) => {
-        const cell = rect(x, cursor, width[column], height, isHeader ? '#e9ecfc' : index % 2 ? '#f5f7fb' : '#ffffff', group);
-        cell.strokeColor = '#b8c6db'; cell.roughness = 0.6; cell.roundness = null; cell.customData = metadata(block);
-        const item = text(lines.join('\n'), x + 12, cursor + 8, fontSize, isHeader ? '#344785' : ink, group);
+    block.rows.forEach((cells, row) => {
+      const wrapped = widths.map((width, col) => wrapDocumentText(cells[col] ?? '', width - 24, fontSize, measure));
+      const height = Math.max(1, ...wrapped.map(lines => lines.length)) * rowLineHeight + 17;
+      const isHeader = row === 0;
+      let x = 0;
+      wrapped.forEach((lines, col) => {
+        const group = `${prefix}-${block.id}-${row}-${col}`;
+        const cell = rect(x, cursor, widths[col], height, isHeader ? '#e9effb' : row % 2 ? '#f8fbff' : '#ffffff', group);
+        cell.strokeColor = '#c0cbde'; cell.roughness = 0.6; cell.roundness = null; cell.customData = metadata(block);
+        const item = text(lines.join('\n'), x + 12, cursor + 8, fontSize, isHeader ? accent : ink, group);
         item.lineHeight = rowLineHeight / fontSize;
         item.customData = metadata(block);
-        x += width[column];
+        x += widths[col];
       });
       cursor += height;
-    };
-    space(header.height + (body[0]?.height ?? 0));
-    drawRow(header, true, 0);
-    body.forEach((row, index) => {
-      if (cursor + row.height > BODY_BOTTOM) {
-        newPage();
-        drawRow(header, true, 0);
-      }
-      drawRow(row, false, index + 1);
     });
-    cursor += 14;
+    cursor += 18;
   };
+
   const first = doc.blocks[0];
   const title = first?.kind === 'heading' ? first.text : doc.name.replace(/\.[^.]+$/, '');
-  const headerWidth = columnCount * pageWidth + (columnCount - 1) * GAP - 8;
-  const titleLines = wrapDocumentText(title, headerWidth, 40, measure);
-  const titleHeight = titleLines.length * 56;
-  const markerWidth = Math.min(headerWidth, measure(titleLines.at(-1) || title, 40) + 24);
-  rect(0, titleHeight - 14, markerWidth, 18, '#e2e9ff').roundness = null;
-  const titleText = text(titleLines.join('\n'), 8, 0, 40, ink);
+  const titleLines = wrapDocumentText(title, TEXT_WIDTH - 8, 40, measure);
+  const titleHeight = titleLines.length * 60;
+  const markerY = titleHeight - 10;
+  const markerWidth = Math.min(TEXT_WIDTH, Math.max(40, measure(titleLines.at(-1) || title, 40) + 10));
+  const marker = rect(0, markerY, markerWidth, 9, '#dce7fc');
+  marker.roundness = null;
+  // Use the title's marker as the source anchor. The first camera fits the prose column, not the widest object.
+  marker.customData = { ...metadata(), documentNote: { layout: 'reading', index: 0, viewport:
+    { dx: -16, dy: -markerY - 14, width: TEXT_WIDTH + 32, height: 592 } }, documentSource: doc };
+  const titleText = text(titleLines.join('\n'), 0, 0, 40);
   if (first?.kind === 'heading') titleText.customData = metadata(first);
-  const filename = wrapDocumentText(doc.name, pageWidth - 16, 15, measure);
-  text(filename.join('\n'), 8, titleHeight + 10, 15, muted);
-  let headerY = titleHeight + 26 + filename.length * 21;
+  const filename = wrapDocumentText(doc.name, TEXT_WIDTH - 8, 15, measure);
+  text(filename.join('\n'), 0, titleHeight + 9, 15, muted);
+  cursor = titleHeight + 26 + filename.length * 23;
+
   const content = doc.blocks.slice(first?.kind === 'heading' ? 1 : 0);
-  let intro = 0;
-  const hasChapters = content.some(block => block.kind === 'heading' && block.level <= 2);
-  while (hasChapters) {
-    const block = content[intro];
-    if (block?.kind !== 'paragraph') break;
-    const lines = wrapDocumentText(block.text, headerWidth, 21, measure);
-    if (headerY + lines.length * 31.5 > titleHeight + 205) break;
-    const item = text(lines.join('\n'), 8, headerY, 21, ink);
-    item.customData = metadata(block); item.lineHeight = 1.5;
-    headerY += lines.length * 31.5 + 11;
-    intro++;
-  }
-  newPage();
-  content.slice(intro).forEach(block => {
+  content.forEach((block, index) => {
     if (block.kind === 'heading') {
-      const size = Math.max(24, 36 - (block.level - 1) * 3);
-      if (block.level <= 2 && cursor > NOTE_START) newPage();
-      const headingHeight = wrapDocumentText(block.text, widest - 6, size, measure).length * size * 1.5;
-      space(Math.min(headingHeight + 100, BODY_BOTTOM - NOTE_START));
-      if (cursor > NOTE_START) cursor += 6;
-      prose(block, size, accent);
+      if (block.level <= 2) {
+        if (index > 0) {
+          cursor += 11;
+          rule(0, cursor, TEXT_WIDTH, 0, '#d7e0ef').customData = metadata(block);
+          cursor += 24;
+        } else cursor += 9;
+        rule(-14, cursor + 8, 0, 21, '#8aa2de', undefined, 2).customData = metadata(block);
+      } else {
+        cursor += index > 0 ? 8 : 0;
+      }
+      prose(block, Math.max(21, 37 - (block.level - 1) * 5), accent);
     }
     else if (block.kind === 'code') code(block);
     else if (block.kind === 'table') table(block);
     else if (block.kind === 'image' && images[block.id]) {
-      const image = images[block.id], width = Math.min(widest, image.width, 700);
+      const image = images[block.id], width = Math.min(TEXT_WIDTH, image.width);
       const height = Math.min(600, width * image.height / image.width), fittedWidth = height * image.width / image.height;
-      space(height + 64);
-      add('image', PAD, cursor, { width: fittedWidth, height, fileId: image.fileId, status: 'saved', scale: [1, 1], customData: metadata(block) });
+      add('image', 0, cursor, { width: fittedWidth, height, fileId: image.fileId, status: 'saved', scale: [1, 1], customData: metadata(block) });
       cursor += height + 10;
-      if (block.text) prose({ ...block, text: block.text }, 17, muted);
-      cursor += 16;
+      if (block.text) prose(block, 17, muted);
+      else cursor += 12;
     }
     else if (block.kind === 'image') prose({ ...block, text: `${block.text}\n${block.url}` }, 17, muted);
     else if (block.kind === 'divider') {
-      space(24); rule(PAD, cursor + 5, widest, 0, '#cbd7de'); cursor += 24;
+      rule(0, cursor + 5, TEXT_WIDTH, 0, '#cbd7de').customData = metadata(block); cursor += 22;
     }
     else prose(block, 21, block.kind === 'quote' ? muted : ink,
-      block.kind === 'list' ? Math.min(widest * .25, (block.depth || 0) * 22) : 0);
-    if (elements.length > 12_000) throw new Error('排版元素超过上限，请拆分文档；未部分保存');
+      block.kind === 'list' ? Math.min(TEXT_WIDTH * .25, (block.depth || 0) * 22) : 0);
   });
-  finishPage();
-  const nextY = Array<number>(columnCount).fill(headerY + 23);
-  for (const note of notes) {
-    // The next section can begin under the shorter card while the other column remains occupied.
-    const column = columnCount === 2 && nextY[1] < nextY[0] ? 1 : 0;
-    for (const element of elements.slice(note.start, note.end)) {
-      element.x += column * (pageWidth + GAP);
-      element.y += nextY[column];
-    }
-    nextY[column] += note.height + GAP;
-  }
-  return { elements, pages: notes.length, pageWidth, height: Math.max(...nextY) - GAP };
+  return { elements, bodyWidth: TEXT_WIDTH, height: cursor };
 }
+
+function wrapCodeLine(spans: CodeSpan[], width: number, size: number, measure: MeasureText) {
+  const lines: CodeSpan[][] = [[]];
+  let used = 0;
+  for (const span of spans) {
+    let chunk = '';
+    for (const char of span.text) {
+      if ((used || chunk) && used + measure(chunk + char, size) > width) {
+        if (chunk) lines.at(-1)!.push({ ...span, text: chunk });
+        lines.push([]);
+        used = 0;
+        chunk = '';
+      }
+      chunk += char;
+    }
+    if (chunk) {
+      lines.at(-1)!.push({ ...span, text: chunk });
+      used += measure(chunk, size);
+    }
+  }
+  return lines;
+}
+
 
 function measureColumns(rows: string[][], contentWidth: number, measure: MeasureText) {
   const count = Math.max(1, ...rows.map(row => row.length));

@@ -1,41 +1,23 @@
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
 
-<p align="center">
-  <img src="public/brand/v-excalibur-blue.svg" alt="V-excalibur logo" width="80" height="86" />
-</p>
+[![V-Excalibur](public/readme/cover.png)](https://v-excalibur.top/)
 
-<h1 align="center">V-excalibur</h1>
-
-<p align="center"><strong>An AI workspace for freeform drawing</strong></p>
 
 <p align="center">
-  Draft with AI, edit freely in Excalidraw, and describe relationships with Mermaid source.<br />
-  Turn documents into handwritten notes, with shapes, text, and reusable assets on one canvas.
-</p>
-
-<p align="center">
-  <a href="https://v-excalibur.top"><b>Try online ↗</b></a> &nbsp; / &nbsp;
-  <a href="#quick-start"><b>Quick start ↗</b></a> &nbsp; / &nbsp;
-  <a href="#canvas-walkthrough">Walkthrough</a> &nbsp; / &nbsp;
-  <a href="#examples">Examples</a> &nbsp; / &nbsp;
+  <a href="https://v-excalibur.top/"><b>Start drawing ↗</b></a> &nbsp; · &nbsp;
+  <a href="public/showcase/overview.mp4"><b>Watch the demo</b></a> &nbsp; · &nbsp;
+  <a href="#quick-start">Run locally</a> &nbsp; · &nbsp;
+  <a href="#examples">Examples</a> &nbsp; · &nbsp;
   <a href="docs/README.md">Docs (Chinese)</a>
 </p>
 
----
+[![Draw, edit, restyle and animate a receipt workflow](public/showcase/overview.png)](public/showcase/overview.mp4)
 
-If, like me, you enjoy the **Excalidraw “game”**—drawing, experimenting, and refining a canvas—welcome. Start with an AI draft, then edit freely and reuse your assets. Or skip the model and start with a blank canvas.
-
-<p align="center"><em>Now, step up your V-Excalibur game.</em></p>
-
-<p align="center"><sub>⭐ If you enjoy V-excalibur, a Star is always appreciated. Share your <a href="https://github.com/usernamedadad/V-excalibur/issues/new">feedback</a> or <a href="https://github.com/usernamedadad/V-excalibur/issues/new?title=Showcase">creations</a>, or <a href="https://github.com/usernamedadad/V-excalibur/compare">help make it better</a>.</sub></p>
-
-![V-excalibur overview: freeform canvas, AI assistance, document layout, Mermaid diagrams, reusable assets, and a local workspace](public/brand/readme-overview-v3.png)
-
-<p align="center"><sub>Concept illustration. See the walkthrough below for the actual interface.</sub></p>
+[Try the penguin prompt ↗](https://v-excalibur.top/?template=debugging-penguin) · [Download the editable drawing](public/showcase/penguin.excalidraw) · [Replay the architecture examples](scripts/benchmark/field/README.md) · [Five new requests and first-draft reviews](scripts/benchmark/holdout/README.md)
 
 ## ✨ What you can do
 
-- **AI drafts and revisions**: generate diagrams from descriptions, images, or reference material. Revise through conversation or select native Excalidraw elements for local changes.
+- **AI drawing**. Describe the connections or upload a sketch or document. Watch shapes and connectors appear on the canvas.
 - **Freeform canvas and source diagrams**: draw and edit native Excalidraw shapes, or use Mermaid source to describe flows and relationships.
 - **Documents as handwritten notes**: preserve text, code, and tables, then arrange them by section on an editable canvas.
 - **Diagram animation**: animate existing connectors or generate native Excalidraw objects with motion, scale, and opacity. Exported SVGs can play independently.
@@ -56,25 +38,60 @@ For explaining a system, preparing learning material, or refining a diagram over
 
 Browse cloud platforms, development tools, interface components, and professional symbols. Insert built-in assets or save your own drawings for reuse. If an icon is missing, redraw a reference image or import an editable drawing and save it as a personal asset. See the [asset guide](docs/library.md).
 
-## Canvas walkthrough
+Search by product or bilingual alias. Select assets across searches and export a reusable `.excalidrawlib` pack.
 
-https://github.com/user-attachments/assets/f3fc15cc-9425-424c-82b3-b24373602b62
+## Why V-Excalibur MCP?
 
-[English subtitles](public/showcase/product-demo.en.vtt) · [Guide](docs/README.md)
+**Draw with your agent on one canvas.** Let OpenCode read the feedback handler. Draw a review step by hand, then ask “Add an email notification to the right of my review step.”
+
+[![OpenCode × V-Excalibur MCP](public/showcase/mcp-demo.jpg)](public/showcase/mcp-demo.mp4)
+
+| Task | [Official Excalidraw MCP](https://github.com/excalidraw/excalidraw-mcp) | V-Excalibur MCP |
+| --- | --- | --- |
+| Draw a shared backend | The agent describes shapes, positions and arrows in `create_view` | `Web → API → DB` and `App → API → DB` become four nodes and three connections |
+| Explain dependencies | Watch the drawing stream in a compatible MCP App and edit in full screen | Trace callers upstream, highlight routes in place and share an offline HTML walkthrough |
+| Keep working | Edit the canvas | Keep the graph for further revisions, check a PNG and export an editable Excalidraw file |
+
+[Watch OpenCode and the live canvas](public/showcase/mcp-demo.mp4) · [Client setup](https://v-excalibur.top/mcp#install) · [Download the offline demo](public/downloads/architecture.html) · [Local setup](scripts/mcp/README.md)
+
+Open this repository in a coding agent with local command access and ask:
+
+> Follow scripts/mcp/README.md to install V-Excalibur MCP. Preserve existing servers. Show how the browser and agent generate drawings, highlight their shared renderer and return a PNG, editable scene and offline walkthrough.
+
+| Shared renderer | Agent to local export |
+| --- | --- |
+| [![Architecture](public/readme/agent-architecture.png)](public/readme/agent-architecture.excalidraw) | [![Trace](public/readme/mcp-path-1.png)](public/downloads/architecture.html) |
+
+[Plugin architecture](public/readme/mcp-omni.png) · [Model calls and validation](public/readme/mcp-triage.png) · [Municipal cleanup](public/readme/mcp-safai.png) · [Reproduce the drawings](scripts/mcp/gallery.mjs)
+
+Trace a dependency without moving the diagram. Export an offline HTML walkthrough with the editable scene included.
+
+[Connect MCP and try the release workflow →](scripts/mcp/README.md)
+
+### More MCP drawings
+
+| Algorithm selection | PowerGuard mobile wireframes |
+| --- | --- |
+| [![Optimization](public/readme/mcp-optim.png)](public/readme/mcp-optim.png) | [![PowerGuard](public/readme/mcp-power.png)](public/readme/mcp-power.png) |
+| [↓ Optimization.excalidraw](public/readme/mcp-optim.excalidraw) | [↓ PowerGuard.excalidraw](public/readme/mcp-power.excalidraw) |
 
 ## Examples
 
-These examples were generated with **Qwen4-Max** and are provided for reference.
+### From receipt upload to OCR
+
+[![Receipt OCR](public/showcase/receipt-architecture.png)](public/showcase/receipt-architecture.png)
+
+[Open in the workbench](https://v-excalibur.top/templates?preview=receipt-ocr) · [Download drawing](public/showcase/receipt-architecture.excalidraw) · [Original request](https://github.com/ljaviertovar/listys-web-app/issues/130)
 
 <table width="100%"><tr><th align="center" width="50%">Azure AKS microservices</th><th align="center" width="50%">Air-quality monitoring platform</th></tr>
 <tr><td align="center" valign="middle" width="50%"><a href="public/gallery/azure-aks.png"><img alt="Azure AKS microservices" src="public/readme/preview-azure-aks.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/air-quality-platform.png"><img alt="Air-quality monitoring platform" src="public/readme/preview-air-quality-platform.png" width="480"/></a></td></tr>
-<tr><td align="center" width="50%"><a href="public/gallery/azure-aks.excalidraw">Editable file</a></td><td align="center" width="50%"><a href="public/gallery/air-quality-platform.excalidraw">Editable file</a></td></tr>
+<tr><td align="center" width="50%"><a href="https://v-excalibur.top/templates?preview=azure-aks">Open template</a> · <a href="public/gallery/azure-aks.excalidraw">Editable file</a></td><td align="center" width="50%"><a href="https://v-excalibur.top/templates?preview=air-quality-platform">Open template</a> · <a href="public/gallery/air-quality-platform.excalidraw">Editable file</a></td></tr>
 <tr><th align="center" width="50%">SpongeBob · Creative drawing</th><th align="center" width="50%">Web shop on Kubernetes</th></tr>
 <tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/sponge-character.png"><img alt="SpongeBob · Creative drawing" src="public/readme/preview-sponge-character.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/kubernetes-shop.svg"><img alt="Web shop on Kubernetes" src="public/readme/preview-kubernetes-shop.svg" width="480"/></a></td></tr>
-<tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png">Full image</a></td><td align="center" width="50%"><a href="public/gallery/kubernetes-shop.svg">Animated SVG</a> · <a href="public/gallery/kubernetes-shop.excalidraw">Editable file</a></td></tr>
+<tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png">Full image</a></td><td align="center" width="50%"><a href="public/gallery/kubernetes-shop.svg">Animated SVG</a> · <a href="https://v-excalibur.top/templates?preview=kubernetes-shop">Open template</a> · <a href="public/gallery/kubernetes-shop.excalidraw">Editable file</a></td></tr>
 <tr><th align="center" width="50%">File upload component</th><th align="center" width="50%">Product launch mind map</th></tr>
 <tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/upload-widget.png"><img alt="File upload component" src="public/readme/preview-upload-widget.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/release-mindmap.png"><img alt="Product launch mind map" src="public/readme/preview-release-mindmap.png" width="480"/></a></td></tr>
-<tr><td align="center" width="50%"><a href="public/templates/cases/upload-widget.png">Full image</a></td><td align="center" width="50%"><a href="public/gallery/release-mindmap.excalidraw">Editable file</a></td></tr>
+<tr><td align="center" width="50%"><a href="public/templates/cases/upload-widget.png">Full image</a></td><td align="center" width="50%"><a href="https://v-excalibur.top/templates?preview=release-mindmap">Open template</a> · <a href="public/gallery/release-mindmap.excalidraw">Editable file</a></td></tr>
 </table>
 
 ### Handwritten document layout
@@ -85,19 +102,18 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 
 [Source Markdown](public/readme/document-notes.md) · [Editable file](public/readme/document-notes.excalidraw)
 
-## Why choose V-excalibur?
+## When do I need a model?
 
-**Switch styles without regenerating, ask AI to replace a selected icon, keep the full document in editable notes, and export animations that play on their own.** These workflows have built-in controls; try them with the examples above.
+| Task | Model use |
+| --- | --- |
+| Open a native template, drag shapes, restyle, play flows or export | None |
+| Lay out Markdown, source code or DOCX as handwritten notes | None |
+| Generate from a prompt, edit a selection or ask AI to swap in a saved asset | Required |
+| Compare, apply or discard a proposed Excalidraw edit | No additional calls |
 
-| What gets easier | The V-excalibur experience | The corresponding official AI / MCP workflow |
-| --- | --- | --- |
-| **Restyle a whole diagram without another model call** | Switch between hand-drawn, comic, pop-art, clean, and modern-card presets, or change corners. Applied locally while keeping the drawing editable | The official canvas offers shape style controls; MCP can modify shapes through instructions |
-| **Reuse your assets during AI edits** | Select a database and ask AI to replace it with a library icon. Save your own shapes as assets and mark them as preferred for AI reuse | Official public and personal libraries are available; MCP drawing tools are called by the connected AI client |
-| **Turn documents into notes without losing their content** | Lay out Markdown, source files, and DOCX by section, preserving text, code, and tables as editable handwritten notes. This step needs no AI call | The official AI overview focuses on generating diagrams from descriptions or material; MCP relies on the host AI to interpret it |
-| **Keep animations when you export** | Animate connector flows and object motion, scale, or opacity. Export a standalone animated SVG to explain a process | The open-source MCP App streams drawing progress; Plus supports presentations and stepwise reveals |
-| **Use your own model without a Plus subscription** | Configure an OpenAI-compatible service or the official Anthropic API. Toggle thinking on verified models, or try shared models without login, subject to limits | Web-editor BYOK is a Plus feature; the open-source MCP App uses the host client's model |
+To refine an existing Excalidraw scene, select a region and describe the change. Compare the proposal with the original before applying it.
 
-References: [Official web AI](https://plus.excalidraw.com/ai) · [Open-source MCP App](https://github.com/excalidraw/excalidraw-mcp) · [Plus MCP](https://plus.excalidraw.com/docs/mcp/tools)
+[Report a problem](https://github.com/usernamedadad/V-excalibur/issues/new) · [Share a drawing](https://github.com/usernamedadad/V-excalibur/issues/new?title=Showcase) · [Contribute](docs/development-and-architecture.md)
 
 <a id="quick-start"></a>
 

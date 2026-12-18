@@ -1,29 +1,24 @@
-"use client";
-
+'use client';
 import {useEffect,useState} from 'react';
 
-export const QUICK_GUIDE_SEEN_KEY='v-excalibur:quick-guide-seen';
-let dismissedInSession=false;
+const seenKey='v-excalibur:quick-guide-seen';
+let seenInTab=false;
 
-function hasSeenGuide(){
-  if(dismissedInSession)return true;
-  try{return localStorage.getItem(QUICK_GUIDE_SEEN_KEY)==='1';}
-  catch{return false;}
-}
-
-export function useQuickGuide(enabled:boolean){
-  const [open,setOpen]=useState(false);
-  const [view,setView]=useState<'guide'|'support'>('guide');
+export function useQuickGuide(home:boolean){
+  const [guide,setGuide]=useState<'guide'|'support'|null>(null);
   useEffect(()=>{
-    if(enabled&&new URL(window.location.href).searchParams.get('settings')!=='model'&&!hasSeenGuide())setOpen(true);
-  },[enabled]);
-  const changeOpen=(value:boolean)=>{
-    if(!value){
-      dismissedInSession=true;
-      try{localStorage.setItem(QUICK_GUIDE_SEEN_KEY,'1');}catch{/* Keep the session usable if storage is unavailable. */}
+    if(!home||seenInTab)return;
+    const params=new URLSearchParams(location.search);
+    if(params.has('settings')||params.has('template'))return;
+    try{if(localStorage.getItem(seenKey)==='1')return;}catch{/* Session-only fallback. */}
+    setGuide('guide');
+  },[home]);
+  function change(next:typeof guide){
+    if(next===null&&guide==='guide'){
+      seenInTab=true;
+      try{localStorage.setItem(seenKey,'1');}catch{/* Do not block drawing. */}
     }
-    setOpen(value);
-  };
-  const show=(next:'guide'|'support')=>{setView(next);setOpen(true);};
-  return {open,view,changeOpen,show};
+    setGuide(next);
+  }
+  return [guide,change] as const;
 }

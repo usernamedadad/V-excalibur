@@ -1,0 +1,12 @@
+{
+  "name": "observe",
+  "modelId": "qwen4-max",
+  "complete": true,
+  "calls": [
+    200,
+    200
+  ],
+  "firstShapeMs": 54712,
+  "elapsedMs": 70335,
+  "records": 38
+}

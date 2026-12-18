@@ -1,5 +1,6 @@
 import type {LLMMessage} from './aiService';
 import type { LLMRuntimeConfig } from './requestModelConfig';
+import { architectureBrief } from './architectureBrief';
 import { nativePromptForMode } from './nativeExcalidrawPrompt';
 import {nativeLibraryContext,nativeSceneLibraryContext} from './nativeLibraryContext';
 import {nativeLibraryDirectory,nativeLibraryIntent,requestNativeLibrary} from './nativeRequestLibrary';
@@ -34,6 +35,7 @@ import {nativeFailure,NativeSceneFailure} from '@/lib/excalidraw/native/failure'
 import {svgMotionGuidance} from './svgMotionGuidance';
 import {nativeMotionTargets} from '@/lib/svgMotion/native';
 import {nativeFileIconPatches} from './nativeFileIconRepair';
+import {nativeOptionalCardIcons} from './nativeOptionalCardIcons';
 
 type Input = { prompt: string; intentPrompt?: string; mode: 'generate' | 'edit'; reasoningEffort: ReasoningEffort; libraryCatalogue?:boolean;materialContract?:'subjects'|'composition';nativeComposition?:NativeCompositionDocument|null;
   elements: Record<string, unknown>[]; selectedIds: string[]; conversation?: { role: 'user' | 'assistant'; content: string }[] };
@@ -81,12 +83,16 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
   const chosen=grounded?(subjects?.library||[]):input.libraryCatalogue
     ?requestNativeLibrary(library,materialIntent,retainedIds):library;
   const allowedLibraryIds=chosen.map(item=>item.libraryItemId);
-  const systemPrompt=nativePromptForMode(input.mode)+'\n\n'+nativeCompositionGuidance(input.intentPrompt||input.prompt,input.mode)
+  const brief=input.libraryCatalogue && input.mode==='generate' && !input.materialContract
+    ? architectureBrief(input.intentPrompt||input.prompt) : undefined;
+  const drawingPrompt=brief ?? (nativePromptForMode(input.mode)+'\n\n'+nativeCompositionGuidance(input.intentPrompt||input.prompt,input.mode)
     +'\n'+svgMotionGuidance(input.intentPrompt||input.prompt,nativeMotionTargets(base).length>0)
-    +(input.libraryCatalogue&&chosen.length?'\n'+nativeSceneLookupInstructions:'')
+    +(input.libraryCatalogue&&chosen.length?'\n'+nativeSceneLookupInstructions:''));
+  const systemPrompt=drawingPrompt
     +(chosen.length?'':'\n没有可引用的素材条目。用原生图形直接自绘，不要输出 type:library 或猜测素材 ID。');
   const initialLibrary=input.libraryCatalogue?nativeSceneLibraryContext(chosen,materialIntent.text,retainedIds)
     :input.mode==='generate'?nativeLibraryContext(chosen):chosen;
+  const initiallyOffered=Array.isArray(initialLibrary)?initialLibrary.map(item=>item.libraryItemId):initialLibrary.rows.map(row=>String(row[0]));
   const messages:LLMMessage[] = [{ role: 'system', content: systemPrompt }, { role: 'user', content: JSON.stringify({
     mode: input.mode, request: subjectInstructions?`${input.prompt}\n\n${subjectInstructions}`:input.prompt, selectedIds: repair.scope, conversation: input.conversation,
     readabilityIssues: repair.issues, availableLibraryItems:initialLibrary,
@@ -96,7 +102,7 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
   }) }];
   send({type:'context',context:{pipeline:'native-scene-v2',model:config.modelId,systemPromptChars:systemPrompt.length,
     libraryItems:chosen.map(item=>({id:item.libraryItemId,name:item.name})),
-    initialLibraryIds:Array.isArray(initialLibrary)?initialLibrary.map(item=>item.libraryItemId):initialLibrary.rows.map(row=>String(row[0]))}});
+    initialLibraryIds:initiallyOffered}});
   let reasoningChars = 0;
   let draft: NativeDraftRepair | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -229,6 +235,19 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
           design = candidate;
           if (!attempt) for (let i = 0; i < repaired.patches.length; i += 150)
             publish({ type: 'upsert', elements: repaired.patches.slice(i, i + 150) });
+        }
+      }
+      // A deterministic, request-scoped supplement on new drawings only. The
+      // client checks the actual text and icon fit before showing anything.
+      if (!base.length && input.mode === 'generate' && action === 'create'
+        && !input.materialContract && input.libraryCatalogue) {
+        const optionalIcons=nativeOptionalCardIcons([...design.changes.values()],chosen,initiallyOffered,
+          input.intentPrompt || input.prompt,design.ids(),input.prompt);
+        if (optionalIcons.length) {
+          optionalIcons.forEach(element=>design.changes.set(element.id,element));
+          checked(()=>design.assertComplete());
+          if (!attempt) for(let offset=0;offset<optionalIcons.length;offset+=150)
+            publish({type:'upsert',elements:optionalIcons.slice(offset,offset+150)});
         }
       }
       // Geometry has one owner: the measured browser compiler. Do not rewrite

@@ -17,7 +17,8 @@ export default function LibraryPreview({ elements, name, compact = false }: { el
     let cancelled = false, objectUrl = "";
     setUrl("");
     if (elements.length) void import("@excalidraw/excalidraw").then(async ({ exportToSvg }) => {
-      const svg = await exportToSvg({ elements, files: null, appState: { exportBackground: false, exportEmbedScene: false } });
+      if(cancelled)return;
+      const svg = await exportToSvg({ elements, files: null, skipInliningFonts:true, appState: { exportBackground: false, exportEmbedScene: false } });
       if (cancelled) return;
       objectUrl = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }));
       setUrl(objectUrl);
