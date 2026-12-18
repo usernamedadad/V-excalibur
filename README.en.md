@@ -107,6 +107,13 @@ Download the `.excalidraw` file before closing the live session.
 | “Prepare this flow for a design review.” | An offline HTML walkthrough you can share, plus the editable drawing. |
 | “Sketch the upload form in its empty, uploading, and failed states.” | A wireframe built from editable shapes and text. |
 
+<table width="100%">
+<tr><th width="60%">Algorithm selection guide</th><th width="40%">Mobile wireframes</th></tr>
+<tr><td><img src="public/readme/mcp-optim.png" width="100%" alt="Algorithm selection guide"/></td><td><img src="public/readme/mcp-power.png" width="100%" alt="Mobile wireframes"/></td></tr>
+<tr><th colspan="2">Omni · Inside a local plugin call</th></tr>
+<tr><td colspan="2"><img src="public/readme/mcp-omni.png" width="100%" alt="Omni · Inside a local plugin call"/></td></tr>
+</table>
+
 ### Connect your agent
 
 With Node.js 22 or 24 and npm installed, send this to an agent that can edit project settings. The local drawing server needs no additional model key.

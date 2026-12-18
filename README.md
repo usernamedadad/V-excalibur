@@ -107,6 +107,13 @@ https://github.com/user-attachments/assets/83a2ff92-f1d2-4db4-996f-6c96c54a306c
 | 明天要做设计评审，把这条流程做成可以逐步讲解的演示。 | 导出可离线打开的 HTML 演示，另存一份能继续修改的原稿。 |
 | 把上传前、上传中和失败后的界面并排画出来。 | 用可编辑的图形和文字画出三种界面状态，方便逐项讨论。 |
 
+<table width="100%">
+<tr><th width="60%">优化算法选择指南</th><th width="40%">移动端产品原型</th></tr>
+<tr><td><img src="public/readme/mcp-optim.png" width="100%" alt="优化算法选择指南"/></td><td><img src="public/readme/mcp-power.png" width="100%" alt="移动端产品原型"/></td></tr>
+<tr><th colspan="2">Omni · 本地插件调用流程</th></tr>
+<tr><td colspan="2"><img src="public/readme/mcp-omni.png" width="100%" alt="Omni · 本地插件调用流程"/></td></tr>
+</table>
+
 ### 让 Agent 帮你安装
 
 本机需要 Node.js 22 或 24 和 npm。把下面这段话发给能修改项目配置的 Agent。绘图服务在本机运行，无需另配模型密钥。
