@@ -18,12 +18,36 @@ export function paragraphArea(text: SceneElement, scene: SceneElement[], changes
     && Number(child.x) >= Number(e.x) && Number(child.y) >= Number(e.y)
     && Number(child.x) + Number(child.width) <= Number(e.x) + Number(e.width)
     && Number(child.y) + Number(child.height) <= Number(e.y) + Number(e.height)));
-  const owners = explicit.length ? explicit : grouped.length === 1 ? grouped : geometric;
+  // Artwork rectangles in the same group are not competing containers
+  // unless they also enclose the caption's origin.
+  const enclosing = grouped.filter(inside);
+  const owners = explicit.length ? explicit : enclosing.length === 1 ? enclosing : geometric;
   const owner = [...owners].filter(inside).sort((a, b) => Number(a.width) * Number(a.height) - Number(b.width) * Number(b.height))[0];
-  if (!owner) return;
+  const source = declared.get(text.id);
+  const widthOnly = source?.height == null && Number(source?.width) > 0;
+  const freeHeight = (width: number, limit: number, members?: readonly string[]) => {
+    const x = Number(text.x), y = Number(text.y);
+    for (const other of scene) {
+      if (other === owner || other.isDeleted || other.opacity === 0 || Number(other.y) <= y
+        || (members?.length && !members.includes(other.id))
+        || Number(other.x) >= x + width || Number(other.x) + Number(other.width) <= x) continue;
+      limit = Math.min(limit, Number(other.y) - y - 4);
+    }
+    return limit;
+  };
+  if (!owner) {
+    // An aligned peer distinguishes independent columns from loose labels.
+    if (!widthOnly) return;
+    const width = Number(source?.width), x = Number(text.x), y = Number(text.y);
+    const peer = changes.some(e => e.id !== text.id && e.type === 'text' && Number(e.width) > 0
+      && Math.abs(e.y - y) < lineHeight / 2 && (e.x >= x + width || e.x + Number(e.width) <= x));
+    if (!peer) return;
+    return {width, height: freeHeight(width, Number.MAX_SAFE_INTEGER), slack: 0};
+  }
   const padding = Math.min(20, Math.max(8, Number(text.x) - Number(owner.x)));
   const width = Number(owner.x) + Number(owner.width) - padding - Number(text.x);
-  const height = Number(owner.y) + Number(owner.height) - (explicit.includes(owner)?8:padding) - Number(text.y);
+  let height = Number(owner.y) + Number(owner.height) - (explicit.includes(owner)?8:padding) - Number(text.y);
+  if (widthOnly) height = freeHeight(Math.min(width, Number(source?.width)), height, declared.get(owner.id)?.children);
   if(width<=20 || height<lineHeight*2)return;
   // A caption may reclaim unused space above it inside an explicit panel.
   // Never displace the illustration, its neighbours, or an unowned label.

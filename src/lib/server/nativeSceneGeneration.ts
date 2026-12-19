@@ -28,7 +28,8 @@ import {prepareSubjectMaterials,subjectMaterialsForDrawing} from './nativeSubjec
 import {assertSubjectMaterials} from '@/lib/excalidraw/library/subjectMaterials';
 import {streamNativeComposition} from './nativeCompositionGeneration';
 import type {NativeCompositionDocument} from '@/lib/excalidraw/composition/document';
-import {nativeCompositionGuidance} from './nativeCompositionGuidance';
+import {freeDrawingContract} from './nativeSceneContract';
+import {compositionAdvice} from './nativeCompositionGuidance';
 import {connectionReferences} from '@/lib/excalidraw/native/connection';
 import {assertNativeMaterialIdentity} from './nativeMaterialIdentity';
 import {nativeFailure,NativeSceneFailure} from '@/lib/excalidraw/native/failure';
@@ -85,7 +86,9 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
   const allowedLibraryIds=chosen.map(item=>item.libraryItemId);
   const brief=input.libraryCatalogue && input.mode==='generate' && !input.materialContract
     ? architectureBrief(input.intentPrompt||input.prompt) : undefined;
-  const drawingPrompt=brief ?? (nativePromptForMode(input.mode)+'\n\n'+nativeCompositionGuidance(input.intentPrompt||input.prompt,input.mode)
+  const advice=compositionAdvice(input.intentPrompt||input.prompt,input.mode);
+  const contract=advice.freeform && !base.length && !input.materialContract ? freeDrawingContract : nativePromptForMode(input.mode);
+  const drawingPrompt=brief ?? (contract+'\n\n'+advice.guidance
     +'\n'+svgMotionGuidance(input.intentPrompt||input.prompt,nativeMotionTargets(base).length>0)
     +(input.libraryCatalogue&&chosen.length?'\n'+nativeSceneLookupInstructions:''));
   const systemPrompt=drawingPrompt

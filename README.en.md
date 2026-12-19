@@ -115,7 +115,7 @@ With Node.js 22 or 24 and npm installed, send this to an agent that can edit pro
 
 ```text
 Set up V-Excalibur MCP for this project only. Preserve my existing MCP servers.
-Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.2.tgz
+Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.3.tgz
 If project settings are unavailable, ask before changing global settings.
 Verify the drawing tools are available and open a live canvas. Tell me if I need to reconnect.
 ```

@@ -13,6 +13,13 @@ await client.connect(new StdioClientTransport({command: process.execPath,env:{..
 try {
 const {tools}=await client.listTools();
 console.log(tools.map(t=>t.name));
+// Some function-calling providers reject tuple schemas with an array of items.
+for (const tool of tools) {
+  JSON.stringify(tool.inputSchema, (key, value) => {
+    if (key === 'items') assert.ok(!Array.isArray(value), tool.name);
+    return value;
+  });
+}
 const free=await client.callTool({name:'scene_create',arguments:{title:'Sketch',elements:[
   {id:'disk',type:'ellipse',x:22,y:24,width:80,height:80,backgroundColor:'#ffe095'},
   {id:'caption',type:'text',x:26,y:118,text:'Sun',fontSize:20}

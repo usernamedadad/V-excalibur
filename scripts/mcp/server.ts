@@ -25,7 +25,7 @@ const ids = z.array(id).max(2000);
 const scene = z.object({
   type: z.literal('excalidraw'),
   elements: z.array(z.object({
-    id, type: z.string(), points: z.array(z.tuple([z.number(), z.number()])).optional(),
+    id, type: z.string(), points: z.array(z.array(z.number()).length(2)).optional(),
     groupIds: ids.optional(), boundElements: z.array(z.object({ id }).passthrough()).nullish(),
   }).passthrough()).max(2000),
 }).passthrough().refine(value => new Set(value.elements.map(e => e.id)).size === value.elements.length, 'Duplicate element ID');
@@ -140,7 +140,7 @@ function show(draft: Draft) {
 }
 
 const server = new McpServer({name:'v-excalibur', version:mcpVersion},{
-  instructions:'When the user requests a live drawing, run canvas_start before reading the project, then show the user its link and draw the complete requested flow with canvas_add. Split into batches only for requested sections still missing. Once the latest request is fulfilled, stop calling tools and reply with the link. For a later user request to add one genuinely new connected node beside a named box, use canvas_extend with the SAME session and requested side; it finds the exact latest hand-drawn or generated box itself. Do not redraw the flow. For other edits read canvas_read and pass the latest baseRevision. Use scene_create for freeform illustrations, UI wireframes and spatial teaching diagrams. For offline tools, read source facts first. Use diagram_from_paths for a main flow plus branches, diagram_create for named roles, detail and emphasis. Omit direction for automatic layout. Check layouts[0].unresolvedRoles for node IDs rendered as text and layouts[0].missingLabels (zero-based edge indices). Shorten missing labels or change ports. Inspect the PNG for hierarchy, symbols and route clarity. Revise if needed before exporting. Save the graph as JSON to resume with diagram_create.',
+  instructions:'When the user requests a live drawing, run canvas_start before reading the project, then show the user its link and draw the complete requested flow with canvas_add. Split into batches only for requested sections still missing. Once the latest request is fulfilled, stop calling tools and reply with the link. For a later user request to add one genuinely new connected node beside a named box, use canvas_extend with the SAME session and requested side; it finds the exact latest hand-drawn or generated box itself. Do not redraw the flow. For other edits read canvas_read and pass the latest baseRevision. For offline drawings choose by what the reader needs to see. Use scene_create when spatial composition matters: draw actual interfaces, illustrations, infographics and teaching material with native shapes. Use graph tools when the reader follows connections between entities. For offline tools, read source facts first. Use diagram_from_paths for a main flow plus branches, diagram_create for named roles, detail and emphasis. Omit direction for automatic layout. Check layouts[0].unresolvedRoles for node IDs rendered as text and layouts[0].missingLabels (zero-based edge indices). Shorten missing labels or change ports. Inspect the PNG for hierarchy, symbols and route clarity. Revise if needed before exporting. Save the graph as JSON to resume with diagram_create.',
 });
 async function renderLiveEdit(elements:SceneElement[], selectedIds:string[], changes:unknown[]) {
   if(disconnected)throw Error('Client disconnected');
@@ -181,7 +181,7 @@ server.registerTool('scene_search',{description:descriptions.search+' Set previe
   return response(matches,draft.image.png);
 });
 server.registerTool('diagram_from_paths',{
-  description:'Fast first drawing from named paths. No coordinates, IDs or prior searches required. Put the primary route first. Shared nodes merge automatically. Get an editable graph, PNG and revision for tracing or export.',
+  description:'For a flow or dependency graph described by named paths. No coordinates, IDs or prior searches required. Put the primary route first. Shared nodes merge automatically. Get an editable graph, PNG and revision for tracing or export.',
   inputSchema:pathSchema.shape,
 },async args=>{
   const draft = await render(compilePaths(args));
@@ -189,7 +189,7 @@ server.registerTool('diagram_from_paths',{
   return show(draft);
 });
 server.registerTool('scene_create',{
-  description:'Draw freeform editable artwork, wireframes or teaching panels with positioned shapes. Returns native scene JSON, PNG and quality checks. For automatic graph layout use diagram_create.',
+  description:'Compose editable illustrations, wireframes, infographics or teaching panels. Show the actual subject with positioned native shapes, plots and concise captions. Use the layout that best explains it. Returns native scene JSON, PNG and quality checks. For automatic graph layout use diagram_create.',
   inputSchema:{
     title:z.string().trim().min(1).max(120),
     elements:z.array(z.record(z.string(),z.unknown())).min(1).max(500).describe(
@@ -211,7 +211,7 @@ server.registerTool('scene_create',{
 });
 
 server.registerTool('diagram_create',{
-  description:'Draw a native Excalidraw diagram without coordinates. Choose drawing motifs or sketch local artwork, arrange related nodes in sections, keep edges semantic. Inspect the PNG and quality report. The last 12 revisions live in this session.',
+  description:'Lay out a graph of connected services, steps or decisions without coordinates. Use motifs for recognizable subjects. For rich pages, mixed visuals and explanatory illustrations use scene_create. Inspect the PNG and quality report. The last 12 revisions live in this session.',
   inputSchema:graphSchema.shape,
 },async args=>{
   const draft = await render(graphSchema.parse(args));

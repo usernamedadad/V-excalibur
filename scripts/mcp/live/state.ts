@@ -17,7 +17,7 @@ const element = z.object({
   containerId: id.nullish(), frameId: id.nullish(),
   boundElements: z.array(z.object({id,type:z.enum(['arrow','text'])})).max(200).nullish(),
   startBinding: ref.nullish(), endBinding: ref.nullish(),
-  points: z.array(z.tuple([num,num])).max(16000).optional(),
+  points: z.array(z.array(num).length(2)).max(16000).optional(),
   text: z.string().max(16000).optional(),
 }).passthrough();
 const nativeScene = z.object({

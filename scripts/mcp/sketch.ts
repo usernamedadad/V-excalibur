@@ -8,7 +8,7 @@ const size = z.number().positive().max(300);
 export const stroke = z.object({
   type:z.enum(['ellipse','rectangle','diamond','line']), x:coord,y:coord,
   width:size.optional(),height:size.optional(),
-  points:z.array(z.tuple([coord,coord])).min(2).max(64).optional(),
+  points:z.array(z.array(coord).length(2)).min(2).max(64).optional(),
   strokeColor:color.optional(),backgroundColor:color.optional(),
   fillStyle:z.enum(['solid','hachure','cross-hatch']).optional(),
   strokeWidth:z.number().min(.5).max(5).optional(),

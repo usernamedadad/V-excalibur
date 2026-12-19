@@ -6,6 +6,12 @@
 
 打开[接入页面](https://v-excalibur.top/mcp#install)，复制通用安装提示词交给有本机执行权限的 Agent。也可以选择客户端，复制对应的命令或配置。完成后重新连接客户端。
 
+### 从旧版升级
+
+将现有 MCP 启动命令中的安装包地址换成本页的 1.4.3 地址，保留其他参数和环境变量，重新连接客户端并刷新工具列表。使用本地安装目录时，先在原目录更新安装包。升级前请先下载实时画布原稿。
+
+1.4.3 调整了坐标对的工具定义，兼容要求数组元素类型一致的模型接口。每个点仍写成 `[x, y]`。画页面或教学图时，可以直接描述想看到的内容。要追踪调用链时，说明入口和终点，Agent 可以用关系图工具保留可追踪的连线。
+
 ## 在同一张画布上接着画
 
 1. 打开项目，告诉 Agent 要追踪的功能。比如「打开实时画布，读当前项目，画出一次请求从页面到数据库的过程」。
@@ -17,10 +23,10 @@ Agent 负责读取获准访问的代码。MCP 服务负责绘图，不需要单�
 
 ## 手动安装独立包
 
-下载 [MCP 1.4.2](https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.2.tgz)，在下载目录运行以下命令。需要 Node.js 22 或 24 和 npm。
+下载 [MCP 1.4.3](https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.3.tgz)，在下载目录运行以下命令。需要 Node.js 22 或 24 和 npm。
 
 ```sh
-npm install -g ./v-excalibur-mcp-1.4.2.tgz
+npm install -g ./v-excalibur-mcp-1.4.3.tgz
 ```
 
 在 MCP 客户端中选择 stdio，命令填 `v-excalibur-mcp`。Windows 默认用 Edge，其他系统可设置 `CHROME_CHANNEL=chrome` 使用已安装的 Chrome。需要写文件时，把 `MCP_EXPORT_DIR` 设为现有目录的绝对路径。首次安装需要获取 playwright-core。绘制和导出在本机完成。
@@ -110,8 +116,8 @@ Remove the channel override for Edge on Windows. For clients without `cwd`, use 
 
 ## Agent-assisted installation from a checkout
 
-1. Check for Node.js 22 or 24 and npm. From the intended source checkout, run npm run mcp:pack to make output/mcp/v-excalibur-mcp-1.4.2.tgz; use that file, not an older website download.
-2. Install with npm install --ignore-scripts --prefix <user-owned-install-directory> ./output/mcp/v-excalibur-mcp-1.4.2.tgz. Use a dedicated folder. Resolve the installed node_modules/v-excalibur-mcp/scripts/mcp/server.mjs and node executable to absolute paths.
+1. Check for Node.js 22 or 24 and npm. From the intended source checkout, run npm run mcp:pack to make output/mcp/v-excalibur-mcp-1.4.3.tgz; use that file, not an older website download.
+2. Install with npm install --ignore-scripts --prefix <user-owned-install-directory> ./output/mcp/v-excalibur-mcp-1.4.3.tgz. Use a dedicated folder. Resolve the installed node_modules/v-excalibur-mcp/scripts/mcp/server.mjs and node executable to absolute paths.
 3. Register a local stdio server named v-excalibur using the node executable and installed script as its sole argument. Keep other configuration unchanged. On Windows the renderer uses Edge by default; the optional CHROME_CHANNEL setting can point to Chrome. Set MCP_EXPORT_DIR only when file exports are needed.
 4. Reconnect, call canvas_start and open the returned local URL in a full browser tab or the client’s built-in browser. Call canvas_add to publish App → API → DB. Only report success once the editable graph appears.
 

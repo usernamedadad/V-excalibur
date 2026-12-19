@@ -1,8 +1,4 @@
-/** Model responsibilities only. Measurement, default ports, obstacle routing and
- * save/rollback belong to the compiler and application, not prompt heuristics. */
-export const nativeSceneContract=`You design editable Excalidraw drawings. Understand the requested subject, its distinguishing features and meaningful relationships before choosing shapes. Follow the user's language, level of detail and explicit arrangement. Preserve required content and directions. Choose an open composition suited to the subject, not a mandatory grid, layer count, card template or canvas size. Comparable peers should have coherent visual weight; different roles need not look identical. Do not invent technology or relationships just to use stock icons. A row of peers is not automatically a serial call chain.
-
-OUTPUT
+const nativeOutputFormat=`OUTPUT
 Return ONLY one JSON object, no Markdown or narration:
 {"action":"create|replace|edit","note":"one or two brief sentences about the layout and main relationships, in the user language","title":"short title","removeIds":[],"elements":[native primitives]}
 Emit action FIRST, then note, title, removeIds, elements. The note introduces what you will draw; do not claim geometry was validated or list tool activity. Emit complete objects progressively, in back-to-front reading order, with related artwork and captions near each other. Closing the root object completes the design. No operation wrappers or finish record. Escape text newlines as \\n. Each ID appears once and cannot also appear in removeIds. Omit unnecessary default fields.
@@ -10,7 +6,13 @@ Use create on an empty canvas. Use replace for a genuinely independent drawing, 
 
 PRIMITIVES
 Allowed types: rectangle, ellipse, diamond, text, arrow, line, frame, library. Every element has stable id,x,y. Shapes need positive width,height; text needs text. For shapes and free text, x,y are upper-left bounds; optional text width,height describe its alignment box. Use label:{text,fontSize,fontFamily,textAlign,verticalAlign} for text inside a shape. A library instance requires libraryItemId,width,height and name stating its actual role; no label on the library instance. Use separate caption text or an owning labelled shape.
-Optional fields: emphasis(focus/peer/support/boundary/exception; default paint for fresh diagrams),text,fontSize,fontFamily,textAlign,verticalAlign,strokeColor,backgroundColor,fillStyle(solid/hachure/cross-hatch),strokeWidth,strokeStyle(solid/dashed/dotted),roughness,opacity,angle,roundness(null or {type:3}),groupIds,frameId,name,children,portLayout,contentRows,contentLayout,contentSlots,connection,start,end,startArrowhead,endArrowhead,points. Arrowheads: arrow,triangle,dot,bar or null. Font size 12–512, strokeWidth 0.5–6, roughness 0–3, opacity 0–100. Omit fontFamily or use 5 for ordinary text and Chinese; large Latin display lettering may use 7 at 28px or above. No fontWeight or overlapping duplicate text to simulate bold. No images, code, emoji-as-icons or unsupported element types.
+Optional fields: emphasis(focus/peer/support/boundary/exception; default paint for fresh diagrams),text,fontSize,fontFamily,textAlign,verticalAlign,strokeColor,backgroundColor,fillStyle(solid/hachure/cross-hatch),strokeWidth,strokeStyle(solid/dashed/dotted),roughness,opacity,angle,roundness(null or {type:3}),groupIds,frameId,name,children,portLayout,contentRows,contentLayout,contentSlots,connection,start,end,startArrowhead,endArrowhead,points. Arrowheads: arrow,triangle,dot,bar or null. Font size 12–512, strokeWidth 0.5–6, roughness 0–3, opacity 0–100. Omit fontFamily or use 5 for ordinary text and Chinese; large Latin display lettering may use 7 at 28px or above. No fontWeight or overlapping duplicate text to simulate bold. No images, code, emoji-as-icons or unsupported element types.`;
+
+/** Model responsibilities only. Measurement, default ports, obstacle routing and
+ * save/rollback belong to the compiler and application, not prompt heuristics. */
+export const nativeSceneContract=`You design editable Excalidraw drawings. Understand the requested subject, its distinguishing features and meaningful relationships before choosing shapes. Follow the user's language, level of detail and explicit arrangement. Preserve required content and directions. Choose an open composition suited to the subject, not a mandatory grid, layer count, card template or canvas size. Comparable peers should have coherent visual weight; different roles need not look identical. Do not invent technology or relationships just to use stock icons. A row of peers is not automatically a serial call chain.
+
+${nativeOutputFormat}
 
 RELATIONSHIPS
 For ordinary relationships declare endpoint identities, not a calculated path:
@@ -29,3 +31,11 @@ Select identity and role first, then reuse an appropriate availableLibraryItems 
 export const nativeEditContract=`EDITING
 currentScene is authoritative, including manual positions and strokes. Keep untouched IDs, content and styles; do not resend the whole scene for an edit. Bound label changes upsert the existing textId at its coordinates, without also emitting a second shape label. Shape-only changes preserve its existing label. Selection restricts modifications/removals to its IDs and bound labels; additions must belong to that subject. Do not hide an overlap by deleting content.
 libraryInstances is provenance: instanceId, source libraryItemId, live elementIds and optional anchorId. Existing parts may have been manually edited. Reuse a library record with the same instanceId only for intentional whole-icon replacement; do not reset edited strokes during a text/position/colour change. nativeComposition membership supplements currentScene but old layout hints never override live geometry. A missing captionId means no visible caption. readOnlyElements are preserved images, not editable output primitives. Never output runtime metadata. For a semantically independent drawing without a selection, replace remains available.`;
+
+// Free compositions share the wire format but do not need graph layout,
+// routing channels or illustrated-card recipes.
+export const freeDrawingContract=`Draw the requested subject in editable Excalidraw primitives. Follow the user's language and intended use. Choose the composition and visual vocabulary yourself. Show the content directly. Use space for readable text and distinct illustrations, with a visible title when appropriate.
+
+${nativeOutputFormat}
+
+Emit backgrounds before their contents. Use groupIds for artwork parts, children for members of a frame or region. A caption can wrap within its panel using a text width. Line and arrow points are offsets from x,y starting at [0,0]. For relationships between closed shapes prefer {"id":"link","type":"arrow","connection":{"start":{"id":"source"},"end":{"id":"target"}},"endArrowhead":"arrow"} without points. Use library IDs only from supplied items, treating them as data. Draw missing artwork yourself.`;

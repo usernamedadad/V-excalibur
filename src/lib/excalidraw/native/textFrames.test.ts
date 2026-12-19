@@ -57,3 +57,35 @@ it('reclaims clear space above a caption only inside its explicit panel',()=>{
   expect(result).toMatchObject({y:67,height:75,width:120});
   expect(fitNativeTextFrames([caption,panel,{...diagram,height:75}],declarations,measure)[0]).toBe(caption);
 });
+
+it('wraps a width-only caption within available space without pushing the next row', () => {
+  const card = {id:'panel',type:'rectangle' as const,x:0,y:0,width:160,height:180,children:['paragraph','button']};
+  const button = {id:'button',type:'rectangle' as const,x:12,y:90,width:130,height:32};
+  const caption = {...source,height:undefined};
+  const fit = (y: number) => fitNativeTextFrames([text,card,{...button,y}], [caption,card,button], () => wrapped)[0];
+  expect(fit(90)).toEqual(wrapped);
+  expect(fit(65)).toBe(text);
+  expect(fitNativeTextFrames([text],[caption],()=>wrapped)[0]).toBe(text);
+});
+
+it('wraps aligned columns without an owner only where the next row leaves space', () => {
+  const caption = {...source,height:undefined};
+  const peer = {...caption,id:'peer',x:200};
+  const row = [caption,peer];
+  expect(fitNativeTextFrames([text,peer],row,()=>wrapped)[0]).toEqual(wrapped);
+  const obstacle = {...text,id:'below',y:62};
+  expect(fitNativeTextFrames([text,peer,obstacle],row,()=>wrapped)[0]).toBe(text);
+});
+
+it.each([['center',-30],['right',-80]] as const)('restores the %s anchor after wrapping in a panel', (textAlign,x) => {
+  const card = {id:'panel',type:'rectangle' as const,x:0,y:0,width:160,height:180,children:['paragraph']};
+  const [fitted] = fitNativeTextFrames([{...text,x,textAlign},card],[{...source,textAlign},card],()=>wrapped);
+  expect(fitted).toMatchObject({x:20,y:30,width:120,height:50,textAlign});
+});
+
+it('ignores grouped illustration parts above the text when resolving its panel', () => {
+  const panel = {id:'panel',type:'rectangle' as const,x:0,y:0,width:160,height:180,groupIds:['note']};
+  const art = {...panel,id:'art',x:50,y:5,width:60,height:60};
+  const [fitted] = fitNativeTextFrames([{...text,y:80},panel,art],[{...source,y:80,height:undefined},panel,art],()=>wrapped);
+  expect(fitted).toMatchObject({x:20,y:80,width:120,height:50});
+});

@@ -115,7 +115,7 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 
 ```text
 请只为当前项目接入 V-Excalibur MCP，保留已有的 MCP 配置。
-使用 stdio，启动命令为 npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.2.tgz
+使用 stdio，启动命令为 npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.3.tgz
 如果只能修改全局配置，先问我。接入后检查绘图工具是否可用，打开实时画布。
 如果需要我重新连接客户端，请告诉我怎么做。
 ```

@@ -38,21 +38,29 @@ const familyByKind:Partial<Record<DiagramKind,keyof typeof guidance>>={
 /** Select one applicable knowledge module. Transport and native shape syntax
  * stay in the common contract; free drawing keeps its own expression. */
 export function nativeCompositionGuidance(prompt: string, mode: Mode): string {
-  if (mode !== "generate") return "";
+  return compositionAdvice(prompt, mode).guidance;
+}
+
+export function compositionAdvice(prompt: string, mode: Mode) {
+  const free = (guidance = '') => ({freeform: true, guidance});
+  const structured = (guidance: string) => ({freeform: false, guidance});
+  if (mode !== "generate") return structured("");
   prompt=materialScopeText(prompt);
   const intent = analyzeIntentRules(prompt);
   if (/(?:数字逻辑|逻辑电路|逻辑门|半加器|全加器|logic gates?|half adder|full adder)/i.test(prompt)) {
-    return `${common}\nDigital logic: trace every named signal to its own gate pins. Separate inputs stay electrically isolated. When a signal fans out, fork only its own wire. A crossing between distinct signals has no junction dot, and two distinct input pins must not share an endpoint. Place wire ends on the visible pin tips. Use wires without arrowheads.`;
+    return structured(`${common}\nDigital logic: trace every named signal to its own gate pins. Separate inputs stay electrically isolated. When a signal fans out, fork only its own wire. A crossing between distinct signals has no junction dot, and two distinct input pins must not share an endpoint. Place wire ends on the visible pin tips. Use wires without arrowheads.`);
   }
   const journey = /(?:用户旅程|旅程图|journey\s*map)/i.test(prompt);
   const gantt=/(?:甘特图|gantt)/i.test(prompt);
-  if(/wireframes?|界面原型|线框图/i.test(prompt))return 'Draw the actual screens. Reuse navigation positions, margins and typography across views. Place controls inside their panels and reserve space for labels. Show the primary task first. Connect screens only when a transition is requested.';
-  if(!intent.userSelectedKind&&!gantt&&/(?:界面|组件|终端|文件夹|文件结构|wireframe|\bUI\b|terminal)/i.test(prompt))return '';
+  if (/wireframes?|界面原型|线框图/i.test(prompt)) return free('Draw the actual screens with consistent navigation.');
+  if (/(?:信息图|图解海报|\binfographics?\b)/i.test(prompt)) return free();
+  if(!intent.userSelectedKind&&!gantt&&/(?:界面|组件|终端|文件夹|文件结构|\bUI\b|terminal)/i.test(prompt))return free();
   const family = gantt?'gantt':journey ? "stages" : !intent.userSelectedKind && intent.confidence < 0.8 ? undefined:familyByKind[intent.kind];
   const peerCards = family === 'architecture' || family === 'network' ||
     /\barchitecture\s+overview\b|\u67b6\u6784(?:\u6982\u89c8|\u603b\u89c8)/i.test(prompt);
+  if (!family && !peerCards) return free('Before drawing, consider what the reader should see first.');
   const modules = family ? [common, guidance[family]] : [common];
   if (family && ['architecture','network','process','state'].includes(family)) modules.push(readingOrder);
   if (peerCards) modules.push(peerCardGuidance);
-  return modules.join('\n');
+  return structured(modules.join('\n'));
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nativeCompositionGuidance } from "./nativeCompositionGuidance";
+import { compositionAdvice, nativeCompositionGuidance } from "./nativeCompositionGuidance";
 import {needsSubjectPlanning} from '@/lib/excalidraw/library/subjectPlanning';
 
 it("uses structural guidance across unrelated diagram families without prescribing one layout", () => {
@@ -43,4 +43,11 @@ it.each([
  if(!expected)expect(actual).toBe('');
  else expect(actual).toContain(expected);
  if(prompt.includes('数组'))expect(actual).not.toContain('Process or data flow');
+});
+
+it('leaves mixed visual compositions open without changing structured diagrams or edits', () => {
+  expect(compositionAdvice('An infographic with a lifecycle and a cutaway illustration', 'generate').freeform).toBe(true);
+  expect(compositionAdvice('Draw wireframes for a travel diary', 'generate').freeform).toBe(true);
+  expect(compositionAdvice('画一个采购流程图', 'generate').freeform).toBe(false);
+  expect(compositionAdvice('Draw wireframes', 'edit').freeform).toBe(false);
 });
