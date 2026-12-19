@@ -219,7 +219,7 @@
 
 .workbench-creation{max-width:830px;margin:auto}
 .workbench-creation h1 span{position:relative;display:inline-block}
-.workbench-creation h1 svg{position:absolute;width:30%;bottom:-4px;left:16%;color:#f2b53b;pointer-events:none}
+.workbench-creation h1 svg{position:absolute;width:30%;bottom:-4px;left:16%;color:#3b5bff;pointer-events:none}
 .creation-lead{text-align:center;color:var(--wb-muted);font-size:14px;margin:15px auto 22px;line-height:1.6}
 .workbench-creation .workbench-engine{margin-bottom:16px}
 .workbench-composer{border-color:color-mix(in srgb,var(--wb-focus) 41%,var(--wb-line));box-shadow:0 8px 26px #253b7b0b,0 2px 4px #253b7b06}
