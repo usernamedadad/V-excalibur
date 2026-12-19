@@ -377,7 +377,11 @@ export function useNativeExcalidrawGeneration(options: Options) {
             });
           }
           if (adoptAppearance) current.adoptGeneratedAppearance(style, corners, originalPaper);
-          api.updateScene({ elements, appState: { viewModeEnabled: false, viewBackgroundColor: paper }, captureUpdate: "IMMEDIATELY" });
+          // Commit in a separate synchronous update so undo has its baseline,
+          // but the browser cannot paint that baseline between the two updates.
+          const commitScene = () => api.updateScene({ elements, appState: { viewModeEnabled: false, viewBackgroundColor: paper }, captureUpdate: "IMMEDIATELY" });
+          if (previewVisible) flushSync(commitScene);
+          else commitScene();
           if (action !== "edit") api.scrollToContent(elements, { fitToContent: true, viewportZoomFactor: 0.85, animate: false });
           current.cancelPendingSceneSave(api.getSceneElementsIncludingDeleted());
           const completedAt = Date.now();
