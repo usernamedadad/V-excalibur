@@ -48,7 +48,7 @@ Save a drawing to your personal library and mark it as preferred for AI. To shar
 
 ## Canvas walkthrough
 
-https://github.com/user-attachments/assets/83a2ff92-f1d2-4db4-996f-6c96c54a306c
+https://github.com/user-attachments/assets/4ffa411f-4e31-4b9d-86a8-97ab70f634e9
 
 [Download the 39-second demo](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/overview.mp4) · [English subtitles](public/showcase/overview.en.vtt) · [Open the receipt diagram](https://v-excalibur.top/templates?preview=receipt-ocr)
 

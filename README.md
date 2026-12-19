@@ -48,7 +48,7 @@
 
 ## 画布演示
 
-https://github.com/user-attachments/assets/83a2ff92-f1d2-4db4-996f-6c96c54a306c
+https://github.com/user-attachments/assets/4ffa411f-4e31-4b9d-86a8-97ab70f634e9
 
 [下载视频 · 39 秒](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/overview.mp4) · [打开演示中的收据架构图](https://v-excalibur.top/templates?preview=receipt-ocr)
 
