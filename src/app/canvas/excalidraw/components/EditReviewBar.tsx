@@ -38,18 +38,19 @@ export default function EditReviewBar({ api, review, discard, en }: {
   en: boolean;
 }) {
   const [highlight, setHighlight] = useState(true);
-  const [expanded, setExpanded] = useState(false);
+  const simple = review.groups.length === 1 && !review.groups[0].outside;
+  const [expanded, setExpanded] = useState(() => review.groups.length > 0 && !review.accepted.size);
   const counts = { added: 0, modified: 0, removed: 0 };
   for (const kind of review.changes.values()) counts[kind]++;
   const names = en ? { added: "added", modified: "modified", removed: "removed" }
     : { added: "新增", modified: "修改", removed: "删除" };
   const label = en ? "Highlight changes in this view" : "高亮当前视图中的改动";
   return <>
-    {highlight && <ChangeOutlines api={api} review={review}/>}
+    {!simple && highlight && <ChangeOutlines api={api} review={review}/>}
     <div className="edit-review-bar pointer-events-none absolute inset-x-2 bottom-3 z-40 flex justify-center md:bottom-14">
       <div role="group" aria-label={en ? "Review AI edits" : "核对 AI 修改"}
         className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 sm:gap-2 rounded-xl border border-zinc-200 bg-white p-1 sm:p-2 text-xs font-medium text-zinc-800 shadow-lg dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
-        {(review.groups.length > 1 || review.groups[0]?.outside) && <div className="relative">
+        {!simple && review.groups.length > 0 && <div className="relative">
           <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
             aria-label={en ? 'Choose changes' : '选择要应用的修改'}
             className="flex h-8 items-center gap-1 rounded-lg px-1.5 tabular-nums hover:bg-zinc-100 dark:hover:bg-zinc-800">
@@ -66,7 +67,7 @@ export default function EditReviewBar({ api, review, discard, en }: {
             </label>)}
           </div>}
         </div>}
-        <button type="button" title={label} aria-pressed={highlight} onClick={() => setHighlight(!highlight)}
+        {!simple && <button type="button" title={label} aria-pressed={highlight} onClick={() => setHighlight(!highlight)}
           className="flex min-h-8 items-center gap-1 sm:gap-2 rounded-lg px-1.5 sm:px-2 tabular-nums hover:bg-zinc-100 aria-pressed:bg-blue-50 dark:hover:bg-zinc-800 dark:aria-pressed:bg-blue-950">
           <Scan size={15} aria-hidden="true"/><span className="sr-only">{label}</span>
           <span aria-hidden="true" className="sm:hidden">{review.changes.size}</span>
@@ -76,16 +77,11 @@ export default function EditReviewBar({ api, review, discard, en }: {
               {en ? `${counts[kind]} ${names[kind]}` : `${names[kind]} ${counts[kind]}`}
             </span>
           ))}
+        </button>}
+        <button type="button" aria-pressed={review.original} onClick={() => review.show(!review.original)}
+          className="h-9 rounded-lg px-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          {review.original ? (en ? "Show edit" : "查看修改") : (en ? "Show original" : "查看原图")}
         </button>
-        <div className="flex rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-800">
-          {[true, false].map(original => (
-            <button key={String(original)} type="button" aria-pressed={review.original === original}
-              onClick={() => review.show(original)}
-              className="h-8 rounded-md px-1.5 sm:px-2 hover:underline aria-pressed:bg-white aria-pressed:shadow-sm dark:aria-pressed:bg-zinc-600">
-              {original ? (en ? "Original" : "原图") : (en ? "Edited" : "修改稿")}
-            </button>
-          ))}
-        </div>
         <button type="button" onClick={discard} className="h-9 rounded-lg px-1.5 sm:px-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
           {en ? "Discard" : "放弃"}
         </button>

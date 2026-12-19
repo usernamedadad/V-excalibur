@@ -148,7 +148,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
     current.setMessages(previous => [...previous, { role: "user", content: prompt }]);
     const deadline = createGenerationDeadline(controller, nativeGenerationTimeoutMs(current.reasoningEffort));
     try {
-      status("正在保存当前画布并准备请求");
+      status(current.en ? "Preparing the drawing" : "正在保存当前画布并准备请求");
       const snapshot = await current.flushSnapshot(controller.signal);
       assertLive();
       current.interactionLockRef.current = true;
@@ -208,8 +208,8 @@ export function useNativeExcalidrawGeneration(options: Options) {
         }
       };
       const schedulePreview = (render = () => converter.render(), edit = action === 'edit') => {
-        // Wait for complete dependency groups before displaying changes near locked objects.
-        if (hasLocks) return;
+        // Only the completed edit plan knows which changes are safe to preview.
+        if (mode === "edit" || hasLocks) return;
         previewQueue.schedule(isCurrent=>publishPreview(render,edit,isCurrent));
       };
       const response = await modelFetch("/api/excalidraw/stream", {
@@ -227,7 +227,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
         if (event.type === "error") {failureContext=event.diagnostic;throw new Error(event.message);}
         if (event.type === "started") {
           if (event.runId !== runId) throw new Error("生成请求标识不匹配");
-          status("模型请求已发出，等待实际输出");
+          status(current.en ? "Waiting for the model" : "模型请求已发出，等待实际输出");
         } else if(event.type==='context'){
           generationContext=event.context;
         } else if(event.type==='title'){
@@ -245,7 +245,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
         } else if (event.type === "first-token") {
           timing.firstTokenAt = Date.now();
           current.flowBuild.receiveLive(ticket);
-          status("模型已开始输出");
+          status(current.en ? "Receiving the drawing" : "模型已开始输出");
         } else if (event.type === "reasoning-delta") {
           setReasoning(previous => ({text: (previous.text + event.text).slice(-60_000), streaming: true}));
         } else if (event.type === 'source-delta') {
@@ -296,10 +296,10 @@ export function useNativeExcalidrawGeneration(options: Options) {
           design.accept(record);
           if (record.type === "note") {
             if (correcting) { correctedNote = record.text; status('修正结果已返回，正在校验与保存'); }
-            else { notes.push(record.text); status("已收到模型设计说明"); }
+            else { notes.push(record.text); status(current.en ? "Reading the drawing instructions" : "已收到模型设计说明"); }
           }
           if (!correcting && (record.type === "upsert" || record.type === "remove")) {
-            if (current.flowBuild.getSnapshot().status === 'preparing') {
+            if (mode !== 'edit' && current.flowBuild.getSnapshot().status === 'preparing') {
               current.flowBuild.applyLive(ticket);
               status('正在逐步绘制图表');
             }
@@ -311,7 +311,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
           completed = true;
           if (event.presentation) converter.overview = true;
           if (action === 'edit' && !design.changes.size && !design.removed.size) throw new Error('模型没有返回可执行的修改，原画布已保留。请明确要修改的文字、节点或关系后重试。');
-          status("正在排版并检查完整图表");
+          status(current.en ? "Checking the drawing" : "正在排版并检查完整图表");
           outcomeStage='render';
           let rawElements = await converter.render(true);
           const style = action === 'edit' ? currentStyle : drawingStyle.style;
@@ -356,7 +356,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
           committing.current = controller;
           setIsCommitting(true);
           // Model output is complete. The local transaction must finish atomically.
-          status("设计已完成，正在保存完整场景");
+          status(current.en ? "Saving the drawing" : "设计已完成，正在保存完整场景");
           outcomeStage='save';
           current.sourceRef.current = "native";
           current.diagramDocumentRef.current = undefined;
