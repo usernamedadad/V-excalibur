@@ -41,7 +41,7 @@ export const chineseGuide: GuideContent = {
   editing: [
     { type: 'heading', text: 'Excalidraw：直接编辑，再让 AI 接着改' },
     { type: 'paragraph', text: '生成的原生图形可以移动、缩放、改文字和重接箭头。需要精确改一个标签时，直接编辑通常更快；需要补充一组关系时，再使用绘图助手。选中图形后发送修改要求，可以为局部修改提供明确范围。' },
-    { type:'note',title:'确认局部修改',text:'出现修改预览时，切换「原图」和「修改稿」，检查选区外的内容与连线。确认后点「应用」。不满意就点「放弃」，原稿会保留。' },
+    { type:'note',title:'确认局部修改',text:'预览出现后，点「应用」保留改动，或点「放弃」保留原图。需要对照时，点「查看原图」，再点「查看修改」。有多组改动时，点组数选择要保留的部分。选区外的改动默认不勾选，锁定的图形不能修改。' },
     { type: 'heading', text: 'Mermaid：以当前源码维护结构' },
     { type: 'paragraph', text: '在助手中说明要增删的参与者、节点或分支。导航中的源码入口用于查看和复制当前 Mermaid 代码；Excalidraw 的同一入口展示当前画布的原生 JSON。源码窗口是查看工具，不会把在别处修改的代码自动写回画布。' },
     { type: 'list', items: [
@@ -110,9 +110,9 @@ export const chineseGuide: GuideContent = {
   ],
   mcp: [
     {type:'paragraph',text:'已有编程代理时，可以直接在项目中请它梳理调用链。代理读取你授权的代码，把节点、分区和关系交给 MCP，在本机生成可编辑图稿。'},
-    {type:'list',ordered:true,items:['下载并接入服务，重新连接客户端。','试着说「画出登录流程，标明失败分支。把外部服务单独分区，给我看预览。」','核对连线后，让代理导出 PNG、Excalidraw 原稿或可离线查看的演示。下次还要让代理接着排版，可以同时保存关系 JSON。']},
+    {type:'list',ordered:true,items:['把接入页面的通用安装提示词发给 Agent，或按客户端说明手动配置。重新连接客户端。','请 Agent 打开实时画布，画出项目的登录流程。打开它返回的本地链接，手动画一个「找回密码」节点。','告诉 Agent「从我刚画的找回密码接着画，连到发送重置邮件」。关闭会话前点「下载原稿」保存当前画布。','需要演示调用链时，请 Agent 生成关系图并导出离线 HTML。保留关系图 JSON，方便下次调整布局。']},
     {type:'note',title:'分享前检查整份图稿',text:'演示中的淡化只用于突出路径。接收人仍能下载完整原稿。请先删除私密信息，再导出。'},
-    {type:'links',items:[{label:'接入 MCP，体验路径追踪',href:'/mcp'}]},
+    {type:'links',items:[{label:'观看共绘演示与接入 MCP',href:'/mcp'}]},
   ],
   model: [
     { type: 'heading', text: '使用部署提供的内置模型' },

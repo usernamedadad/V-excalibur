@@ -1,4 +1,5 @@
 'use client';
+import DemoVideo from '@/components/DemoVideo';
 import Link from 'next/link';
 import {Suspense,useEffect,useState} from 'react';
 import {useSearchParams} from 'next/navigation';
@@ -90,11 +91,9 @@ export default function Overview(){
       </section>
       <section id="demo" className="site-feature">
         <div><h2>{en?'Keep working on the same canvas.':'把整张图交给 AI，也可以只交给它一角。'}</h2>
-          <p>{en?'See a drawing take shape, compare edits, try a new style and follow a flow.':'选中要改的图形，说清想加的分支。对照原稿和修改稿，决定哪些变化留在画布上。'}</p>
+          <p>{en?'Draw a receipt scanner, highlight the fallback service in orange, then switch to Modern cards and follow the request along the arrows.':'画出收据识别流程，选中备用服务，让 AI 把它标成橙色。确认修改后，切换到现代卡片，沿箭头演示一次请求。'}</p>
           <Link href="/docs#editing">{en?'How to edit':'学习局部修改'}<ArrowRight size={16}/></Link></div>
-        <video src="/showcase/overview.mp4" poster="/showcase/overview.png" controls playsInline preload="none">
-          <track kind="subtitles" src="/showcase/overview.en.vtt" srcLang="en" label="English" default={en}/>
-        </video>
+        <DemoVideo film="overview" en={en}/>
       </section>
       <section id="assets" className="site-feature site-library">
         <ExampleMedia preview="/gallery/kubernetes-shop.png" animation="/gallery/kubernetes-shop.svg" alt="Kubernetes"/>
@@ -107,7 +106,7 @@ export default function Overview(){
         <div><h2>{en?'Share a canvas with your agent.':'和 Agent 在同一张图上接着画。'}</h2>
           <p>{en?'Ask your agent to map the feedback handler. Draw a review step, then ask it to connect an email notification.':'让编程助手读代码，画出反馈处理流程。你手动加上「人工复核」，它就能从这里接出「邮件通知」。'}</p>
           <Link href="/mcp">{en?'Explore MCP':'体验并接入 MCP'}<ArrowRight size={16}/></Link></div>
-        <video src="/showcase/mcp-demo.mp4" poster="/showcase/mcp-demo.jpg" controls playsInline preload="none"><track kind="subtitles" src="/showcase/mcp.en.vtt" srcLang="en" label="English" default={en}/></video>
+        <DemoVideo film="mcp" en={en}/>
       </section>
     </main>
     <footer className="site-footer">

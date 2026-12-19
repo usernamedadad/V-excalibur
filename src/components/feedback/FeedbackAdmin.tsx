@@ -54,7 +54,7 @@ export default function FeedbackAdmin() {
   }
   if (checking) return <main className="feedback-admin-login"><p role="status">正在连接…</p></main>;
   if (!authenticated) return <main className="feedback-admin-login"><form onSubmit={login} className="feedback-form">
-    <Link href="/" className="feedback-back"><ArrowLeft size={16}/>V-excalibur</Link><h1>反馈管理</h1>
+    <Link href="/" className="feedback-back"><ArrowLeft size={16}/>V-Excalibur</Link><h1>反馈管理</h1>
     <label>管理员密码<input type="password" autoComplete="current-password" required maxLength={200} value={password} onChange={event => setPassword(event.target.value)}/></label>
     {error && <p className="feedback-error" role="alert">{error}</p>}
     <button className="feedback-primary" disabled={busy}>{busy ? '正在登录…' : '登录'}</button>
@@ -62,7 +62,7 @@ export default function FeedbackAdmin() {
   const visible = items.filter(item => item.state === tab), current = visible.find(item => item.id === selected);
   const date = (value: string) => new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
   return <main className={`feedback-admin${current ? ' has-selection' : ''}`}>
-    <header><div><Link href="/">V-excalibur</Link><h1>反馈管理</h1></div><div className="feedback-admin-tools">
+    <header><div><Link href="/">V-Excalibur</Link><h1>反馈管理</h1></div><div className="feedback-admin-tools">
       <button title="刷新" aria-label="刷新" onClick={() => { setError(''); void load().catch(() => setError('刷新失败')); }}><RefreshCw size={17}/></button>
       <button onClick={() => void logout()}><LogOut size={16}/>退出</button></div></header>
     {error && <p className="feedback-error" role="alert">{error}</p>}

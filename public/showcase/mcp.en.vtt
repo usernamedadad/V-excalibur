@@ -1,19 +1,22 @@
 WEBVTT
 
-00:01.000 --> 00:06.000
-Read the feedback handler in OpenCode
+00:00.500 --> 00:02.100 line:80%
+Draw with your agent on one canvas.
 
-00:06.000 --> 00:10.000
-Draw the submission, validation and storage steps
+00:02.100 --> 00:07.000 line:80%
+Ask the agent to read the feedback handler.
 
-00:10.000 --> 00:18.000
-Add a manual review step by hand
+00:07.000 --> 00:10.500 line:80%
+The agent draws submission, validation and storage.
 
-00:18.000 --> 00:22.000
-Ask the agent to continue from the new step
+00:10.500 --> 00:17.600 line:80%
+Add a manual review step by hand.
 
-00:22.000 --> 00:26.000
-The agent connects an email notification
+00:17.600 --> 00:22.600 line:80%
+Ask the agent to continue from your new step.
 
-00:26.000 --> 00:30.000
-Move the step and the arrow stays attached
+00:22.600 --> 00:25.500 line:80%
+The agent connects an email notification.
+
+00:25.500 --> 00:30.000 line:80%
+Move the step. The arrow stays attached.

@@ -9,7 +9,7 @@ const tasks = [
   ['#start', '/readme/penguin-bug-hunt.png', '画第一张图', 'First drawing'],
   ['#materials', '/showcase/receipt-architecture.png', '复用素材', 'Reuse assets'],
   ['#documents', '/docs/document-canvas.png', '排版文档', 'Lay out notes'],
-  ['/mcp', '/readme/agent-architecture.png', '接入 MCP', 'Set up MCP'],
+  ['/mcp', '/readme/mcp-feedback.png', '接入 MCP', 'Set up MCP'],
 ];
 
 export function TaskLinks({en}:{en:boolean}) {

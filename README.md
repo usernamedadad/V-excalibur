@@ -45,9 +45,9 @@
 
 https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 
-[下载视频 · 39 秒](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/overview.mp4) · [打开演示中的收据架构图](https://v-excalibur.top/templates?preview=receipt-ocr)
+[下载视频 · 39 秒](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/overview.mp4) · [中文字幕](public/showcase/overview.zh.vtt) · [打开演示中的收据架构图](https://v-excalibur.top/templates?preview=receipt-ocr)
 
-从上传收据到识别结果，先画出完整流程，再选中备用服务改成橙色。接着切换整张图的风格，沿箭头播放请求的流向。
+从上传收据到识别结果，先画出完整流程，再选中备用服务改成橙色。接着切换到「现代卡片」，沿箭头播放请求的流向。
 
 ## 案例
 
@@ -76,7 +76,7 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 | 想做什么 | 在工作台里怎么做 |
 | --- | --- |
 | 给同一张图换个风格 | 在顶部切换手绘、波普或现代卡片等风格，也能统一圆角和直角。切换外观不消耗模型额度。 |
-| 只改图里的一部分 | 选中要改的图形，告诉 AI 怎么改。对比原图和修改稿，按组选择要保留的改动。锁定的图形会受到保护。 |
+| 只改图里的一部分 | 选中要改的图形，告诉 AI 怎么改。预览后应用或放弃，有多组改动时可按组选择。锁定的图形会受到保护。 |
 | 给别人讲清流程 | 播放箭头流向，或让对象沿路径移动、缩放、淡入淡出。导出动画 SVG 后可以独立播放。 |
 | 留下能继续改的原稿 | 导出 Excalidraw 原稿或 Mermaid 源码。换设备、清理浏览器数据前，在「我的项目」中备份工作区。 |
 

@@ -1,5 +1,6 @@
 'use client';
 
+import DemoVideo from '@/components/DemoVideo';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -11,7 +12,7 @@ import {mcpVersion} from '../../../scripts/mcp/version';
 import './mcp.css';
 
 const clients=['Codex','Claude Code','Cursor','Antigravity'];
-const chapters=[0,10,18,25];
+const chapters=[0,10.5,17.6,25.5];
 const archive='/downloads/v-excalibur-mcp-'+mcpVersion+'.tgz';
 function Snippet({text,en,prompt=false}:{text:string;en:boolean;prompt?:boolean}){
   const [status,setStatus]=useState<'ready'|'done'|'manual'>('ready');
@@ -57,16 +58,12 @@ export default function McpPage(){
       <a href="#install">{en?'Set up MCP':'接入 MCP'} <Download size={16}/></a>
     </header>
     <figure className="mcp-film">
-      <video ref={player} src="/showcase/mcp-demo.mp4" poster="/showcase/mcp-demo.jpg" controls muted playsInline preload="metadata"
-        aria-label={en?'OpenCode and the shared canvas':'OpenCode 与实时画布'}
-        onTimeUpdate={e=>setChapter(Math.max(0,chapters.findLastIndex(t=>e.currentTarget.currentTime>=t)))}>
-        <track kind="subtitles" src="/showcase/mcp.en.vtt" srcLang="en" label="English" default={en}/>
-        <track kind="chapters" src="/showcase/mcp-demo.vtt" srcLang="zh" label="章节"/>
-      </video>
+      <DemoVideo film="mcp" en={en} ref={player} muted preload="metadata"
+        onTimeUpdate={e=>setChapter(e.currentTarget.currentTime>=30?-1:chapters.findLastIndex(t=>e.currentTarget.currentTime>=t))}/>
       <figcaption>{labels.map((label,i)=><button key={label} aria-pressed={chapter===i} onClick={()=>{
         const video=player.current;if(!video)return;
         video.currentTime=chapters[i];void video.play().catch(()=>{});
-      }}><time>0:{String(chapters[i]).padStart(2,'0')}</time>{label}</button>)}</figcaption>
+      }}><time>0:{String(Math.floor(chapters[i])).padStart(2,'0')}</time>{label}</button>)}</figcaption>
     </figure>
     <aside className="mcp-files">
       <small>{en?'Live canvas · Local session':'实时画布 · 本地会话'}</small>

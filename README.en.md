@@ -6,7 +6,7 @@
 
 <h1 align="center">V-Excalibur</h1>
 
-<p align="center"><strong>An AI workspace for freeform drawing</strong></p>
+<p align="center"><strong>An AI workspace for freehand drawing</strong></p>
 
 <p align="center">
   <a href="https://v-excalibur.top/">Start drawing</a> &nbsp; / &nbsp;
@@ -47,7 +47,7 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 
 [Download the 39-second demo](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/overview.mp4) · [English subtitles](public/showcase/overview.en.vtt) · [Open the receipt diagram](https://v-excalibur.top/templates?preview=receipt-ocr)
 
-Follow a receipt from upload to recognition. Watch the fallback service change color, switch styles on the same drawing, then play the request flow.
+Follow a receipt from upload to recognition. Watch the fallback service change color, switch to Modern cards, then play the request flow.
 
 ## Examples
 
@@ -76,7 +76,7 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 | Goal | How it works |
 | --- | --- |
 | Change the look | Switch between hand-drawn, pop art, and modern card styles without another model call. |
-| Keep a review focused | Select the relevant shapes. Compare the proposal with the original and choose the changes to apply. Locked shapes stay protected. |
+| Keep a review focused | Select the relevant shapes. Apply or discard the preview. For multiple changes, choose which groups to keep. Locked shapes stay protected. |
 | Present a process | Play the flow along arrows or animate a shape along a path. Export animated SVG for playback outside the editor. |
 | Keep an editable copy | Save the Excalidraw file or Mermaid source. Back up your workspace before clearing browser data or switching devices. |
 
