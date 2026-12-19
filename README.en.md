@@ -9,11 +9,6 @@
 <p align="center"><strong>An AI workspace for freeform drawing</strong></p>
 
 <p align="center">
-  Draft with AI, edit freely in Excalidraw, and describe relationships with Mermaid source.<br />
-  Turn documents into handwritten notes, with shapes, text, and reusable assets on one canvas.
-</p>
-
-<p align="center">
   <a href="https://v-excalibur.top/">Start drawing</a> &nbsp; / &nbsp;
   <a href="#canvas-walkthrough">Watch demo</a> &nbsp; / &nbsp;
   <a href="#examples">Examples</a> &nbsp; / &nbsp;
@@ -48,7 +43,7 @@ Save a drawing to your personal library and mark it as preferred for AI. To shar
 
 ## Canvas walkthrough
 
-https://github.com/user-attachments/assets/4ffa411f-4e31-4b9d-86a8-97ab70f634e9
+https://github.com/user-attachments/assets/e268ce5d-9a46-4bbd-8b78-d13fb3e031fe
 
 [Download the 39-second demo](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/overview.mp4) · [English subtitles](public/showcase/overview.en.vtt) · [Open the receipt diagram](https://v-excalibur.top/templates?preview=receipt-ocr)
 

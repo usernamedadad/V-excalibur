@@ -9,11 +9,6 @@
 <p align="center"><strong>面向自由绘图的 AI 工作台</strong></p>
 
 <p align="center">
-  用 AI 起稿，在 Excalidraw 中自由编辑，用 Mermaid 源码组织关系。<br />
-  也能将文档排成手绘笔记，让图形、文字与素材留在同一张画布上。
-</p>
-
-<p align="center">
   <a href="https://v-excalibur.top/">在线体验</a> &nbsp; / &nbsp;
   <a href="#画布演示">画布演示</a> &nbsp; / &nbsp;
   <a href="#案例">案例</a> &nbsp; / &nbsp;
@@ -48,7 +43,7 @@
 
 ## 画布演示
 
-https://github.com/user-attachments/assets/4ffa411f-4e31-4b9d-86a8-97ab70f634e9
+https://github.com/user-attachments/assets/e268ce5d-9a46-4bbd-8b78-d13fb3e031fe
 
 [下载视频 · 39 秒](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/overview.mp4) · [打开演示中的收据架构图](https://v-excalibur.top/templates?preview=receipt-ocr)
 
