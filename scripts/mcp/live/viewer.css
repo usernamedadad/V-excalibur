@@ -35,3 +35,4 @@ body{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI","Microsoft YaHei UI
 .live-notice{color:#795436;line-height:1.45}
 .live-foot button{font-size:10px;padding:3px 7px}
 @media(max-width:460px){.live-top{padding:0 10px;gap:6px;height:52px}.live-name{gap:6px}.live-toolbar{gap:4px}.live-toolbar button{padding:5px}.live-toolbar button span{display:none}.live-state{font-size:10px;padding:4px 6px}.live-foot{flex-wrap:wrap;gap:4px 7px}}
+.live-reveal{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}

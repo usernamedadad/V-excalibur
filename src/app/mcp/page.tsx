@@ -73,7 +73,7 @@ export default function McpPage(){
       <h2>{en?'From code to a design review':'从读代码到讲方案'}</h2>
       <dl>
         <div><dt>{en?'Map a request':'梳理调用关系'}</dt><dd>{en?'Ask your agent to follow one request through the project. V-Excalibur merges shared steps, places symbols and routes connectors.':'让 Agent 顺着项目代码追踪一次请求。V-Excalibur 把多条路径中共用的服务合并到一起，配上图标、排好位置、连好箭头。'}</dd></div>
-        <div><dt>{en?'Sketch a change':'一起改流程'}</dt><dd>{en?'Draw a box named “Manual review” on the live canvas. Ask your agent to connect it to a new notification step. Save the drawing before closing the session.':'在实时画布上画个框，写上「人工复核」。告诉 Agent「从我刚加的框接着画，复核通过后发邮件」。它会把新步骤连到这个框上。关闭会话前记得下载原稿。'}</dd></div>
+        <div><dt>{en?'Edit together':'在原图上接着画'}</dt><dd>{en?'Change a button from “Pay now” to “Reserve”. Once the canvas saves, ask your agent to update the heading to match and add a note that no payment is due today.':'在原型上把「付款」改为「预约」。等画布保存后，告诉 Agent「按我刚改的按钮更新页头，再补一句今天不扣款」。它会读取你的修改，在原图上接着画。'}</dd></div>
         <div><dt>{en?'Explain one path':'讲清一条链路'}</dt><dd>{en?'Highlight the callers of a service without moving the graph. Export an offline HTML walkthrough for your team.':'在关系图上高亮某个服务的上游，其他节点保持原位。把图导出为离线 HTML，同事用浏览器就能逐步查看。'} <a href="/downloads/architecture.html" download>{en?'Download walkthrough':'下载演示'} <Download size={14}/></a></dd></div>
       </dl>
     </section>

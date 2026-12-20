@@ -34,11 +34,11 @@ try{
   await page.getByText('实时连接').waitFor({timeout:25_000});
   await page.getByText('这张画布已为本次会话预留').waitFor();
   await page.screenshot({path:shots+'/01-blank.png'});
-  const first=await tool('canvas_add',{sessionId,baseRevision:empty.revision,graph:main});
+  const first=await tool('diagram_create',{sessionId,baseRevision:empty.revision,...main});
   await page.getByText(first.revision.slice(0,8),{exact:false}).waitFor();
   await page.screenshot({path:shots+'/02-main.png'});
   const dispatch=first.anchors.find(a=>a.nodeId==='dispatch'), inventory=first.anchors.find(a=>a.nodeId==='inventory');
-  const next=await tool('canvas_add',{sessionId,baseRevision:first.revision,graph:extra,
+  const next=await tool('diagram_create',{sessionId,baseRevision:first.revision,...extra,
     attach:[{from:dispatch.elementId,to:'retry',label:'暂时失败'}]});
   await page.getByText(next.revision.slice(0,8),{exact:false}).waitFor();
   await page.screenshot({path:shots+'/03-branch.png'});
@@ -94,6 +94,7 @@ try{
   const current=await tool('canvas_read',{sessionId});
   assert.ok(label(current.scene,'中心库存'));
   assert.ok(get(current.scene,inventory.elementId).x!==db.x);
+  assert.ok(current.userChanges.modified.some(e=>e.fields.text?.[1]==='中心库存'));
   const agentEdit=await tool('canvas_edit',{sessionId,baseRevision:current.revision,changes:[{id:dispatchCaption.id,text:'配送调度'}]});
   await page.getByText(agentEdit.revision.slice(0,8),{exact:false}).waitFor();
 
@@ -121,5 +122,21 @@ try{
   assert.deepEqual(json.elements,latest.scene.elements);
   assert.deepEqual(errors,[]);
   assert.deepEqual(outside,[]);
+  const batch=await tool('canvas_edit',{sessionId,baseRevision:latest.revision,
+    add:[{type:'rectangle',id:'newA',x:2300,y:100,width:120,height:80},
+         {type:'ellipse',id:'newB',x:2600,y:100,width:120,height:80},
+         {type:'diamond',id:'newC',x:2600,y:400,width:120,height:80},
+         {type:'arrow',id:'newArrow',from:'newA',to:'newB'}]});
+  await tool('canvas_edit',{sessionId,baseRevision:batch.revision,
+    changes:[{id:'newA',dy:150},{id:'newArrow',to:'newC'}]});
+  const updated=await call('canvas_read',{sessionId});
+  assert.equal(updated.content[1].type,'image');
+  const scene=updated.structuredContent.scene;
+  assert.deepEqual(scene.elements.slice(0,latest.scene.elements.length),latest.scene.elements);
+  assert.equal(get(scene,'newArrow').endBinding.elementId,'newC');
+  assert.equal(get(scene,'newA').y,250);
+  assert.ok(!get(scene,'newB').boundElements?.length);
+  await tool('canvas_edit',{sessionId,baseRevision:updated.structuredContent.revision,remove:['newC']});
+  assert.ok(!get((await tool('canvas_read',{sessionId})).scene,'newArrow'));
   console.log('Live stdio E2E passed: blank, native batches, manual shape/label edits, agent scoped update, stale conflict, reconnect, actual original download and no external requests.');
 }finally{await browser.close();await client.close();}

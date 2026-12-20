@@ -92,6 +92,8 @@ The Model Context Protocol (MCP) gives your coding agent access to V-Excalibur. 
 2. Draw a box named **Manual review** next to the failed validation branch.
 3. Tell the agent, “Start at the Manual review box I just added and connect it to a new Notify uploader step.” The new step appears on the same canvas.
 
+This works for wireframes and illustrations too. Change “Pay now” to “Reserve” on a checkout screen. Once the canvas saves, ask the agent to match the heading to your new button and add a note that no payment is due today.
+
 Download the `.excalidraw` file before closing the live session.
 
 ### Walk through a complex diagram
@@ -115,7 +117,7 @@ With Node.js 22 or 24 and npm installed, send this to an agent that can edit pro
 
 ```text
 Set up V-Excalibur MCP for this project only. Preserve my existing MCP servers.
-Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.3.tgz
+Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.4.tgz
 If project settings are unavailable, ask before changing global settings.
 Verify the drawing tools are available and open a live canvas. Tell me if I need to reconnect.
 ```

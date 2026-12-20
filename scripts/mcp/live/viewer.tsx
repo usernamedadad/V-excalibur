@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {Excalidraw,CaptureUpdateAction,restoreElements} from '@excalidraw/excalidraw';
 import type {ExcalidrawImperativeAPI,ExcalidrawProps} from '@excalidraw/excalidraw/types';
 import type {Document,Snapshot} from './state';
+import {reveal} from './reveal';
 import {Download,Maximize,RotateCcw} from 'lucide-react';
 import '@excalidraw/excalidraw/index.css';
 import './viewer.css';
@@ -40,6 +41,7 @@ function Viewer() {
   const [backup,setBackup]=useState<Document>();
   const [error,setError]=useState('');
   const local=useRef<{
+    stopReveal?:()=>void;
     committed?:Snapshot; draft?:Document; conflict?:Snapshot; signature:string; allowed:boolean;
     autofit:boolean; applying:boolean; saving:boolean; pointerDown:boolean; stopped:boolean; invalid:boolean; blocked:boolean;
     saveTimer?:ReturnType<typeof setTimeout>;
@@ -52,6 +54,8 @@ function Viewer() {
 
   const apply=useCallback((snapshot:Snapshot,forceFit=false)=>{
     if(!api) return;
+    state.stopReveal?.();
+    const previous=state.committed;
     state.committed=snapshot;state.conflict=undefined;
     state.applying=true;state.allowed=false;
     const elements=restoreElements(snapshot.scene.elements as never,null);
@@ -61,9 +65,18 @@ function Viewer() {
     state.applying=false;
     setView({count:elements.length,revision:snapshot.revision.slice(0,8)});
     if((forceFit||state.autofit)&&elements.length) requestAnimationFrame(()=>{
-      if(state.committed?.revision!==snapshot.revision)return;
+      if(state.committed?.revision!==snapshot.revision||state.pointerDown||(!state.autofit&&!forceFit))return;
       api.scrollToContent(elements,{fitToContent:true,viewportZoomFactor:.86,animate:false});
     });
+    // A link can reach the user just after the first batch was drawn.
+    // Reopening a saved session or refreshing the page should be immediate.
+    const freshLink=!previous&&Date.now()-snapshot.at<15000&&
+      (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined)?.type==='navigate';
+    if(snapshot.by==='agent'&&(previous||freshLink)&&!forceFit){
+      const known=new Set(previous?.scene.elements.map(e=>e.id));
+      if(!previous&&elements.some(e=>!e.id.startsWith('mcp-')))return;
+      state.stopReveal=reveal(api,elements.filter(e=>!known.has(e.id)),!known.size);
+    }
   },[api,state]);
 
   const save:()=>Promise<void>=useCallback(async()=>{
@@ -170,6 +183,7 @@ function Viewer() {
     const lease=setInterval(()=>{if(state.draft&&!state.invalid&&!state.blocked)presence(true);},4100);
     window.addEventListener('online',refresh);document.addEventListener('visibilitychange',foreground);
     return ()=>{
+      state.stopReveal?.();
       stop=true;state.stopped=true;clearTimeout(timer);clearInterval(lease);clearTimeout(state.saveTimer);
       window.removeEventListener('online',refresh);document.removeEventListener('visibilitychange',foreground);
     };

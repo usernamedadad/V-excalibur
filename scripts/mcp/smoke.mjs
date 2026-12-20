@@ -13,6 +13,10 @@ await client.connect(new StdioClientTransport({command: process.execPath,env:{..
 try {
 const {tools}=await client.listTools();
 console.log(tools.map(t=>t.name));
+assert.equal(tools.length,process.env.MCP_LEGACY_TOOLS==='1'?17:12);
+for(const alias of ['diagram_view','diagram_from_paths','canvas_add','canvas_extend','scene_apply']){
+  assert.equal(tools.some(t=>t.name===alias),process.env.MCP_LEGACY_TOOLS==='1');
+}
 // Some function-calling providers reject tuple schemas with an array of items.
 for (const tool of tools) {
   JSON.stringify(tool.inputSchema, (key, value) => {
@@ -30,23 +34,31 @@ assert.equal(free.content[1].type,'image');
 const unresolved=await client.callTool({name:'diagram_create',arguments:{style:'cards',
   nodes:[{id:'x',label:'Volunteers',role:'Local coordinators'}],edges:[]}});
 assert.deepEqual(JSON.parse(unresolved.content[0].text).layouts[0].unresolvedRoles,['x']);
-for(const name of ['scene_inspect','scene_review','scene_apply','scene_search','diagram_from_paths','diagram_create','diagram_view','diagram_revise','diagram_trace','diagram_export']) assert.ok(tools.some(tool=>tool.name===name),name);
+for(const name of ['scene_inspect','scene_review','scene_search','diagram_create','diagram_revise','diagram_trace','diagram_export']) assert.ok(tools.some(tool=>tool.name===name),name);
 const test=async(name,args)=>{
  const res=await client.callTool({name:name.startsWith('diagram_') ? name : 'scene_'+name,arguments:args});
  if(res.isError)throw Error(res.content[0].text.slice(0,140));
- if (args.preview || ['diagram_from_paths','diagram_create','diagram_view','diagram_revise','diagram_trace'].includes(name)) assert.ok(res.content[1]?.data.startsWith('iVBOR'));
+ if (args.preview || ['diagram_create','diagram_revise','diagram_trace'].includes(name)) assert.ok(res.content[1]?.data.startsWith('iVBOR'));
  return JSON.parse(res.content[0].text)
 };
+await assert.rejects(test('diagram_create',{paths:[['a','b']],nodes:[],edges:[]}));
 const original={type:'excalidraw',elements:[{id:'a',type:'rectangle',x:100},{id:'b',type:'text',locked:true,text:'old'}]};
 const candidate=structuredClone(original);candidate.elements[0].x=200;candidate.elements[1].text='new';
 let x=await test('review',{original,candidate});assert.deepEqual(x.suggested,['a']);
-let applied=await test('apply',{original,candidate,accept:x.suggested});
+let applied=await test('review',{original,candidate,accept:x.suggested});
+assert.deepEqual((await test('review',{original,candidate,accept:[]})).elements,original.elements);
+if(process.env.MCP_LEGACY_TOOLS==='1')
+  assert.deepEqual(await test('apply',{original,candidate,accept:x.suggested}),applied);
 assert.equal(applied.elements[0].x,200);assert.equal(applied.elements[1].text,'old');
 assert.equal((await test('inspect',{scene:applied})).metrics.dangling,0);
 assert.equal((await test('search',{query:'入口 K8s',preview:true}))[0].name,'Kubernetes Ingress');
-const paths = await test('diagram_from_paths',{paths:[['Mobile app','Catalog','PostgreSQL'],['Mobile app','Catalog','Object storage']],
+const paths = await test('diagram_create',{paths:[['Mobile app','Catalog','PostgreSQL'],['Mobile app','Catalog','Object storage']],
  symbols:[{node:'Catalog',role:'Search engine'}]});
 assert.equal(paths.graph.nodes.length,4);
+if(process.env.MCP_LEGACY_TOOLS==='1'){
+  const old=await test('diagram_from_paths',{paths:[['A','B']]});
+  assert.deepEqual((await test('diagram_view',{revision:old.revision})).graph,old.graph);
+}
 assert.equal(paths.layouts.length,2);
 assert.equal(paths.graph.direction,paths.layouts[0].direction);
 const patch=await test('diagram_revise',{revision:paths.revision,upsert:[{id:'n2',detail:'Find products',emphasis:'focus'}]});
@@ -56,7 +68,7 @@ const saved=await test('diagram_export',{revision:patch.revision,format:'json'})
 assert.deepEqual((await test('diagram_create',saved)).graph,patch.graph);
 assert.equal(paths.quality.metrics.bound,3);
 assert.equal(paths.assets[1].drawing,'search');
-await assert.rejects(test('diagram_from_paths',{paths:[['A','B']],symbols:[{node:'C',role:'Monitoring'}]}));
+await assert.rejects(test('diagram_create',{paths:[['A','B']],symbols:[{node:'C',role:'Monitoring'}]}));
 const hand=await test('diagram_create',{nodes:[
   {id:'A',label:'Input',drawing:[{type:'line',x:10,y:10,points:[[0,0],[75,0]]}]},
   {id:'B',label:'Storage',drawing:'database'}],edges:[{from:'A',to:'B',label:'save'}],
@@ -71,7 +83,7 @@ await assert.rejects(test('diagram_create',{nodes:[{id:'A',label:'Invalid',drawi
   {type:'line',x:0,y:0,points:[[0,0],[110,0]]}]}],edges:[]}));
 const trimmed=await test('diagram_revise',{revision:hand.revision,remove:['A']});
 assert.equal(trimmed.graph.sections.length,1);
-const classic=await test('diagram_from_paths',{paths:[['A','B']],style:'cards'});
+const classic=await test('diagram_create',{paths:[['A','B']],style:'cards'});
 assert.equal(classic.quality.restored.bound,1);
 const draft = await test('diagram_create',{title:'Build',nodes:[
   {id:'code',label:'GitHub'},{id:'job',label:'Build',asset:'none'},{id:'store',label:'Redis'}],
@@ -80,7 +92,7 @@ assert.equal(draft.quality.metrics.bound,2);
 assert.ok(draft.quality.metrics.libraryInstances>0);
 const rev = await test('diagram_revise',{revision:draft.revision,remove:['store']});
 assert.equal(rev.quality.metrics.bound,1);
-assert.equal((await test('diagram_view',{revision:draft.revision})).graph.nodes.length,3);
+assert.equal((await test('diagram_trace',{revision:draft.revision})).graph.nodes.length,3);
 const data=await test('diagram_export',{revision:draft.revision});
 assert.equal(data.type,'excalidraw');
 assert.ok(data.elements.length>5);

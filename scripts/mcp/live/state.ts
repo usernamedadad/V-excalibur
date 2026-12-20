@@ -64,9 +64,13 @@ export class Timeline {
   private versions: Snapshot[] = [];
   private pending = new Map<string,number>();
   private agentSeen: string;
+  // Reads and browser autosaves must not move this baseline, even after history rolls over.
+  private baseline: Snapshot;
+  get lastWrite(){ return this.baseline; }
   constructor(title?:string,private clock=Date.now) {
     this.title = title || 'V-Excalibur Live';
     this.versions.push({revision:randomUUID(),at:this.clock(),by:'start',scene:documentOf()});
+    this.baseline=this.latest;
     this.agentSeen = this.latest.revision;
   }
   get latest() { return this.versions[this.versions.length - 1]; }
@@ -79,8 +83,11 @@ export class Timeline {
     return { title:this.title, sessionId:this.id, revision:this.latest.revision, browserEditing:this.editing,
       history:this.versions.map(({revision,by,at})=>({revision,by,at})).reverse() };
   }
+  findRevision(revision:string) {
+    return this.versions.find(version=>version.revision===revision);
+  }
   snapshot(revision?:string) {
-    const result=revision ? this.versions.find(version=>version.revision===revision) : this.latest;
+    const result=revision ? this.findRevision(revision) : this.latest;
     if (!result) throw new LiveError('unknown-revision','That revision is not retained for this canvas.',404);
     return result;
   }
@@ -113,6 +120,7 @@ export class Timeline {
   applyAgent(base:string,scene:unknown) {
     this.assertAgentBase(base);
     const result=this.append(scene,'agent');
+    this.baseline=result;
     this.agentSeen=result.revision;
     return result;
   }
@@ -138,6 +146,12 @@ export class Canvases {
     const canvas=this.sessions.get(id);
     if (!canvas) throw new LiveError('unknown-session','The live canvas session is not available.',404);
     return canvas;
+  }
+  byRevision(revision:string) {
+    for(const canvas of this.sessions.values()){
+      const snapshot=canvas.findRevision(revision);
+      if(snapshot)return snapshot;
+    }
   }
   byToken(token:string) { return this.lookup.get(token); }
   close(id:string) {

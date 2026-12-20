@@ -74,9 +74,9 @@ Excalidraw 与 Mermaid 的右上角提供“图稿历史”。成功生成另一
 编程 Agent 读取获准访问的代码，通过本地 stdio 调用 [MCP 服务](../scripts/mcp/README.md)。实时画布和网页工作台各自管理图稿。关闭会话前下载 `.excalidraw` 原稿，之后可以在 Excalidraw 中继续编辑。
 
 1. `canvas_start` 返回本地链接。Agent 把链接交给用户，后续调用沿用同一会话。
-2. `canvas_add` 添加第一段流程。用户手绘后，Agent 用 `canvas_read` 读取最新版本、图元 ID 和位置。若浏览器仍在编辑，等待保存后重新读取。
-3. 从已有节点接出新步骤用 `canvas_extend`，修改未锁定图元的文字或颜色用 `canvas_edit`。发生版本冲突时先重新读取，根据最新图稿调整改动。
-4. 用户下载原稿并确认结束后，再用 `canvas_close` 关闭会话。
+2. 关系图用 `diagram_create` 自动布局。自由绘图用 `scene_create`，传入同一会话的 `sessionId` 和 `baseRevision`。渲染完成后再次校验版本，整批写入。浏览器对新增图元播放动画，编辑、下载和撤销使用完整原稿。
+3. 从已有节点接出新步骤时，直接给 `canvas_edit` 传入 `sessionId` 和 `extend`。在原图上续画时，`canvas_read` 同时返回版本、预览、图元和相对上次 Agent 写入的净变化。独立保留基准快照，重复读取和历史滚动不会清空差异。浏览器保存后，`canvas_edit` 在同一批里移动、修改、增删图元或重连箭头，提交时再次校验版本。发生版本冲突时先重新读取，根据最新图稿调整改动。
+4. `diagram_export` 可按实时版本导出 PNG 或 Excalidraw 文件。用户下载原稿并确认结束后，再用 `canvas_close` 关闭会话。
 
 ## 项目结构
 

@@ -1,1 +1,1 @@
-export const mcpVersion = '1.4.3';
+export const mcpVersion = '1.4.4';

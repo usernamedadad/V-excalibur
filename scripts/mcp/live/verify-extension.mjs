@@ -8,11 +8,11 @@ const b=await chromium.launch({channel:process.platform==='win32'?'msedge':undef
 const call=(name,arguments_)=>c.callTool({name,arguments:arguments_},undefined,{timeout:70000});
 const tool=async(n,d)=>{const r=await call(n,d);assert.ok(!r.isError,r.content[0]?.text);return r.structuredContent};
 try {
- assert.ok((await c.listTools()).tools.some(t=>t.name==='canvas_extend'));
+ assert.ok((await c.listTools()).tools.some(t=>t.name==='canvas_edit'));
  const st=await tool('canvas_start',{title:'Native follow-up'});
  const isolated=await tool('canvas_start',{title:'Separate test'});
  const s={sessionId:st.sessionId};
- const add=await tool('canvas_add',{...s,baseRevision:st.revision,graph:{style:'cards',nodes:[{id:'store',label:'Store',detail:'Inventory ledger'}],edges:[]}});
+ const add=await tool('diagram_create',{...s,baseRevision:st.revision,style:'cards',nodes:[{id:'store',label:'Store',detail:'Inventory ledger'}],edges:[]});
  const p=await b.newPage({viewport:{width:1080,height:900}});
  await p.goto(st.url); await p.getByText(add.revision.slice(0,8),{exact:false}).waitFor({timeout:25000});
  const paths=[];
@@ -29,10 +29,10 @@ try {
  await box('Refund Review',715,625);
  const read=await tool('canvas_read',{...s,query:'Refund'});
  const native=read.nodes.find(x=>x.label==='Refund Review');assert.ok(native&&!native.id.startsWith('mcp-')&&native.textIds.length===1);
- const stale=await call('canvas_add',{...s,baseRevision:add.revision,graph:{nodes:[{id:'bad',label:'Should not exist'}],edges:[]}});assert.equal(JSON.parse(stale.content[0].text).code,'revision-conflict');
- const repeat=await call('canvas_extend',{...s,anchorLabel:'Refund Review',newLabel:'Store',side:'right'});
+ const stale=await call('diagram_create',{...s,baseRevision:add.revision,nodes:[{id:'bad',label:'Should not exist'}],edges:[]});assert.equal(JSON.parse(stale.content[0].text).code,'revision-conflict');
+ const repeat=await call('canvas_edit',{...s,extend:{anchorLabel:'Refund Review',newLabel:'Store',side:'right'}});
  assert.equal(JSON.parse(repeat.content[0].text).code,'new-label-exists');
- const next=await tool('canvas_extend',{...s,anchorLabel:'Refund Review',newLabel:'Finance Check',side:'right'});
+ const next=await tool('canvas_edit',{...s,extend:{anchorLabel:'Refund Review',newLabel:'Finance Check',side:'right'}});
  assert.equal(next.anchorId,native.id);
  await p.getByText(next.revision.slice(0,8),{exact:false}).waitFor({timeout:12000});
  const current=await tool('canvas_read',s);
@@ -42,7 +42,7 @@ try {
  assert.equal((await tool('canvas_read',{sessionId:isolated.sessionId})).scene.elements.length,0);
  await box('Refund Review',445,765);
  const latest=await tool('canvas_read',s);
- const ambiguous=await call('canvas_extend',{...s,anchorLabel:'Refund Review',newLabel:'Do not add',side:'right'});
+ const ambiguous=await call('canvas_edit',{...s,extend:{anchorLabel:'Refund Review',newLabel:'Do not add',side:'right'}});
  assert.equal(JSON.parse(ambiguous.content[0].text).code,'anchor-ambiguous');
  assert.equal((await tool('canvas_read',s)).revision,latest.revision);
  assert.deepEqual(paths,[]);

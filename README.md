@@ -92,6 +92,8 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 2. 在校验失败的分支旁画一个框，写上 **人工复核**。
 3. 告诉 Agent「从我刚画的人工复核接着画，加一步通知上传人。」新节点和连线会出现在刚才的画布上。
 
+原型和插画也可以这样改。比如把按钮从「付款」改成「预约」，等画布保存后告诉 Agent「按我刚改的按钮更新页头，再补一句今天不扣款」。
+
 结束实时会话前，点击「下载原稿」保存 `.excalidraw` 文件。
 
 ### 还可以这样用
@@ -115,7 +117,7 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 
 ```text
 请只为当前项目接入 V-Excalibur MCP，保留已有的 MCP 配置。
-使用 stdio，启动命令为 npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.3.tgz
+使用 stdio，启动命令为 npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.4.tgz
 如果只能修改全局配置，先问我。接入后检查绘图工具是否可用，打开实时画布。
 如果需要我重新连接客户端，请告诉我怎么做。
 ```

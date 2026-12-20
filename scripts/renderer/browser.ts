@@ -56,7 +56,11 @@ export async function spotlight({elements, nodes, edges,indices}: {
       (Array.isArray(e.groupIds) && e.groupIds.some(id => groups.has(id)));
     return visible ? e : {...e,opacity:Math.round(Number(e.opacity ?? 100)*0.14)};
   });
+  return renderSnapshot(scene,'#ffffff');
+}
+
+export async function renderSnapshot(scene:SceneElement[],viewBackgroundColor:string){
   const canvas = await exportToCanvas({elements:restoreElements(scene as never,null),files:{},exportPadding:28,
-    appState:{exportBackground:true,viewBackgroundColor:'#ffffff'},maxWidthOrHeight:2048});
+    appState:{exportBackground:true,viewBackgroundColor},maxWidthOrHeight:2048});
   return canvas.toDataURL().split(',')[1];
 }

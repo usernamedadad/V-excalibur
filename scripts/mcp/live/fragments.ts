@@ -6,17 +6,12 @@ import {liveErrorMessage, type LiveRenderer} from './renderAdapter';
 import {documentOf, LiveError, type Document} from './state';
 
 const key=z.string().min(1).max(120);
-const color=z.string().regex(/^#[0-9a-f]{6}$/i);
 export const links=z.array(z.object({
   from:key.describe('Existing element ID in the live canvas. Use a native edge endpoint from canvas_read.'),
   to:z.string().regex(/^[A-Za-z0-9][a-zA-Z0-9-]{0,45}$/).describe('Node ID inside this new graph.'),
   label:z.string().trim().max(60).optional(),
   reverse:z.boolean().optional(),
 }).strict()).max(8);
-export const edits=z.array(z.object({id:key,
-  text:z.string().trim().min(1).max(1000).optional(), strokeColor:color.optional(), backgroundColor:color.optional(),
-}).strict().refine(value=>Boolean(value.text||value.strokeColor||value.backgroundColor),'Specify a text or color change.')).min(1).max(20);
-
 function changed(e:SceneElement) {
   return {...e,version:Number(e.version||0)+1,versionNonce:randomInt(1,2_147_483_647),updated:Date.now()};
 }
@@ -35,7 +30,7 @@ function rects(items:SceneElement[]) {
 
 export type Placement = {shape:SceneElement; side:'right'|'left'|'above'|'below'};
 
-function appendFragment(base:Document,graph:Graph,part:SceneElement[], placement?:Placement) {
+function appendFragment(base:Document,graph:Graph|null,part:SceneElement[], placement?:Placement) {
   const prefix='mcp-'+randomBytes(6).toString('hex')+'-';
   const ids=new Map(part.map(element=>[element.id,prefix+element.id]));
   const rename=(id:unknown)=>typeof id==='string'?(ids.get(id)??prefix+id):id;
@@ -57,12 +52,12 @@ function appendFragment(base:Document,graph:Graph,part:SceneElement[], placement
     }
     if(occupied())throw new LiveError('placement-obstructed','No clear space on the requested side. Try another side or move a nearby shape.',422);
   }
-  const anchors=graph.nodes.map((node,i)=>{
+  const anchors=graph?.nodes.map((node,i)=>{
     const key=graph.style==='cards'?node.id:'nc-n'+i;
     return {nodeId:node.id,label:node.label,elementId:ids.get(key)};
-  });
+  })??[];
   const titles=new Map(anchors.map(({elementId,nodeId},i)=>[
-    elementId, ids.get(graph.style==='cards'?nodeId+'__card_title':'nc-caption-n'+i)
+    elementId, ids.get(graph?.style==='cards'?nodeId+'__card_title':'nc-caption-n'+i)
   ]));
   const items=part.map((original):SceneElement=>{
     const out:SceneElement={...original,id:ids.get(original.id)!,x:Number(original.x)+dx,y:Number(original.y)+dy,
@@ -89,6 +84,14 @@ function appendFragment(base:Document,graph:Graph,part:SceneElement[], placement
     return out;
   });
   return {anchors,items};
+}
+
+// A freeform section already has final geometry. Namespace its references and
+// translate the whole section only when appending below an existing drawing.
+export function appendArtwork(base:Document,part:SceneElement[]) {
+  if(!part.length)throw new LiveError('empty-artwork','No drawable elements were produced.',422);
+  const {items}=appendFragment(base,null,part);
+  return documentOf([...base.elements,...items],base.appState.viewBackgroundColor);
 }
 
 export async function appendGraph(base:Document,graph:Graph,part:SceneElement[],
@@ -134,40 +137,4 @@ export async function appendGraph(base:Document,graph:Graph,part:SceneElement[],
     return changed({...e,boundElements:[...bound,...refs.map(item=>({id:item.id,type:'arrow'}))]});
   });
   return {scene:documentOf([...merged,...added],base.appState.viewBackgroundColor),anchors};
-}
-
-export async function editScene(base:Document,changes:z.infer<typeof edits>,render:LiveRenderer) {
-  const before=new Map(base.elements.map(e=>[e.id,e]));
-  if(new Set(changes.map(edit=>edit.id)).size!==changes.length)
-    throw new LiveError('duplicate-edit','Provide individual, unique target IDs.',422);
-  for(const edit of changes){
-    const e=before.get(edit.id);
-    if(!e || e.locked || (edit.text!==undefined&&e.type!=='text'))
-      throw new LiveError('invalid-edit','Use existing unlocked element IDs; text changes require a text element.',422);
-  }
-  const text=changes.filter(edit=>edit.text!==undefined);
-  let rendered=new Map<string,SceneElement>();
-  if(text.length){
-    const elements=await render(base.elements,text.map(edit=>edit.id),text.map(edit=>{
-      const element=before.get(edit.id)!;
-      return {type:'text',id:edit.id,x:Number(element.x),y:Number(element.y),text:edit.text};
-    })).catch(liveErrorMessage);
-    rendered=new Map(elements.map(e=>[e.id,e]));
-  }
-  const actions=new Map(changes.map(edit=>[edit.id,edit]));
-  const edited=base.elements.map(e=>{
-    const edit=actions.get(e.id);
-    if(!edit)return e;
-    const patch:Record<string,unknown>={};
-    if(edit.text!==undefined){
-      const text=rendered.get(e.id);
-      if(!text||text.originalText!==edit.text)
-        throw new LiveError('text-not-applied','The edit could not be applied without affecting protected elements.',422);
-      Object.assign(patch,{text:text.text,originalText:edit.text,width:text.width,height:text.height});
-    }
-    if(edit.strokeColor)patch.strokeColor=edit.strokeColor;
-    if(edit.backgroundColor)patch.backgroundColor=edit.backgroundColor;
-    return changed({...e,...patch});
-  });
-  return documentOf(edited,base.appState.viewBackgroundColor);
 }
