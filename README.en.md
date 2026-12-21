@@ -78,33 +78,11 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 
 ## V-Excalibur MCP · Draw with your coding agent
 
-> Read the upload handler in this project. Draw the path from file selection to storage, including what happens when validation fails.
+Use your coding agent to draw on a shared Excalidraw canvas. You can edit shapes by hand and ask the agent to continue from your changes. Download the editable drawing before closing your local session.
 
-The Model Context Protocol (MCP) gives your coding agent access to V-Excalibur. The agent follows the code it can read. V-Excalibur merges shared steps, picks symbols from the library, and routes the arrows. You can edit the result in Excalidraw.
+[![Watch the MCP demo · 34 seconds](public/showcase/mcp-demo.jpg)](https://github.com/usernamedadad/V-excalibur/blob/main/public/showcase/mcp-demo.mp4)
 
-### Work on the same canvas
-
-1. Ask the agent to open a live canvas and draw the upload flow. Open the local link it returns.
-2. Draw a box named **Manual review** next to the failed validation branch.
-3. Tell the agent, “Start at the Manual review box I just added and connect it to a new Notify uploader step.” The new step appears on the same canvas.
-
-In the reading list below, we changed the third title from *Dune* to *Project Hail Mary*. Once the canvas saved, we asked the agent to “update the author of the book I renamed and turn the new title purple.” It read the new title from the canvas, changed the author to Andy Weir and left the other two books alone.
-
-Download the `.excalidraw` file before closing the live session.
-
-### Walk through a complex diagram
-
-| Ask the agent | What you get |
-| --- | --- |
-| “Which services depend on this queue?” | A trace of the relevant connections on the original graph, with the layout preserved. |
-| “Prepare this flow for a design review.” | An offline HTML walkthrough you can share, plus the editable drawing. |
-| “Sketch the upload form in its empty, uploading, and failed states.” | A wireframe built from editable shapes and text. |
-
-<table width="100%">
-<tr><td width="64%" align="center"><a href="public/gallery/studio/agent-thumbnails.png"><img src="public/gallery/studio/agent-thumbnails.png" alt="AWS thumbnail pipeline" width="100%"/></a><br/><a href="public/gallery/studio/agent-thumbnails.excalidraw">AWS thumbnail pipeline</a></td>
-<td rowspan="2" width="36%" align="center"><a href="public/gallery/studio/agent-reading.png"><img src="public/gallery/studio/agent-reading.png" alt="Reading list · After a shared edit" width="100%"/></a><br/><a href="public/gallery/studio/agent-reading.excalidraw">Reading list · After a shared edit</a></td></tr>
-<tr><td align="center"><a href="public/gallery/studio/agent-eclipse.png"><img src="public/gallery/studio/agent-eclipse.png" alt="How a solar eclipse happens" width="100%"/></a><br/><a href="public/gallery/studio/agent-eclipse.excalidraw">How a solar eclipse happens</a></td></tr>
-</table>
+[Watch the MCP demo · 34 seconds](https://github.com/usernamedadad/V-excalibur/blob/main/public/showcase/mcp-demo.mp4) · [Download MP4](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/mcp-demo.mp4)
 
 ### Connect your agent
 

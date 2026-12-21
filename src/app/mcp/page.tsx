@@ -12,7 +12,7 @@ import {mcpVersion} from '../../../scripts/mcp/version';
 import './mcp.css';
 
 const clients=['Codex','Claude Code','Cursor','Antigravity'];
-const chapters=[0,10.5,17.6,25.5];
+const chapters=[0,7,18,24];
 const archive='/downloads/v-excalibur-mcp-'+mcpVersion+'.tgz';
 function Snippet({text,en,prompt=false}:{text:string;en:boolean;prompt?:boolean}){
   const [status,setStatus]=useState<'ready'|'done'|'manual'>('ready');
@@ -37,7 +37,7 @@ export default function McpPage(){
   const {open,opening}=useTemplateProject(en);
   const player=useRef<HTMLVideoElement>(null);
   const [chapter,setChapter]=useState(0);
-  const labels=en?['Read code','Draw by hand','Continue with AI','Move the node']:['读代码绘图','手动加节点','Agent 接着画','拖动看连线'];
+  const labels=en?['Open the canvas','Explore the guide','Draw by hand','Continue with the agent']:['打开画布','查看算法指南','手动添加节点','Agent 接着画'];
   useEffect(()=>{
     if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)void player.current?.play().catch(()=>{});
   },[]);
@@ -59,7 +59,7 @@ export default function McpPage(){
     </header>
     <figure className="mcp-film">
       <DemoVideo film="mcp" en={en} ref={player} muted preload="metadata"
-        onTimeUpdate={e=>setChapter(e.currentTarget.currentTime>=30?-1:chapters.findLastIndex(t=>e.currentTarget.currentTime>=t))}/>
+        onTimeUpdate={e=>setChapter(e.currentTarget.currentTime>=34?-1:chapters.findLastIndex(t=>e.currentTarget.currentTime>=t))}/>
       <figcaption>{labels.map((label,i)=><button key={label} aria-pressed={chapter===i} onClick={()=>{
         const video=player.current;if(!video)return;
         video.currentTime=chapters[i];void video.play().catch(()=>{});
@@ -67,7 +67,7 @@ export default function McpPage(){
     </figure>
     <aside className="mcp-files">
       <small>{en?'Live canvas · Local session':'实时画布 · 本地会话'}</small>
-      <button disabled={!!opening} onClick={()=>void open('mcp-feedback')}><Pencil size={15}/>{en?'Edit the drawing':'打开视频里的原稿'}</button>
+      <button disabled={!!opening} onClick={()=>void open('mcp-optim')}><Pencil size={15}/>{en?'Open the original guide':'打开演示所用的指南原稿'}</button>
     </aside>
     <section className="mcp-story">
       <h2>{en?'From code to a design review':'从读代码到讲方案'}</h2>

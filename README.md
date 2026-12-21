@@ -78,33 +78,11 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 
 ## V-Excalibur MCP · 和编程 Agent 一起画图
 
-> 读一下这个项目的上传逻辑，画出从选择文件到保存成功的全过程。校验失败会走哪条分支，也标出来。
+在编程工具里打开一张共享的 Excalidraw 画布。你可以直接修改图形，让 Agent 读取改动，在原图上接着画。关闭本地会话前可以下载可编辑原稿。
 
-通过模型上下文协议（MCP），你可以在编程工具里直接调用 V-Excalibur。Agent 顺着代码找到入口、调用关系和异常分支，V-Excalibur 合并路径中重复的节点，从素材库选取图标，完成排版和连线。画完后，每个节点都能在 Excalidraw 里继续编辑。
+[![播放 MCP 演示 · 34 秒](public/showcase/mcp-demo.jpg)](https://github.com/usernamedadad/V-excalibur/blob/main/public/showcase/mcp-demo.mp4)
 
-### 你和 Agent 改的是同一张图
-
-1. 让 Agent 打开实时画布，画出上传流程。打开它返回的本地链接，就能看到图逐步出现。
-2. 在校验失败的分支旁画一个框，写上 **人工复核**。
-3. 告诉 Agent「从我刚画的人工复核接着画，加一步通知上传人。」新节点和连线会出现在刚才的画布上。
-
-在下面的书单原型中，我们手动把第三本书从《沙丘》改成了《挽救计划》。画布保存后，只告诉 Agent「我改了一本书的书名，请更新作者，把新书名标成紫色。」它从画布读到新书名，把作者改成了 Andy Weir，另外两本书保持原样。
-
-结束实时会话前，点击「下载原稿」保存 `.excalidraw` 文件。
-
-### 还可以这样用
-
-| 你可以直接问 Agent | 画布上能看到什么 |
-| --- | --- |
-| 这个队列关联了哪些服务？在原图上标出来。 | 高亮相关调用路径，其他节点留在原位，方便对照全图。 |
-| 明天要做设计评审，把这条流程做成可以逐步讲解的演示。 | 导出可离线打开的 HTML 演示，另存一份能继续修改的原稿。 |
-| 把上传前、上传中和失败后的界面并排画出来。 | 用可编辑的图形和文字画出三种界面状态，方便逐项讨论。 |
-
-<table width="100%">
-<tr><td width="64%" align="center"><a href="public/gallery/studio/agent-thumbnails.png"><img src="public/gallery/studio/agent-thumbnails.png" alt="AWS 缩略图处理流程" width="100%"/></a><br/><a href="public/gallery/studio/agent-thumbnails.excalidraw">AWS 缩略图处理流程</a></td>
-<td rowspan="2" width="36%" align="center"><a href="public/gallery/studio/agent-reading.png"><img src="public/gallery/studio/agent-reading.png" alt="书单原型 · 接续编辑" width="100%"/></a><br/><a href="public/gallery/studio/agent-reading.excalidraw">书单原型 · 接续编辑</a></td></tr>
-<tr><td align="center"><a href="public/gallery/studio/agent-eclipse.png"><img src="public/gallery/studio/agent-eclipse.png" alt="日食是怎样发生的" width="100%"/></a><br/><a href="public/gallery/studio/agent-eclipse.excalidraw">日食是怎样发生的</a></td></tr>
-</table>
+[播放 MCP 演示 · 34 秒](https://github.com/usernamedadad/V-excalibur/blob/main/public/showcase/mcp-demo.mp4) · [下载 MP4](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/mcp-demo.mp4)
 
 ### 让 Agent 帮你安装
 

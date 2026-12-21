@@ -1,22 +1,22 @@
 WEBVTT
 
-00:00.500 --> 00:02.100 line:80%
-Draw with your agent on one canvas.
+00:00.000 --> 00:02.000 line:80%
+V-Excalibur MCP
 
-00:02.100 --> 00:07.000 line:80%
-Ask the agent to read the feedback handler.
+00:02.000 --> 00:07.000 line:80%
+Start in OpenCode and open the shared canvas.
 
-00:07.000 --> 00:10.500 line:80%
-The agent draws submission, validation and storage.
+00:07.000 --> 00:11.000 line:80%
+The failure examples appear on the canvas.
 
-00:10.500 --> 00:17.600 line:80%
-Add a manual review step by hand.
+00:11.000 --> 00:17.800 line:80%
+The selection workflow and quick-reference cards complete the guide.
 
-00:17.600 --> 00:22.600 line:80%
-Ask the agent to continue from your new step.
+00:18.000 --> 00:22.000 line:80%
+Add an “Exploding gradients” node by hand.
 
-00:22.600 --> 00:25.500 line:80%
-The agent connects an email notification.
+00:22.000 --> 00:27.000 line:80%
+Ask the agent to continue from the new node.
 
-00:25.500 --> 00:30.000 line:80%
-Move the step. The arrow stays attached.
+00:27.000 --> 00:31.500 line:80%
+The agent adds “Gradient clipping” and connects the two nodes.

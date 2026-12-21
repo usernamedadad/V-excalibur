@@ -104,7 +104,7 @@ export default function Overview(){
       </section>
       <section id="agents" className="site-feature">
         <div><h2>{en?'Share a canvas with your agent.':'和 Agent 在同一张图上接着画。'}</h2>
-          <p>{en?'Ask your agent to map the feedback handler. Draw a review step, then ask it to connect an email notification.':'让编程助手读代码，画出反馈处理流程。你手动加上「人工复核」，它就能从这里接出「邮件通知」。'}</p>
+          <p>{en?'Explore an algorithm guide on a shared canvas. Add a node by hand, then ask the agent to connect the next step.':'在共享画布上展开优化算法指南，手动补一个节点，再让 Agent 从这里接着画。'}</p>
           <Link href="/mcp">{en?'Explore MCP':'体验并接入 MCP'}<ArrowRight size={16}/></Link></div>
         <DemoVideo film="mcp" en={en}/>
       </section>

@@ -24,8 +24,8 @@ type Props = Pick<ComponentPropsWithRef<"video">, "ref" | "muted" | "preload" | 
 
 export default function DemoVideo({ film, en, ...props }: Props) {
   const { src, poster, english, chinese, title } = films[film];
-  // The films already include captions in their original language.
-  const translate = film === "overview" ? !en : en;
+  // Both recordings show their original interface in English. Offer Chinese subtitles by default.
+  const translate = !en;
   const setLanguage = useCallback((el: HTMLTrackElement | null) => {
     if (el) el.track.mode = translate && el.srclang === (en ? "en" : "zh") ? "showing" : "disabled";
   }, [translate, en]);
