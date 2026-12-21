@@ -25,6 +25,10 @@ it('preserves repeated messages and self calls between bindable lifelines', () =
   const rails = ['left','right'].map((id,i)=>({type:'rectangle',id,x:i*180,y:0,width:3,height:400,strokeStyle:'dashed'}));
   const arrows = ['right','right','left'].map((elementId,i)=>({type:'arrow',id:String(i),x:0,y:50+60*i,
     startBinding:{elementId:'left'},endBinding:{elementId}}));
+  const solid = [...rails.map(e=>({...e,strokeStyle:'solid'})),...arrows];
+  expect(coordinateSequenceSpace(solid,'sequence').messageIds.size).toBe(0);
+  expect(coordinateSequenceSpace(solid,'sequence',true).messageIds.size).toBe(3);
+  expect(coordinateSequenceSpace(solid,'network',true).messageIds.size).toBe(0);
   expect([...coordinateSequenceSpace([...rails,...arrows],'sequence').messageIds]).toEqual(['0','1','2']);
   expect(coordinateSequenceSpace([...rails,...arrows],'network').messageIds.size).toBe(0);
 });

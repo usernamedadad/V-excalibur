@@ -249,3 +249,14 @@ describe("recognizeImage", () => {
     });
   });
 });
+
+it('keeps the configured BYOK budget when low thinking is selected', async () => {
+  vi.stubEnv('LLM_MAX_TOKENS', '8192');
+  const request = vi.fn().mockResolvedValue(new Response('data: [DONE]\n\n'));
+  vi.stubGlobal('fetch', request);
+  const model = { ...config, baseUrl:'https://dashscope.aliyuncs.com/compatible-mode/v1', modelId:'qwen4-max', maxTokens:36000 };
+  const stream = await callLLMStream([], model, { maxTokens:8192, reasoningEffort:'low', useProviderOutputLimit:true });
+  await stream.cancel();
+  expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({ max_tokens:36000, reasoning_effort:'low' });
+  expect(request).toHaveBeenCalledTimes(1);
+});

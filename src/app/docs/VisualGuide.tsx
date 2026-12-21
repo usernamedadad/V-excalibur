@@ -6,10 +6,10 @@ import { useTemplateProject } from '@/components/workbench/useTemplateProject';
 import { workbenchTemplates } from '@/components/workbench/templates';
 
 const tasks = [
-  ['#start', '/readme/penguin-bug-hunt.png', '画第一张图', 'First drawing'],
-  ['#materials', '/showcase/receipt-architecture.png', '复用素材', 'Reuse assets'],
+  ['#start', '/gallery/studio/debugging-penguin.png', '画第一张图', 'First drawing'],
+  ['#materials', '/gallery/studio/cloud-delivery.png', '复用素材', 'Reuse assets'],
   ['#documents', '/docs/document-canvas.png', '排版文档', 'Lay out notes'],
-  ['/mcp', '/readme/mcp-feedback.png', '接入 MCP', 'Set up MCP'],
+  ['/mcp', '/gallery/studio/agent-thumbnails.png', '接入 MCP', 'Set up MCP'],
 ];
 
 export function TaskLinks({en}:{en:boolean}) {
@@ -21,7 +21,7 @@ export function TaskLinks({en}:{en:boolean}) {
   </nav>;
 }
 
-const samples = workbenchTemplates.filter(t=>['debugging-penguin','receipt-ocr','release-mindmap'].includes(t.id));
+const samples = workbenchTemplates.filter(t=>['debugging-penguin','redis-cluster','meal-map'].includes(t.id));
 
 export function FirstDrawing({en}:{en:boolean}) {
   const { opening, open } = useTemplateProject(en);
@@ -48,8 +48,8 @@ export function FirstDrawing({en}:{en:boolean}) {
 
 export function AssetSteps({en}:{en:boolean}) {
   return <div className="docs-demo">
-    <figure><figcaption>{en?'Name the assets and their roles. For example, “SQS triggers Lambda, which reads the receipt from S3.”':'点名素材，再说明关系。例如「SQS 触发 Lambda，Lambda 从 S3 读取收据图片」。'}</figcaption>
-      <Link href="/templates?preview=receipt-ocr"><Image src="/showcase/receipt-architecture.png" width={760} height={620} unoptimized alt="Qwen4-Max · Receipt OCR"/></Link>
+    <figure><figcaption>{en?'Name the assets and their roles. For example, “CloudFront forwards requests to an ALB, which routes them to ECS.”':'点名素材，再说明关系。例如「CloudFront 将请求转发给 ALB，再由 ALB 分发给 ECS 服务」。'}</figcaption>
+      <Link href="/templates?preview=cloud-delivery"><Image src="/gallery/studio/cloud-delivery.png" width={760} height={620} unoptimized alt="AWS deployment"/></Link>
     </figure>
     <Link href="/library">{en?'Explore assets':'浏览素材库'} <ArrowUpRight size={15}/></Link>
   </div>;

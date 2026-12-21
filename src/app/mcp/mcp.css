@@ -88,7 +88,7 @@
 .mcp-examples button:first-child{grid-column:span 7}
 .mcp-examples button:nth-child(2){grid-column:span 5}
 .mcp-examples button:nth-child(3){grid-column:1/-1}
-.mcp-examples img{flex:1;min-height:0}
+.mcp-examples img{flex:1;min-height:0;max-height:460px}
 .mcp-examples span{width:100%;border-top:1px solid var(--wb-line)}
 .mcp-setup h3{margin-top:26px}
 @media(max-width:640px){

@@ -20,7 +20,7 @@ it('ignores retired planning flags instead of selecting another generator or fil
   expect(events.at(-1)?.type).toBe('complete');
   expect(callLLMText).not.toHaveBeenCalled();
   expect(callLLMStream).toHaveBeenCalledTimes(1);
-  expect(String(vi.mocked(callLLMStream).mock.calls[0][0][0].content)).not.toContain('cardContent');
+  expect(String(vi.mocked(callLLMStream).mock.calls[0][0][0].content)).toContain('Optional rectangle cardContent');
 });
 
 it('keeps the unproven planning and composite-card experiment out of ordinary generation',async()=>{
@@ -48,6 +48,10 @@ it('uses a shorter single-pass contract for catalogue-backed technical overviews
     {apiKey:'fixture',baseUrl:'https://example.test/v1',modelId:'fixture',maxTokens:6000},[],
     new AbortController().signal,{requestedAt:Date.now()},e=>events.push(e));
   expect(callLLMStream).toHaveBeenCalledTimes(1);
-  expect(vi.mocked(callLLMStream).mock.calls[0][0][0].content).toContain('cardContent');
+  const system = String(vi.mocked(callLLMStream).mock.calls[0][0][0].content);
+  expect(system).toContain('Choose the arrangement');
+  expect(system).not.toContain('read_library');
+  expect(events.some(event=>event.type==='record' && event.record.type==='upsert'
+    && event.record.elements.some(element=>element.contentSlots?.title))).toBe(true);
   expect(events.at(-1)?.type).toBe('complete');
 });

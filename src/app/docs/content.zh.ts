@@ -12,7 +12,7 @@ export const chineseGuide: GuideContent = {
     { type: 'note', title: '选择的是编辑方式', text: 'Excalidraw 适合直接操作图元，Mermaid 适合维护结构化源码。项目能保存不同模式的图稿，但切换模式不会自动把一张图无损转换成另一种格式。' },
   ],
   start: [
-    {type:'links',items:[{label:'先试一张可编辑的图',href:'/templates?preview=receipt-ocr'},{label:'打开工作台',href:'/'}]},
+    {type:'links',items:[{label:'先试一张可编辑的图',href:'/templates?preview=redis-cluster'},{label:'打开工作台',href:'/'}]},
     { type: 'list', ordered: true, items: [
       '从首页选择 Excalidraw 或 Mermaid。先决定最后要直接编辑图形，还是维护图表源码。',
       '使用 AI 前，打开侧栏「设置 → 模型」。如果部署提供可用内置模型，可选择后直接使用；也可以接入自己的 API，测试连接并保存。仅手绘或原文排版时可以跳过。',

@@ -16,7 +16,7 @@
   <a href="docs/README.md">使用文档</a>
 </p>
 
-![V-Excalibur](public/readme/cover.png)
+[![AWS 生产环境部署架构](public/gallery/studio/cloud-delivery.png)](https://v-excalibur.top/templates?preview=cloud-delivery)
 
 ## 可以做什么
 
@@ -52,24 +52,20 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 ## 案例
 
 <table width="100%">
-<tr><th width="50%">收据识别架构</th><th align="center" width="50%">产品发布规划思维导图</th></tr>
-<tr><td align="center"><img src="public/showcase/receipt-architecture.png" alt="收据识别架构" width="480"/></td><td align="center" valign="middle" width="50%"><a href="public/gallery/release-mindmap.png"><img alt="产品发布规划思维导图" src="public/readme/preview-release-mindmap.png" width="480"/></a></td></tr>
-<tr><td align="center"><a href="public/showcase/receipt-architecture.excalidraw">可编辑文件</a></td><td align="center" width="50%"><a href="public/gallery/release-mindmap.excalidraw">可编辑文件</a></td></tr>
-<tr><th align="center" width="50%">Azure AKS 微服务架构</th><th align="center" width="50%">城市空气质量监测平台</th></tr>
-<tr><td align="center" valign="middle" width="50%"><a href="public/gallery/azure-aks.png"><img alt="Azure AKS 微服务架构" src="public/readme/preview-azure-aks.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/air-quality-platform.png"><img alt="城市空气质量监测平台" src="public/readme/preview-air-quality-platform.png" width="480"/></a></td></tr>
-<tr><td align="center" width="50%"><a href="public/gallery/azure-aks.excalidraw">可编辑文件</a></td><td align="center" width="50%"><a href="public/gallery/air-quality-platform.excalidraw">可编辑文件</a></td></tr>
-<tr><th align="center" width="50%">海绵宝宝 · 创意绘图</th><th align="center" width="50%">Kubernetes 网店部署</th></tr>
-<tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/sponge-character.png"><img alt="海绵宝宝 · 创意绘图" src="public/readme/preview-sponge-character.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/kubernetes-shop.svg"><img alt="Kubernetes 网店部署" src="public/readme/preview-kubernetes-shop.svg" width="480"/></a></td></tr>
-<tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png">查看大图</a></td><td align="center" width="50%"><a href="public/gallery/kubernetes-shop.svg">流向动画</a> · <a href="public/gallery/kubernetes-shop.excalidraw">可编辑文件</a></td></tr>
+<tr><td align="center" width="50%"><a href="public/gallery/studio/redis-cluster.png"><img src="public/gallery/studio/redis-cluster.png" alt="Kubernetes 上的 Redis 集群" width="100%"/></a><br/><a href="public/gallery/studio/redis-cluster.excalidraw">Kubernetes 上的 Redis 集群</a></td><td align="center" width="50%"><a href="public/gallery/studio/meal-map.png"><img src="public/gallery/studio/meal-map.png" alt="营养餐思维导图" width="100%"/></a><br/><a href="public/gallery/studio/meal-map.excalidraw">营养餐思维导图</a></td></tr>
+<tr><td align="center" width="50%"><a href="public/gallery/studio/checkout.png"><img src="public/gallery/studio/checkout.png" alt="电商结账线框图" width="100%"/></a><br/><a href="public/gallery/studio/checkout.excalidraw">电商结账线框图</a></td><td align="center" width="50%"><a href="public/gallery/studio/lightbulb-laser.png"><img src="public/gallery/studio/lightbulb-laser.png" alt="灯泡与激光" width="100%"/></a><br/><a href="public/gallery/studio/lightbulb-laser.excalidraw">灯泡与激光</a></td></tr>
+<tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png"><img src="public/readme/preview-sponge-character.png" alt="海绵宝宝 · 自由绘图" width="100%"/></a><br/><a href="public/templates/cases/sponge-character.png">海绵宝宝 · 自由绘图</a></td><td align="center" width="50%"><a href="public/gallery/studio/binary-search.png"><img src="public/gallery/studio/binary-search.png" alt="三步看懂二分查找" width="100%"/></a><br/><a href="public/gallery/studio/binary-search.excalidraw">三步看懂二分查找</a></td></tr>
 </table>
+
+**动画示例**　[Kubernetes 网店流向动画](public/gallery/studio/kubernetes-shop.svg) · [可编辑原稿](public/gallery/studio/kubernetes-shop.excalidraw) · [DDoS 对象动画](public/gallery/studio/ddos-objects.svg)
 
 ### 文档手绘排版
 
 将 Markdown 的正文、代码和表格排成可编辑的手绘笔记。
 
-![文档手绘排版：Python 类与对象](public/readme/document-notes.png)
+<img src="public/readme/cache.png" alt="缓存旁路模式" width="480"/>
 
-[原始 Markdown](public/readme/document-notes.md) · [可编辑文件](public/readme/document-notes.excalidraw)
+[原始 Markdown](public/readme/cache.md) · [可编辑文件](public/readme/cache.excalidraw)
 
 ## 编辑、演示与保存
 
@@ -92,7 +88,7 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 2. 在校验失败的分支旁画一个框，写上 **人工复核**。
 3. 告诉 Agent「从我刚画的人工复核接着画，加一步通知上传人。」新节点和连线会出现在刚才的画布上。
 
-原型和插画也可以这样改。比如把按钮从「付款」改成「预约」，等画布保存后告诉 Agent「按我刚改的按钮更新页头，再补一句今天不扣款」。
+在下面的书单原型中，我们手动把第三本书从《沙丘》改成了《挽救计划》。画布保存后，只告诉 Agent「我改了一本书的书名，请更新作者，把新书名标成紫色。」它从画布读到新书名，把作者改成了 Andy Weir，另外两本书保持原样。
 
 结束实时会话前，点击「下载原稿」保存 `.excalidraw` 文件。
 
@@ -105,10 +101,9 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 | 把上传前、上传中和失败后的界面并排画出来。 | 用可编辑的图形和文字画出三种界面状态，方便逐项讨论。 |
 
 <table width="100%">
-<tr><th width="60%">优化算法选择指南</th><th width="40%">移动端产品原型</th></tr>
-<tr><td><img src="public/readme/mcp-optim.png" width="100%" alt="优化算法选择指南"/></td><td><img src="public/readme/mcp-power.png" width="100%" alt="移动端产品原型"/></td></tr>
-<tr><th colspan="2">Omni · 本地插件调用流程</th></tr>
-<tr><td colspan="2"><img src="public/readme/mcp-omni.png" width="100%" alt="Omni · 本地插件调用流程"/></td></tr>
+<tr><td width="64%" align="center"><a href="public/gallery/studio/agent-thumbnails.png"><img src="public/gallery/studio/agent-thumbnails.png" alt="AWS 缩略图处理流程" width="100%"/></a><br/><a href="public/gallery/studio/agent-thumbnails.excalidraw">AWS 缩略图处理流程</a></td>
+<td rowspan="2" width="36%" align="center"><a href="public/gallery/studio/agent-reading.png"><img src="public/gallery/studio/agent-reading.png" alt="书单原型 · 接续编辑" width="100%"/></a><br/><a href="public/gallery/studio/agent-reading.excalidraw">书单原型 · 接续编辑</a></td></tr>
+<tr><td align="center"><a href="public/gallery/studio/agent-eclipse.png"><img src="public/gallery/studio/agent-eclipse.png" alt="日食是怎样发生的" width="100%"/></a><br/><a href="public/gallery/studio/agent-eclipse.excalidraw">日食是怎样发生的</a></td></tr>
 </table>
 
 ### 让 Agent 帮你安装
@@ -117,7 +112,7 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 
 ```text
 请只为当前项目接入 V-Excalibur MCP，保留已有的 MCP 配置。
-使用 stdio，启动命令为 npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.4.tgz
+使用 stdio，启动命令为 npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.5.tgz
 如果只能修改全局配置，先问我。接入后检查绘图工具是否可用，打开实时画布。
 如果需要我重新连接客户端，请告诉我怎么做。
 ```

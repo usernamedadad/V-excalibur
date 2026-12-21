@@ -41,7 +41,7 @@ function wrapped(element: SceneElement | undefined, width: number, measure: Meas
  * dimensions; comparable vertical peers may share text baselines only.
  * No invented descriptions, text truncation, font shrinking or global styling. */
 export function layoutCardContents(scene: SceneElement[], declarations: readonly NativeSkeleton[],
-  measureText: MeasureText, measure: Measure, measureLine?: MeasureLine): SceneElement[] {
+  measureText: MeasureText, measure: Measure, measureLine?: MeasureLine, preserveComposition = false): SceneElement[] {
   const byId = new Map(scene.map(e => [e.id, e]));
   const cards = new Map<string, Card>();
   const source = new Map(declarations.map(e=>[e.id,e]));
@@ -73,8 +73,13 @@ export function layoutCardContents(scene: SceneElement[], declarations: readonly
     // text first, then fit the intact illustration in the remaining space.
     // A fixed image column can split even short product names mid-word.
     // Keep the largest common artwork slot that fits the actual title glyphs.
-    const availableText = width - 2 * pad - 16;
-    let artWidth = horizontal ? Math.min(72, availableText - 64) : artworkWidth;
+    // On compact drawings spend the space on whole words before growing the
+    // card into the next row. Keep the original type size and all artwork.
+    const compact = preserveComposition && horizontal &&
+      (width < 210 || family.cards.every(c => Number(c.declaration.height) < artworkHeight + 2 * pad));
+    const inset = compact ? 10 : pad, artGap = compact ? 8 : 16;
+    const availableText = width - 2 * inset - artGap;
+    let artWidth = horizontal ? Math.min(compact ? 40 : 72, availableText - 64) : artworkWidth;
     const splitsWord = (card:Card) => {
       const title = byId.get(card.slots.title)!;
       const lines = String(measureText(title,availableText-artWidth).text).split('\n');
@@ -82,10 +87,11 @@ export function layoutCardContents(scene: SceneElement[], declarations: readonly
       return words.some(word=>!lines.some(line=>line.includes(word)));
     };
     if (horizontal) {
-      while (artWidth > 36 && family.cards.some(splitsWord)) artWidth = Math.max(36,artWidth-8);
+      const minimum = compact ? 24 : 36;
+      while (artWidth > minimum && family.cards.some(splitsWord)) artWidth = Math.max(minimum,artWidth-8);
     }
     const artHeight = horizontal ? Math.min(artworkHeight, artWidth * artworkHeight / artworkWidth) : artworkHeight;
-    const textWidth = width - 2 * pad - (horizontal ? artWidth + 16 : 0);
+    const textWidth = horizontal ? availableText - artWidth : width - 2 * pad;
     if (textWidth < 48) throw new Error('组合卡片过窄，无法保留可读文字');
     const measured = family.cards.map(card => {
       const get = (id?: string) => id ? byId.get(id) : undefined;
@@ -109,18 +115,19 @@ export function layoutCardContents(scene: SceneElement[], declarations: readonly
     const bodyHeight = Math.max(0, ...measured.map(item => Number(item.texts.body?.height || 0)));
     const footerHeight = Math.max(0, ...measured.map(item => Number(item.texts.footer?.height || 0)));
     const textHeight = titleHeight + (bodyHeight ? gap + bodyHeight : 0) + (footerHeight ? gap + footerHeight : 0);
-    const height = 2 * pad + (horizontal ? Math.max(72, textHeight)
-      : (illustrated ? artworkHeight + 14 : 0) + textHeight);
+    const height = compact
+      ? Math.max(2 * inset + Math.max(artHeight, textHeight), ...family.cards.map(c => Number(c.declaration.height)))
+      : 2 * pad + (horizontal ? Math.max(72, textHeight) : (illustrated ? artworkHeight + 14 : 0) + textHeight);
     const alignBodyLeft = horizontal || measured.some(item => Number(item.texts.body?.height || 0) > Number(item.texts.body?.fontSize || 14) * 1.8);
     for (const { card, texts, marks } of measured) {
       const x = Number(card.frame.x), y = Number(card.frame.y);
       replacements.set(card.frame.id, { ...card.frame, width, height });
-      const textX = x + pad + (horizontal ? artWidth + 16 : 0);
+      const textX = x + inset + (horizontal ? artWidth + artGap : 0);
       const titleY = y + (horizontal ? (height-textHeight)/2 : pad + (illustrated ? artworkHeight + 14 : 0));
       replacements.set(texts.title.id, { ...texts.title, x: textX, y: titleY, textAlign: horizontal ? 'left' : 'center' });
       if (texts.body) replacements.set(texts.body.id, { ...texts.body, x: textX, y: titleY + titleHeight + gap,
         textAlign: alignBodyLeft ? 'left' : 'center' });
-      if (texts.footer) replacements.set(texts.footer.id, { ...texts.footer, x: textX, y: y + height - pad - footerHeight,
+      if (texts.footer) replacements.set(texts.footer.id, { ...texts.footer, x: textX, y: y + height - inset - footerHeight,
         textAlign: horizontal ? 'left' : 'center' });
       const optionalId = card.slots.supplementalArtwork;
       if (optionalId) {
@@ -161,7 +168,7 @@ export function layoutCardContents(scene: SceneElement[], declarations: readonly
         }
       }
       if (!marks.length) continue;
-      const slotX = horizontal ? x + pad : x + (width - artWidth) / 2;
+      const slotX = horizontal ? x + inset : x + (width - artWidth) / 2;
       const slotY = horizontal ? y + (height - artHeight) / 2 : y + pad;
       const columns = Math.ceil(Math.sqrt(marks.length));
       const rows = Math.ceil(marks.length / columns);

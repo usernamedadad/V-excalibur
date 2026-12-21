@@ -1,4 +1,5 @@
-import {skeletonSchema} from '../../src/lib/excalidraw/native/protocol';
+import { prepareArtwork } from './prepareArtwork';
+import { compositionGuide, subjectGuide, architectureHint } from '../../src/lib/excalidraw/native/drawingGuidance';
 import {neutralResolver} from '../../src/lib/excalidraw/library/visualRoles';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -142,7 +143,7 @@ function show(draft: Draft) {
 }
 
 const server = new McpServer({name:'v-excalibur', version:mcpVersion},{
-  instructions:'Use scene_create for freeform art, interfaces and teaching pages, diagram_create for connected flows. For live work first call canvas_start and share its link. Pass sessionId and revision as baseRevision to either creator. Submit once. Continue on that canvas with canvas_edit: extend a named box directly, otherwise canvas_read first. Stop when complete.',
+  instructions:'Use diagram_create for auto-layout graphs. Use scene_create for authored layouts, sequence diagrams, illustrations, interfaces and teaching pages. For live work first call canvas_start and share its link. Pass sessionId and revision as baseRevision to either creator. Submit once. Continue on that canvas with canvas_edit: extend a named box directly, otherwise canvas_read first. Stop when complete.',
 });
 async function renderLiveEdit(elements:SceneElement[], selectedIds:string[], changes:unknown[]) {
   if(disconnected)throw Error('Client disconnected');
@@ -151,7 +152,9 @@ async function renderLiveEdit(elements:SceneElement[], selectedIds:string[], cha
   const result=await page.evaluate(({elements,selectedIds,changes})=>
     (window as unknown as {benchmark:{replay:typeof replay}}).benchmark.replay({
       elements,selectedIds,skipPng:true,overview:false,prompt:'scoped change to this drawing',
-      records:[{type:'action',action:'edit'},{type:'upsert',elements:changes},{type:'finish',title:'Live edit'}],
+      records:[{type:'action',action:'edit'},
+        ...Array.from({length:Math.ceil(changes.length/200)},(_,i)=>({type:'upsert',elements:changes.slice(i*200,i*200+200)})),
+        {type:'finish',title:'Live edit'}],
     }),{elements,selectedIds,changes});
   if(result.report.omitted.length || result.report.restored.dangling)throw Error('Native live edit did not preserve the bindings.');
   return result.data.elements;
@@ -173,7 +176,7 @@ const {host,live,addGraph}=registerLiveTools(server,async graph=>{
 });
 const descriptions = {
   inspect:'Check native scene text, crossings, lost references and arrow binding coverage.',
-  search:'Find built-in editable artwork by product name or alias.',
+  search:'Optional artwork search by product or alias. Creation tools can match names directly.',
   apply:'Return original scene with explicitly accepted review groups only. Locked groups stay protected.',
 };
 server.registerTool('scene_inspect',{description:descriptions.inspect,inputSchema:inputs.inspect.shape},
@@ -202,12 +205,12 @@ if(legacy)server.registerTool('diagram_from_paths',{
   return show(draft);
 });
 server.registerTool('scene_create',{
-  description:'Draw actual editable illustrations, wireframes, plots and teaching panels using positioned shapes. For live drawing include sessionId and baseRevision from canvas_start or canvas_read. Appends one complete section below existing content. Omit both for offline PNG and native scene.',
+  description:`Draw a complete positioned scene. ${compositionGuide} Live: pass sessionId and baseRevision to append below existing content. Otherwise returns PNG and editable scene.`,
   inputSchema:{
     sessionId:z.string().uuid().optional(),baseRevision:z.string().uuid().optional(),
     title:z.string().trim().min(1).max(120),
     elements:z.array(z.record(z.string(),z.unknown())).min(1).max(500).describe(
-      'Canvas units from upper left. Each object needs id,type,x,y. rectangle/diamond/ellipse: width,height. text: text,fontSize,width,height. line/arrow: points relative to x,y starting [0,0]. library: libraryItemId from scene_search,width,height. Optional strokeColor,backgroundColor,fillStyle,groupIds. Omit fontFamily or use 5 or 7. Draw background before content.'),
+      `Unique id,type,x,y from upper left. rectangle/ellipse/diamond/frame: width,height. text: text,fontSize. Captions: label:{text,strokeColor}. line/arrow: relative points starting [0,0] OR arrow connection:{start:{id},end:{id}} without points. library: width,height and name (exact product or generic role; unmatched becomes a labeled box) or libraryItemId. ${subjectGuide} Optional strokeColor,backgroundColor,fillStyle,groupIds. Font 5 or 7. Backgrounds first.`),
   },
 },async ({title,elements,sessionId,baseRevision})=>{
   if(Boolean(sessionId)!==Boolean(baseRevision))throw Error('Live drawing needs both sessionId and baseRevision.');
@@ -216,23 +219,7 @@ server.registerTool('scene_create',{
     const base=baseRevision?drawing?.assertAgentBase(baseRevision):undefined;
     if(disconnected)throw Error('Client disconnected');
     if(Buffer.byteLength(JSON.stringify(elements))>2*1024*1024)throw Error('Scene exceeds 2 MiB');
-    // External clients may send font IDs that the bundled renderer lacks.
-    // Fall back to its own default without relaxing validation of geometry.
-    const fonts=new Set<number>();
-    function supportedFont(value:Record<string,unknown>){
-      const id=value.fontFamily;
-      if(typeof id!=='number'||id===5||id===7)return value;
-      fonts.add(id);
-      return {...value,fontFamily:undefined};
-    }
-    const shapes=elements.map(e=>{
-      const value=supportedFont(e);
-      if(value.label&&typeof value.label==='object'&&!Array.isArray(value.label)){
-        return skeletonSchema.parse({...value,label:supportedFont(value.label as Record<string,unknown>)});
-      }
-      return skeletonSchema.parse(value);
-    });
-    if(new Set(shapes.map(e=>e.id)).size!==shapes.length)throw Error('Duplicate shape ID');
+    const {shapes, fallbackFontIds, unmatchedArtwork} = prepareArtwork(title, elements);
     const records:unknown[]=[{type:'action',action:'create'}];
     for(let i=0;i<shapes.length;i+=200)records.push({type:'upsert',elements:shapes.slice(i,i+200)});
     records.push({type:'finish',title});
@@ -240,12 +227,15 @@ server.registerTool('scene_create',{
     const {page}=await session;
     const image=await page.evaluate(args=>(window as unknown as {benchmark:{replay:typeof replay}}).benchmark.replay(args),
       {records,prompt:title,elements:[],selectedIds:[],overview:false});
-    const quality=fonts.size?{...image.report,fallbackFontIds:[...fonts]}:image.report;
+    const quality = {...image.report,
+      ...(fallbackFontIds.length ? {fallbackFontIds} : {}),
+      ...(unmatchedArtwork.length ? {unmatchedArtwork} : {}),
+    };
     if(drawing&&base){
       const scene=appendArtwork(base.scene,image.data.elements);
       const next=drawing.applyAgent(base.revision,scene);
       return response({sessionId,revision:next.revision,added:image.data.elements.length,
-        quality,preview:'New section saved. Share the existing canvas link.'},image.png);
+        quality,preview:'Saved. Share the link. For subsequent edits use full IDs from canvas_read.'},image.png);
     }
     return response({scene:image.data,quality},image.png);
   }catch(error){
@@ -255,7 +245,7 @@ server.registerTool('scene_create',{
 });
 
 server.registerTool('diagram_create',{
-  description:'Auto-layout a graph from paths (shared names merge) or nodes and edges. Omit direction for auto layout. For a live batch pass sessionId and baseRevision together. Optional attach connects existing shapes to new node IDs.',
+  description:`Auto-layout paths (shared names merge) or nodes and edges. Product labels match built-in art automatically. For architecture: ${architectureHint} Live: pass sessionId and baseRevision together. Optional attach links existing shapes to new node IDs.`,
   inputSchema:{...graphSchema.shape,nodes:graphSchema.shape.nodes.optional(),edges:graphSchema.shape.edges.optional(),
     paths:pathSchema.shape.paths.optional(),symbols:pathSchema.shape.symbols,
     sessionId:z.string().uuid().optional(),baseRevision:z.string().uuid().optional(),attach:links.optional()},

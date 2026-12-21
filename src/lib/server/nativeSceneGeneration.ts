@@ -1,6 +1,5 @@
 import type {LLMMessage} from './aiService';
 import type { LLMRuntimeConfig } from './requestModelConfig';
-import { architectureBrief } from './architectureBrief';
 import { nativePromptForMode } from './nativeExcalidrawPrompt';
 import {nativeLibraryContext,nativeSceneLibraryContext} from './nativeLibraryContext';
 import {nativeLibraryDirectory,nativeLibraryIntent,requestNativeLibrary} from './nativeRequestLibrary';
@@ -11,6 +10,7 @@ import { recordExperienceUsage,assertExperienceOriginalInput,experienceOutputLim
 import { observeNativeGeneration, observeNativeUsage, observeNativeTermination } from './nativeGenerationObservation';
 import { nativeGenerationTimeoutMs, type ReasoningEffort } from '@/lib/shared/reasoning';
 import { NativeDesign, type SceneElement } from '@/lib/excalidraw/native/design';
+import { framePatches, targetsFrame } from './nativeFrameCompatibility';
 import { NativeSceneDecoder } from '@/lib/excalidraw/native/sceneStream';
 import { nativeEditContext } from '@/lib/excalidraw/native/editContext';
 import { nativeRepairContext } from '@/lib/excalidraw/native/repairContext';
@@ -28,7 +28,7 @@ import {prepareSubjectMaterials,subjectMaterialsForDrawing} from './nativeSubjec
 import {assertSubjectMaterials} from '@/lib/excalidraw/library/subjectMaterials';
 import {streamNativeComposition} from './nativeCompositionGeneration';
 import type {NativeCompositionDocument} from '@/lib/excalidraw/composition/document';
-import {freeDrawingContract} from './nativeSceneContract';
+import {artworkGuide, cardGuide, diagramDraftContract, freeDrawingContract, lookupGuide} from './nativeSceneContract';
 import {compositionAdvice} from './nativeCompositionGuidance';
 import {connectionReferences} from '@/lib/excalidraw/native/connection';
 import {assertNativeMaterialIdentity} from './nativeMaterialIdentity';
@@ -84,13 +84,20 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
   const chosen=grounded?(subjects?.library||[]):input.libraryCatalogue
     ?requestNativeLibrary(library,materialIntent,retainedIds):library;
   const allowedLibraryIds=chosen.map(item=>item.libraryItemId);
-  const brief=input.libraryCatalogue && input.mode==='generate' && !input.materialContract
-    ? architectureBrief(input.intentPrompt||input.prompt) : undefined;
   const advice=compositionAdvice(input.intentPrompt||input.prompt,input.mode);
-  const contract=advice.freeform && !base.length && !input.materialContract ? freeDrawingContract : nativePromptForMode(input.mode);
-  const drawingPrompt=brief ?? (contract+'\n\n'+advice.guidance
-    +'\n'+svgMotionGuidance(input.intentPrompt||input.prompt,nativeMotionTargets(base).length>0)
-    +(input.libraryCatalogue&&chosen.length?'\n'+nativeSceneLookupInstructions:''));
+  const newDrawing = input.mode === 'generate' && !base.length && !input.materialContract;
+  const drawingPrompt = newDrawing
+    ? [
+        advice.freeform ? freeDrawingContract : diagramDraftContract,
+        advice.hint,
+        chosen.length && artworkGuide,
+        chosen.length && input.libraryCatalogue && lookupGuide,
+        chosen.length && !advice.freeform && cardGuide,
+        svgMotionGuidance(input.intentPrompt || input.prompt, false),
+      ].filter(Boolean).join('\n')
+    : nativePromptForMode(input.mode)+'\n\n'+advice.guidance
+      +'\n'+svgMotionGuidance(input.intentPrompt||input.prompt,nativeMotionTargets(base).length>0)
+      +(input.libraryCatalogue&&chosen.length?'\n'+nativeSceneLookupInstructions:'');
   const systemPrompt=drawingPrompt
     +(chosen.length?'':'\n没有可引用的素材条目。用原生图形直接自绘，不要输出 type:library 或猜测素材 ID。');
   const initialLibrary=input.libraryCatalogue?nativeSceneLibraryContext(chosen,materialIntent.text,retainedIds)
@@ -117,6 +124,9 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
     const scope = [...repair.scope, ...(draft && repair.scope.length ? draft.scene.filter(element => !base.some(old => old.id === element.id)).map(element => element.id) : [])];
     let design = new NativeDesign(draft?.scene ?? base, scope, allowedLibraryIds);
     let action: NativeAction = input.mode === 'edit' ? 'edit' : 'create', note = '';
+    const fresh = input.mode === 'generate' && !base.length && !draft;
+    const waitForFrame = fresh ? (element: import('@/lib/excalidraw/native/protocol').NativeSkeleton) =>
+      targetsFrame(element, design.changes) : undefined;
     const published=new Set(base.map(element=>element.id));
     const pendingLinks=new Map<string,import('@/lib/excalidraw/native/protocol').NativeSkeleton>();
     // A forward-referenced connection waits for its endpoints, not for EOF.
@@ -137,13 +147,13 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       }
       for(const [id,element] of pendingLinks){
         const refs=[element.start?.id,element.end?.id,...connectionReferences(element.connection)].filter(Boolean);
-        if(!design.ready(element)||refs.some(ref=>!published.has(ref!)))continue;
+        if(waitForFrame?.(element)||!design.ready(element)||refs.some(ref=>!published.has(ref!)))continue;
         pendingLinks.delete(id);published.add(id);send({type:'record',record:{type:'upsert',elements:[element]}});
       }
     };
     // Within a correction of a NEW, unsaved draft, remove+upsert of the same
     // known ID is a replacement. Original user edits keep the strict contract.
-    const decoder = new NativeSceneDecoder(true,attempt&&draft&&!base.length?new Set(draft.scene.map(e=>e.id)):undefined);
+    const decoder = new NativeSceneDecoder(true,attempt&&draft&&!base.length?new Set(draft.scene.map(e=>e.id)):undefined, fresh);
     let pendingFinish: Extract<import('@/lib/excalidraw/native/protocol').NativeRecord, { type: 'finish' }> | undefined;
     const accept = (text: string, final = false) => checked(() => {
       let records: import('@/lib/excalidraw/native/protocol').NativeRecord[], decodeError: unknown;
@@ -161,9 +171,19 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
           if (record.action === 'replace') design = new NativeDesign([], [], allowedLibraryIds);
           if (draft && record.action === 'create' && !base.length) design = new NativeDesign([], [], allowedLibraryIds);
         }
-        if (record.type === 'finish') receivedFinish = true;
+        if (record.type === 'finish') {
+          receivedFinish = true;
+          if (fresh) {
+            const patches = framePatches(design.changes, design.ids());
+            for (let i = 0; i < patches.length; i += 150) {
+              const patch = { type: 'upsert' as const, elements: patches.slice(i, i + 150) };
+              design.accept(patch);
+              if (!attempt) publish(patch);
+            }
+          }
+        }
         design.accept(record);
-        design.assertRenderable();
+        design.assertRenderable(waitForFrame);
         if (record.type === 'finish') pendingFinish = record;
         else if (!attempt) publish(record);
         else if ((record.type === 'upsert' || record.type === 'remove') && Date.now() - correctionPreviewAt >= 120) {

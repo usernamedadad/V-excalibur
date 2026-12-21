@@ -12,7 +12,7 @@ import ExampleMedia from '@/components/ExampleMedia';
 const homeGroups = templateGroups.filter(group => group.id !== 'data').map(group => group.id === 'process'
   ? { ...group, zh: '流程与结构', en: 'Flows and structures' } : group);
 type HomeGroup = typeof homeGroups[number]['id'];
-const flowsAndStructures = ['release-mindmap', 'review-process', 'folder-tree', 'library-er'].map(id => workbenchTemplates.find(item => item.id === id)!);
+const flowsAndStructures = ['meal-map', 'review-process', 'library-model', 'library-er'].map(id => workbenchTemplates.find(item => item.id === id)!);
 
 export default function QuickStarts({ en, mode, disabled, onChoose, onEdit, opening, hasDraft }: {
   hasDraft:boolean; onEdit: (id: string) => void; opening?: string;

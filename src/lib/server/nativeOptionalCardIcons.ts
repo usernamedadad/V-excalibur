@@ -22,6 +22,7 @@ export function nativeOptionalCardIcons(scene: readonly NativeSkeleton[], chosen
   const pool = idsAtStart(chosen, initiallyOffered);
   const poolIds = new Set(pool.map(item => item.libraryItemId));
   const resolve=neutralResolver(pool);
+  const wantsArtwork = /图标|配图|素材|标志|\b(?:icons?|logos?|pictograms?|artwork|illustrations?)\b/i.test(effectiveRequest);
   const exactOnly=onlyOfficial.test(effectiveRequest);
   const requestedPlatforms=requestedMaterialEcosystems(request);
   const byId=new Map(scene.map(item=>[item.id,item]));
@@ -80,7 +81,8 @@ export function nativeOptionalCardIcons(scene: readonly NativeSkeleton[], chosen
       return id && poolIds.has(id) && nativeAssetFitsIntent(id,request,title)?[{card,id}]:[];
     });
     const illustrated=peers.filter(c=>c.contentSlots?.artwork.length).length;
-    if(!illustrated && candidates.length!==peers.length)continue;
+    // Respect text-only groups unless artwork was requested.
+    if(!illustrated && (!wantsArtwork || candidates.length!==peers.length))continue;
     for(const {card,id} of candidates)add(card,id);
   }
   return patches;

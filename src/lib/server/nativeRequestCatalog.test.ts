@@ -106,7 +106,7 @@ it.each([
   expect(records.flatMap(record=>record.elements||[]).map(element=>element.type)).toEqual(['ellipse']);
 });
 
-it.each(['',' Use a hand-drawn style.'])('sends the peer rule with the first model request for architecture%s',async style=>{
+it.each(['',' Use a hand-drawn style.'])('offers optional library artwork without fixing a card grid for architecture%s',async style=>{
   const prompt=drawingTemplates.find(template=>template.id==='receipt-ocr')!.prompt[1]+style;
   const availableLibraryItems=libraryDesignCatalog();
   const response=await POST(new Request('http://localhost/api/excalidraw/stream',{method:'POST',
@@ -116,8 +116,39 @@ it.each(['',' Use a hand-drawn style.'])('sends the peer rule with the first mod
   expect(await response.text()).toContain('"type":"complete"');
   expect(callLLMStream).toHaveBeenCalledTimes(1);
   const system=String(vi.mocked(callLLMStream).mock.calls[0][0][0].content);
-  expect(system.match(/For genuinely comparable cards in a group/g)).toHaveLength(1);
-  expect(system).toContain('reuse the same neutral symbol for the same role');
-  expect(system).toContain('never force a long name onto one line');
-  expect(system).toContain('Use text-only for deliberate omissions');
+  expect(system.match(/Optional rectangle cardContent/g)).toHaveLength(1);
+  expect(system).toContain('Product marks must match');
+  expect(system).toContain('No icon quota');
+  expect(system).not.toMatch(/row pitch|mandatory grid/);
+});
+
+it('uses active stock for discovery only when the browser omitted its catalogue', async()=>{
+  for (const availableLibraryItems of [undefined, []]) {
+    const response=await POST(new Request('http://localhost/api/excalidraw/stream',{method:'POST',
+      headers:{'content-type':'application/json','x-autoflow-model':encodeURIComponent(JSON.stringify(config))},
+      body:JSON.stringify({projectId:'fixture',runId:'catalogue',mode:'generate',baseRevision:'',
+        prompt:'Draw a workflow',libraryCatalogue:true,availableLibraryItems})}));
+    expect(await response.text()).toContain('"type":"complete"');
+    const request=JSON.parse(String(vi.mocked(callLLMStream).mock.calls.at(-1)![0][1].content));
+    if (availableLibraryItems) expect(request.libraryItemsAvailable).toBe(0);
+    else expect(request.libraryDirectory.length).toBeGreaterThan(1);
+  }
+});
+it.each([
+  ['画一张对比数据库与消息队列的图', 'what the reader is comparing'],
+  ['Draw an infographic about network architecture', ''],
+  ['画一张比较两种登录方式的时序图', 'lifeline'],
+  ['画一个多云系统架构图', 'key hops'],
+  ['Draw a flowchart for processing a refund', 'steps and handoffs'],
+])('selects guidance for the requested reading of %s', async (prompt, hint) => {
+  const response = await POST(new Request('http://localhost/api/excalidraw/stream', {
+    method:'POST', headers:{'content-type':'application/json','x-autoflow-model':encodeURIComponent(JSON.stringify(config))},
+    body:JSON.stringify({projectId:'fixture',runId:'drawing',mode:'generate',prompt,baseRevision:'',availableLibraryItems:[]}),
+  }));
+  expect(await response.text()).toContain('"type":"complete"');
+  expect(callLLMStream).toHaveBeenCalledTimes(1);
+  const system = String(vi.mocked(callLLMStream).mock.calls[0][0][0].content);
+  if (hint) expect(system.split(hint)).toHaveLength(2);
+  if (hint !== 'key hops') expect(system).not.toContain('key hops');
+  expect(system).not.toContain('Optional rectangle cardContent');
 });

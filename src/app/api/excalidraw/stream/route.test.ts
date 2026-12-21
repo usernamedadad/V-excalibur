@@ -138,7 +138,7 @@ it('ignores the retired architecture-plan flag and keeps the native API contract
   const elements = output.filter(event => event.type === 'record' && event.record.type === 'upsert')
     .flatMap(event => event.record.elements);
   expect(elements.some(element=>element.id.startsWith('ap:'))).toBe(false);
-  expect(vi.mocked(callLLMStream).mock.calls[0][0][0].content).toContain('editable Excalidraw drawings');
+  expect(vi.mocked(callLLMStream).mock.calls[0][0][0].content).toContain('editable Excalidraw');
   expect(callLLMStream).toHaveBeenCalledTimes(1);
 });
 it('uses the same native drawing contract for unfamiliar layered diagrams by default', async () => {
@@ -149,7 +149,7 @@ it('uses the same native drawing contract for unfamiliar layered diagrams by def
       prompt: '城市应急救援分层架构图，无人机、救护车和搜救犬自行绘制，不使用任何图库图标' }),
   })));
   expect(output.at(-1)?.type).toBe('complete');
-  expect(vi.mocked(callLLMStream).mock.calls[0][0][0].content).toContain('editable Excalidraw drawings');
+  expect(vi.mocked(callLLMStream).mock.calls[0][0][0].content).toContain('editable Excalidraw');
   expect(output.some(event => event.type === 'record' && event.record.elements?.some((element: { id: string }) => element.id.startsWith('ap:')))).toBe(false);
 });
 it.each(["stop", "length", "max_tokens", "content_filter"])("records %s before terminal validation without changing public events", async finish => {
@@ -197,7 +197,7 @@ it("uses the shared native contract without appending a business-specific templa
       intentPrompt: "绘制微服务架构图，包含网关、注册中心、配置中心",
       prompt: "绘制微服务架构图，包含网关、注册中心、配置中心\n参考资料：其他流程图" }) }));
   expect((await events(response)).at(-1)?.type).toBe("complete");
-  expect(vi.mocked(callLLMStream).mock.calls[0][0][0].content).toContain('Select identity and role first');
+  expect(vi.mocked(callLLMStream).mock.calls[0][0][0].content).toContain('Use ONE connector representation per arrow');
   expect(vi.mocked(callLLMStream).mock.calls[0][0][0].content).not.toContain('For this generic microservice request');
   expect(vi.mocked(callLLMStream).mock.calls[0][2]).toMatchObject({ reasoningEffort: "default", timeoutMs: 1800000 });
 });
@@ -322,4 +322,29 @@ it.each([false, true])('accepts a model-chosen independent drawing without trigg
   }
   expect(output).toContainEqual(expect.objectContaining({ type: 'record', record: { type: 'action', action: 'replace' } }));
   expect(output.at(-1)?.type).toBe('complete');
+});
+
+it('streams a forward link to a named frame after resolving its members, without a model retry', async () => {
+  vi.stubEnv('NATIVE_CONTENT_REVIEW','');
+  const elements = [
+    {id:'edge',type:'arrow',connection:{start:{id:'hall'},end:{id:'exit'}}},
+    {id:'hall',type:'frame',name:'Main hall',x:0,y:0,width:500,height:300},
+    {id:'desk',type:'rectangle',frameId:'hall',x:40,y:50,width:200,height:80},
+    {id:'exit',type:'rectangle',x:600,y:50,width:120,height:80},
+  ];
+  vi.mocked(callLLMStream).mockResolvedValueOnce(upstream(JSON.stringify({...JSON.parse(scene),elements})));
+  const output=await events(await POST(request()));
+  expect(output.at(-1)?.type).toBe('complete');
+  expect(callLLMStream).toHaveBeenCalledOnce();
+  expect(output.some(e=>e.type==='generation-reset')).toBe(false);
+  const { NativeDesign } = await import('@/lib/excalidraw/native/design');
+  const { recordSchema } = await import('@/lib/excalidraw/native/protocol');
+  const design = new NativeDesign();
+  for(const event of output) if(event.type==='record') {
+    design.accept(recordSchema.parse(event.record));
+    if(design.changes.has('edge')) expect(design.changes.get('hall')?.type).toBe('rectangle');
+  }
+  expect(design.changes.get('hall')).toMatchObject({x:0,y:0,width:500,height:300,children:expect.arrayContaining(['desk'])});
+  expect(design.changes.get('desk')?.frameId).toBeNull();
+  expect(design.changes.get('edge')?.connection).toMatchObject(elements[0].connection!);
 });

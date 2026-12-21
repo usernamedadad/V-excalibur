@@ -19,3 +19,9 @@ export function needsLibraryLookup(prompt: string) {
     || /素材库|素材包|复用.{0,12}(素材|图标)|(?:现成|官方|品牌).{0,8}(素材|图标|标志)|阿里云|华为云|腾讯云/i.test(request)
     || /\b(?:AWS|Azure|GCP|Google Cloud|Kubernetes|VMware|Oracle Cloud|stock (?:assets?|icons?)|(?:asset|icon) librar(?:y|ies)|(?:official|brand) (?:icons?|logos?))\b/i.test(request);
 }
+
+/** On a blank canvas, let diagram authors discover symbols without naming a pack. */
+export function needsDiagramLibrary(prompt: string) {
+  return needsLibraryLookup(prompt) ||
+    /流程图|时序图|序列图|用例图|部署图|数据流图|泳道图|思维导图|状态图|拓扑图|组织(?:架构|结构)图|图标|图示|\b(?:icons?|logos?|illustrate|org(?:anizational)? chart|flowchart|mind[ -]?map|(?:sequence|use case|deployment|activity|data flow|state|network) diagram)\b/i.test(materialScopeText(prompt));
+}

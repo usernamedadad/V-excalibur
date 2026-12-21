@@ -4,7 +4,7 @@
 
 ## 第一次打开
 
-- **从模板开始**。打开[收据识别架构](https://v-excalibur.top/templates?preview=receipt-ocr)，选择「编辑副本」。拖动节点，观察连线如何跟随。编辑副本不消耗模型额度。
+- **从模板开始**。打开[Redis 分片集群](https://v-excalibur.top/templates?preview=redis-cluster)，选择「编辑副本」。拖动节点，观察连线如何跟随。编辑副本不消耗模型额度。
 - **让 AI 起稿**。在[工作台](https://v-excalibur.top/)写下要画的内容，也可以粘贴截图。生成后可以直接拖动图形，或选中局部让 AI 修改。
 - **自己动手画**。选择「空白画布」，用工具栏绘制图形，或从素材库插入组件。
 
@@ -45,7 +45,7 @@
 
 ### 直接编辑模板
 
-打开[空气质量监测平台](https://v-excalibur.top/templates?preview=air-quality-platform)，点「编辑副本」。浏览器会新建本地项目，保留模板的原生图形、分组、绑定和动画数据。打开预览不会创建项目。选择「使用提示词」会回到首页，发送后才调用模型重新绘制。
+打开[AWS 生产部署架构](https://v-excalibur.top/templates?preview=cloud-delivery)，点「编辑副本」。浏览器会新建本地项目，保留模板的原生图形、分组、绑定和动画数据。打开预览不会创建项目。选择「使用提示词」会回到首页，发送后才调用模型重新绘制。
 
 ### 核对 AI 改动
 

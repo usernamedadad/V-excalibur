@@ -90,6 +90,12 @@ try{
   assert.ok(current.scene.elements.filter(e=>e.containerId).every(e=>ids.has(e.containerId)));
   const png=await client.callTool({name:'diagram_export',arguments:{revision:more.revision,format:'png'}});
   assert.ok(png.content[1].data.startsWith('iVBOR'));
+  const withIcon=await tool('canvas_edit',{sessionId:live.sessionId,baseRevision:more.revision,
+    add:[{id:'storage',type:'library',name:'Amazon S3',x:650,y:400,width:76,height:76}]});
+  const withIconRead=await tool('canvas_read',{sessionId:live.sessionId,includeScene:true});
+  assert.equal(withIconRead.revision,withIcon.revision);
+  assert.ok(withIconRead.scene.elements.length>current.scene.elements.length+1);
+  assert.deepEqual(withIconRead.scene.elements.slice(0,current.scene.elements.length),current.scene.elements);
   assert.deepEqual(errors,[]);
   console.log('Passed: graph and artwork, live edits, motion interruption, reduced motion, geometry parity, stale writes, repeated IDs, exports.');
 }finally{await browser.close();await client.close()}

@@ -63,8 +63,8 @@ export function executeNativeLibraryTool(name:string,args:unknown,pool:DesignLib
       const inScope=library||productCandidateInScope(item,`${intent} ${query}`)!==false;
       const multi = inScope && search.parts.length > 1
         && searchScore(search, searchTerms(item.name, terms)) >= 70;
-      const match = search.key === norm(item.name) ? 240 : roleHints.has(item.libraryItemId) ? 220
-        : wholeExact ? 200 : wholePartial ? 120 : multi ? 110 : exact ? 100 : partial ? 50 : 0;
+      const match = search.key === norm(item.name) ? 240 : wholeExact ? 220
+        : roleHints.has(item.libraryItemId) ? 200 : wholePartial ? 120 : multi ? 110 : exact ? 100 : partial ? 50 : 0;
       // Prefer the cohesive outline family only within an equal relevance tier.
       const outline = item.libraryItemId.startsWith('lib-system-symbols-');
       const score = !inScope && (intent || !exact) ? 0 : match + (match && outline ? 1 : 0);

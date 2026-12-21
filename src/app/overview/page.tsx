@@ -14,7 +14,7 @@ import ExampleMedia from '@/components/ExampleMedia';
 import '../workbench.css';
 import './overview.css';
 
-const examples=['receipt-ocr','debugging-penguin','course-journey','release-mindmap','kubernetes-shop'].map(id=>workbenchTemplates.find(item=>item.id===id)!);
+const examples=['redis-cluster','debugging-penguin','movie-booking','meal-map','kubernetes-shop'].map(id=>workbenchTemplates.find(item=>item.id===id)!);
 
 const workbenchDestinations = [
   { href: '/', zh: '返回工作台', en: 'Back to workspace' },
@@ -74,7 +74,7 @@ export default function Overview(){
               {sample.nativeFile?<button disabled={!!opening} onClick={()=>void open(sample.id)}><Pencil size={15}/>{en?'Edit a copy':'编辑副本'}</button>:
               <Link href={'/templates?preview='+sample.id}>{en?'Open example':'查看案例'}</Link>}</figcaption>
           </figure>
-          <div role="group" aria-label={en?'Examples':'切换案例'}>{(en?['Architecture','Illustration','Workflow','Mind map','Animation']:['系统架构','手绘插画','业务流程','思维导图','流向动画']).map((title,i)=>
+          <div role="group" aria-label={en?'Examples':'切换案例'}>{(en?['Architecture','Illustration','Sequence','Mind map','Animation']:['系统架构','手绘插画','调用时序','思维导图','流向动画']).map((title,i)=>
             <button key={title} aria-pressed={selected===i} onClick={()=>setSelected(i)}>{title}</button>)}</div>
         </div>
       </section>

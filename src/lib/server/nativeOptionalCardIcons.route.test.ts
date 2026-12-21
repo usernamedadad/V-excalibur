@@ -39,7 +39,9 @@ async function run(prompt:string, source:readonly Record<string,unknown>[]=all, 
 }
 
 it('supplements explicit roles using enabled assets on the existing finish path and preserves the authored icon',async()=>{
- const result=await run(intent);
+ const plain=await run(intent);
+ expect(plain.filter(x=>x.id.startsWith('model') && x.id.endsWith('__auto_icon'))).toEqual([]);
+ const result=await run(intent+' Use matching icons.');
  expect(result.filter(x=>x.id.endsWith('__auto_icon')).map(x=>[x.id,x.libraryItemId])).toEqual([
   ['auth__auto_icon',disabled[0]],['live__auto_icon',disabled[2]],['storage__auto_icon',disabled[1]],
   ['model1__auto_icon',disabled[3]],['model2__auto_icon',disabled[3]],

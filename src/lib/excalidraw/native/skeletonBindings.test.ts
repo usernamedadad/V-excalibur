@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {convertibleBindings} from './skeletonBindings';
+import {convertibleBindings,convertWithFrames} from './skeletonBindings';
 
 it.each(['arrow','triangle','dot','bar'])('renders an explicitly headed line as a native arrow: %s',head=>{
  const line={id:'directed',type:'line',x:10,y:20,points:[[0,0],[60,0],[60,40]],
@@ -55,4 +55,18 @@ it('waits for an explicit endpoint to enter the drawable set, not merely the rec
  expect(convertibleBindings(ready(),true).map(e=>e.id)).toEqual(['right']);
  design.accept({type:'upsert',elements:[{...right,id:'later'}]});
  expect(convertibleBindings(ready(),true).find(e=>e.id==='message')).toMatchObject({start:{id:'region'},end:{id:'right'}});
+});
+
+it('adapts partial and saved frames without clipping cross-frame connections',()=>{
+  const frame={id:'f',type:'frame',x:0,y:0,children:['node','pending']};
+  const source=[frame,{id:'saved',type:'frame'},{id:'node',type:'rectangle',frameId:'f'},
+    {id:'other',type:'ellipse'},{id:'edge',type:'arrow',endBinding:{elementId:'other'}}];
+  const result=convertWithFrames(source,input=>{
+    expect(input[0].children).toEqual(['node']);
+    expect(input[1].children).toEqual([]);
+    return input.map(e=>e.type==='frame'?{...e,x:42,y:42}:e.type==='arrow'?{...e,frameId:'f'}:e);
+  });
+  expect(result[0]).toMatchObject({x:0,y:0});
+  expect(result.at(-1)?.frameId).toBeNull();
+  expect(frame.children).toEqual(['node','pending']);
 });

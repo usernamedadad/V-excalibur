@@ -196,3 +196,32 @@ it.each([{ fontFamily: 'Arial' }, { fontFamily: -1 }, { strokeWidth: '8' }, { op
     expect(() => new NativeSceneDecoder().feed(JSON.stringify({ ...scene, elements: [{ ...card, ...style }] }), true)).toThrow('模型元素格式无效');
   },
 );
+it('normalizes caption fields consistently across fresh preview and final validation', () => {
+  const elements = [
+    {...card, strokeColor:'#112233', strokeColorLabel:'#ffffff'},
+    {...card, id:'other', x:400},
+    {type:'arrow', id:'link', x:0, y:0, connection:{start:{id:'box'}, end:{id:'other'}},
+      text:'Send', fontSize:14, strokeColorLabel:'#445566'},
+  ];
+  const wire = JSON.stringify({...scene, action:'create', elements});
+  const decoder = new NativeSceneDecoder(true, new Set(), true);
+  const records = [...wire].flatMap(c => decoder.feed(c)).concat(decoder.feed('', true));
+  const shapes = records.flatMap(r => r.type === 'upsert' ? r.elements : []);
+  expect(shapes.find(e => e.id === 'box')).toMatchObject({strokeColor:'#112233', label:{...card.label, strokeColor:'#ffffff'}});
+  expect(shapes.find(e => e.id === 'link')?.label).toMatchObject({text:'Send', fontSize:14, strokeColor:'#445566'});
+  expect(() => new NativeSceneDecoder(true).feed(wire, true)).toThrow();
+});
+
+it('keeps conflicting captions and unrelated fields invalid on fresh drawings', () => {
+  const arrow = {type:'arrow', id:'link', x:0, y:0, connection:{start:{id:'box'}, end:{id:'other'}}, text:'send'};
+  for (const invalid of [
+    {...card, strokeColorLabel:'#ffffff', label:{text:'test', strokeColor:'#000000'}},
+    {...card, label:undefined, strokeColorLabel:'#ffffff'},
+    {...card, strokeColorLabel:'#ffffff', unknownField:true},
+    {...arrow, label:{text:'receive'}},
+    {...arrow, points:[[0,0],[20,20]]},
+  ]) {
+    const wire = JSON.stringify({...scene, action:'create', elements:[invalid]});
+    expect(() => new NativeSceneDecoder(true, new Set(), true).feed(wire, true)).toThrow();
+  }
+});

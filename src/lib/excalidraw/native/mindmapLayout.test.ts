@@ -38,6 +38,13 @@ describe('native concept-tree composition', () => {
       { partial: true, state });
     expect(grown.some(e => e.id === 'review')).toBe(true);
   });
+  it('preserves authored positions if a branch has independent captions', () => {
+    const { scene, declarations } = sample();
+    scene.push({id:'note',type:'text',text:'Details',fontSize:16,x:350,y:80,width:60,height:20});
+    for (const partial of [true,false]) {
+      expect(layoutNativeMindmap(scene,declarations,'mind map',measure,{preserveComposition:true,partial})).toBe(scene);
+    }
+  });
   it('keeps a standalone annotation without reverting the streamed tree to raw coordinates', () => {
     const { scene, declarations } = sample();
     scene.push({ id: 'annotation', type: 'rectangle', x: 1100, y: 900, width: 200, height: 80 },

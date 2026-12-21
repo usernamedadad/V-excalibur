@@ -1,7 +1,15 @@
 import {expect,it} from 'vitest';
 import {selectLibraryCandidates} from './candidates';
 import {libraryCatalog} from './catalog';
-import { needsLibraryLookup, needsSubjectPlanning } from './subjectPlanning';
+import { needsDiagramLibrary, needsLibraryLookup, needsSubjectPlanning } from './subjectPlanning';
+
+it('opens symbol discovery on fresh diagrams without widening edit and illustration requests',()=>{
+  for (const prompt of ['画一个订票流程图','Travel mind map','Refund sequence diagram','State diagram','Illustrate a feedback loop','画个带图标的时间线']) {
+    expect(needsDiagramLibrary(prompt)).toBe(true);
+    expect(needsLibraryLookup(prompt)).toBe(false);
+  }
+  expect(needsDiagramLibrary('画一幅山水画')).toBe(false);
+});
 
 it('uses catalogue tools only when the drawing calls for reusable or platform assets', () => {
   for (const prompt of ['画一个海绵宝宝', '画一只正在捉 Bug 的企鹅', '画文件上传组件的三种状态', '把第一行改成绿色']) {

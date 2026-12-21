@@ -8,7 +8,7 @@ import { restoreRegionPorts } from './regionPorts';
 import { reconcileEndpoints } from "./endpoints";
 import { instantiateLibrary } from "../library/instantiate";
 import { placeLibraryCaptions } from "../library/captionPlacement";
-import { convertibleBindings } from './skeletonBindings';
+import { convertibleBindings, convertWithFrames } from './skeletonBindings';
 import { followBoundArrows } from './followBindings';
 import { routeNativeArrows, separateDraftBranches } from './localRouting';
 import { observeNativeConversion } from './observation';
@@ -52,7 +52,8 @@ export class NativeSceneConverter {
   private textFrameMeasurements = new Map<string, SceneElement | undefined>();
   private cardTextMeasurements = new Map<string, Pick<SceneElement, 'text' | 'width' | 'height'>>();
   private mindmapLayout: MindmapLayoutState = { branchSides: new Map() };
-  constructor(readonly design: NativeDesign, private readonly intentPrompt = '', private readonly drawingLineStyle?: NativeLineStyle) {}
+  constructor(readonly design: NativeDesign, private readonly intentPrompt = '', private readonly drawingLineStyle?: NativeLineStyle,
+    private readonly options: { preserveComposition?: boolean } = {}) {}
   async render(final = false): Promise<SceneElement[]> {
     const design=this.design.snapshot();
     if (final) design.assertComplete();
@@ -81,6 +82,7 @@ export class NativeSceneConverter {
     let changes = [...design.changes.values()].filter(element => design.ready(element));
     const linkedAssets = changes.some(e => e.type === 'library') && changes.filter(e => e.connection).length >= 2;
     const graph = changes.filter(e => e.connection).length >= 3;
+    const preserve = !design.base.size && this.options.preserveComposition;
     const refineCorridors = !design.base.size && refineDraftCorridors(this.intentPrompt || design.title, linkedAssets || graph);
     if (final && refineCorridors && !/固定位置|原位|坐标|fixed positions|coordinates/i.test(this.intentPrompt)) {
       await loadSkeletonFonts(changes.filter(e=>e.connection && e.label).map(e=>
@@ -176,7 +178,9 @@ export class NativeSceneConverter {
       { type: 'text', x: 0, y: 0, text: 'RAG', fontFamily: 7 }]);
     await loadSkeletonFonts([...source, ...changes.filter(change => change.connection).map(change =>
       change.label ? {...change, label: {...change.label, fontFamily: textFont(change.label)}} : change)], FONT_FAMILY);
-    let converted = convertToExcalidrawElements(convertibleBindings(source,!final) as ExcalidrawElementSkeleton[], { regenerateIds: false }) as unknown as SceneElement[];
+    const convertSource = () => convertWithFrames(convertibleBindings(source, !final), skeletons =>
+      convertToExcalidrawElements(skeletons as ExcalidrawElementSkeleton[], { regenerateIds: false }) as unknown as SceneElement[]);
+    let converted = convertSource();
     converted = this.restoreFreeTextBounds(converted,design,positioned);
     const fitTextFrames = (elements: SceneElement[]) => design.base.size ? elements : fitNativeTextFrames(elements, changes,
       candidate => restoreElements([candidate] as never, null, { repairBindings: true, refreshDimensions: true })[0] as unknown as SceneElement,
@@ -202,7 +206,7 @@ export class NativeSceneConverter {
       const arranged = layoutSubjectCards(unique, changes);
       if (!design.base.size) {
         const mindmap = layoutNativeMindmap(arranged, changes, this.intentPrompt || design.title, measureCardText,
-          { partial: !final, state: this.mindmapLayout });
+          { partial: !final, state: this.mindmapLayout, preserveComposition: this.options.preserveComposition });
         if (mindmap !== arranged) return mindmap;
       }
       if (design.base.size) return placeNewConnectedSubjects(arranged,changes,new Set(design.base.keys()),measureBounds);
@@ -213,7 +217,7 @@ export class NativeSceneConverter {
       const captions = !exact ? coordinateSubjectCaptions(content) : content;
       const composed = layoutCardContents(captions, changes, measureCardText, measureBounds,
         (text, line) => convertToExcalidrawElements([{type:'text',x:0,y:0,text:line,fontSize:Number(text.fontSize),
-          fontFamily:Number(text.fontFamily)}] as ExcalidrawElementSkeleton[])[0]?.width ?? Infinity);
+          fontFamily:Number(text.fontFamily)}] as ExcalidrawElementSkeleton[])[0]?.width ?? Infinity, preserve);
       const measured = fitNativeLayout(composed, changes, measureBounds);
       const fields = separateFieldTables(measured, changes, intent);
       const contained = !exact ? separateRegionSideCards(fields, changes, measureBounds) : fields;
@@ -253,7 +257,7 @@ export class NativeSceneConverter {
       corrected = true;
     });
     if (corrected) {
-      converted = convertToExcalidrawElements(convertibleBindings(source,!final) as ExcalidrawElementSkeleton[], { regenerateIds: false }) as unknown as SceneElement[];
+      converted = convertSource();
       converted = this.restoreFreeTextBounds(converted,design,positioned);
       converted = fitTextFrames(converted);
       if (libraryParts.length) converted=restoreElements(insertLibraryParts(converted,libraryParts) as never,null) as unknown as SceneElement[];
@@ -263,8 +267,10 @@ export class NativeSceneConverter {
     const baseline = design.base;
     // Only complete new sequence diagrams are coordinated; preserve manual edits.
     const sequence = !baseline.size
-      ? coordinateSequenceSpace(converted, `${this.intentPrompt}\n${design.title}`) : { elements: converted, messageIds: new Set<string>() };
-    converted = restoreMessageRows(fitLayout(sequence.elements),sequence.messageIds,changes);
+      ? coordinateSequenceSpace(converted, `${this.intentPrompt}\n${design.title}`, this.options.preserveComposition) : { elements: converted, messageIds: new Set<string>() };
+    // Measured geometry is already fitted. Only a sequence reflow introduces new bounds.
+    const fitted = preserve && sequence.elements === converted ? converted : fitLayout(sequence.elements);
+    converted = restoreMessageRows(fitted,sequence.messageIds,changes);
     // A text-only edit keeps the container intact unless official text fitting
     // requires a local size change; unrelated containers are never reflowed.
     converted.forEach(element => {
@@ -279,10 +285,14 @@ export class NativeSceneConverter {
       && design.base.has(change.id) && ["x", "y", "points"].some(field =>
         JSON.stringify(change[field as keyof typeof change]) !== JSON.stringify(design.base.get(change.id)?.[field])))
       .map(change => change.id));
-    const flexiblePorts = new Set(changes.filter(change => change.type === 'arrow' && (!change.connection?.channels?.length||refineCorridors)
+    // Explicit paths also draw annotations, loops and timelines. Keep their
+    // geometry after endpoint reconciliation. Route declarative links normally.
+    const flexiblePorts = new Set(changes.filter(change => change.type === 'arrow'
+      && !(preserve && !change.connection && change.points?.length)
+      && (!change.connection?.channels?.length || (refineCorridors && !preserve))
       && (!baseline.has(change.id) || redesignedArrows.has(change.id))).map(change => change.id));
     const routeIds = new Set([...flexiblePorts].filter(id => !sequence.messageIds.has(id)));
-    const constraints=new Map(changes.filter(change=>change.connection&&!refineCorridors)
+    const constraints=new Map(changes.filter(change=>change.connection&&(!refineCorridors || preserve))
       .map(change=>[change.id,change.connection!]));
     // Valid explicit faces may distribute along that face, but not silently
     // become a different side in a later obstacle-routing fallback.
@@ -328,7 +338,7 @@ export class NativeSceneConverter {
         ...(followsEndpoints ? { groupIds: [] } : {}) };
     });
     if (!baseline.size) output = fitTitleDecorations(output, changes);
-    if (final && refineCorridors && routeIds.size >= 3) output = alignGraphTitle(output, this.intentPrompt);
+    if (final && refineCorridors && !preserve && routeIds.size >= 3) output = alignGraphTitle(output, this.intentPrompt);
     const readableText = new Set(output.filter(element => !baseline.has(element.id)
       || design.changes.get(element.id)?.strokeColor !== undefined
       || design.changes.get(element.id)?.opacity !== undefined).map(element => element.id));

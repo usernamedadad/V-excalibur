@@ -17,3 +17,29 @@ export function expandSkeleton(value:unknown):unknown[] {
     strokeColor:label.strokeColor||element.strokeColor||'#1e1e1e',groupIds};
   return [{...symbol,groupIds,children:[...(Array.isArray(symbol.children)?symbol.children:[]),captionId]},caption];
 }
+
+export function expandFreshSkeleton(value: unknown) {
+  // Both preview records and final validation use the same normalization.
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return expandSkeleton(value);
+  }
+  const element = { ...value } as Record<string, unknown>;
+  if (element.type === 'frame' && !('children' in element)) element.children = [];
+  // Some generators put a bound caption on the connector itself. Do not
+  // guess between competing labels or move the connector's own stroke.
+  if (element.type === 'arrow' && element.connection && !('label' in element)
+    && typeof element.text === 'string' && element.text.trim()) {
+    const label: Record<string, unknown> = {};
+    for (const key of ['text', 'fontSize', 'fontFamily', 'textAlign', 'verticalAlign']) {
+      if (key in element) { label[key] = element[key]; delete element[key]; }
+    }
+    element.label = label;
+  }
+  if (typeof element.strokeColorLabel === 'string' && element.label &&
+    typeof element.label === 'object' && !Array.isArray(element.label) &&
+    (!('strokeColor' in element.label) || element.label.strokeColor === element.strokeColorLabel)) {
+    element.label = { ...element.label, strokeColor: element.strokeColorLabel };
+    delete element.strokeColorLabel;
+  }
+  return expandSkeleton(element);
+}

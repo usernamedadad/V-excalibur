@@ -135,13 +135,13 @@ export class NativeDesign {
     }
   }
   /** Check resolvable references before streaming them into the browser. */
-  assertRenderable() {
+  assertRenderable(defer?: (element: NativeSkeleton) => boolean) {
     // Later edit records may repair an endpoint's rotation/type or its owned
     // content. The immutable base is not the final reference target. Scope and
     // material permissions remain enforced on accept; final references below
     // are always checked before a scene can be committed.
     if (this.base.size) return;
-    this.changes.forEach(element => { if (this.ready(element)) this.validateReferences(element); });
+    this.changes.forEach(element => { if (this.ready(element) && !defer?.(element)) this.validateReferences(element); });
   }
   assertComplete() {
     if (!this.finished) throw new Error("模型没有完成场景");

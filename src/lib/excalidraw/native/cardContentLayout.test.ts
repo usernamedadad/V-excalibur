@@ -171,3 +171,16 @@ it('does not coerce text-only or differently sized cards to match a related illu
     expect(layoutCardContents(raw,d,measureText,bounds)).toEqual(layoutCardContents(raw,unrelated,measureText,bounds));
   }
 });
+
+it('preserves room for labels and artwork in compact new diagrams without changing legacy layout', () => {
+  const raw = card('a', 'Details', 180);
+  const d = expandSkeleton({ ...raw, height:80, cardContent:{
+    title:'Support', body:'Details', layout:'icon-left', artwork:raw.cardContent.artwork,
+  }}) as NativeSkeleton[];
+  const original = layoutCardContents(scene(d), d, measureText, bounds);
+  const compact = layoutCardContents(scene(d), d, measureText, bounds, undefined, true);
+  expect(compact.find(e=>e.id==='a')?.height).toBe(80);
+  expect(Number(original.find(e=>e.id==='a')?.height)).toBeGreaterThan(80);
+  expect(compact.find(e=>e.text==='Support')?.width).toBeGreaterThan(100);
+  expect(compact.map(e=>e.id)).toEqual(original.map(e=>e.id));
+});

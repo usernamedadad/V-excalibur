@@ -1,3 +1,4 @@
+import { architectureBrief, architectureHint } from './architectureBrief';
 import { analyzeIntentRules } from "@/lib/diagram/planning/intentRules";
 import type {DiagramKind} from '@/lib/diagram/ir/types';
 import {materialScopeText} from '@/lib/excalidraw/library/materialScopeText';
@@ -16,8 +17,8 @@ export const peerCardGuidance = `For genuinely comparable cards in a group, use 
 
 const guidance = {
   architecture: `Architecture or network: first decide the viewpoint, intended reader, system boundary and abstraction level. A business capability map, application structure, deployment topology and runtime interaction answer different questions. Show the requested viewpoint; do not mix business responsibilities with machines as interchangeable peers. Identify the main system, its external actors, internal components and real ownership boundaries before choosing pictures. Containment and peer grouping express structure; calls, events and data access are distinct relations. A component/dataflow pipeline is also a valid architecture view when it matches the user's purpose. Choose layered, topology, pipeline or mixed composition from the request; none is the mandatory appearance of an architecture diagram. Place shared gateways and support near the components they serve, separate the main structure from secondary dependencies, and align comparable peers. Use cards, standalone subjects or mixed notation as helpful; do not automatically add uniform cards or an enclosing scope to every component. Preserve explicitly requested links; never invent a serial call chain between peers. Use a scope endpoint only when the relation really belongs to that scope. Do not add infrastructure just to fill space.`,
-  process: `Process or data flow: keep the essential step order and handoffs connected, including requested decisions, loops and cross-phase transfers. Separate parallel streams visually and join them only where a real output is reused. Do not reduce a real process to disconnected cards.`,
-  sequence: `Sequence: place participants on distinct lifelines and order messages by time. Keep each requested sender, receiver and acknowledgement clear; states and notes are annotations, not extra messages. Avoid crossing message paths by aligning the event rows. Order participants by first interaction, keep frequent pairs adjacent, put one short verb phrase above each message, use dashed returns and quiet lifelines. Highlight the initiating exchange. Use compact phase strips only for real changes of state.`,
+  process: `Process or data flow: keep steps and handoffs connected. Label decisions by the condition that determines each outcome. Preserve meaningful loops and parallel paths, joining only where the flow actually reunites.`,
+  sequence: `Sequence: give each participant a lifeline. Order messages by time with clear senders, receivers and distinct returns. Show where conditions change the outcome. Keep states and notes separate from messages.`,
   hierarchy: `Hierarchy or mind map: show true parent-child branches. Siblings share a level or branch and do not become a chronological chain. Keep labels close to their own branch and leave space between neighboring subtrees.`,
   stages: `Journey or roadmap: arrange stages in time order. Put actions, touchpoints, feelings, opportunities or milestone details within their own stage; do not draw an arrow for every cell. Use connectors only for a requested transition or dependency.`,
   relations: `ER or class diagram: keep entities or classes as readable blocks. Draw only meaningful named relationships, inheritance or cardinality requested or essential to the subject. Leave a corridor between blocks so the relations and their labels remain readable.`,
@@ -42,25 +43,34 @@ export function nativeCompositionGuidance(prompt: string, mode: Mode): string {
 }
 
 export function compositionAdvice(prompt: string, mode: Mode) {
-  const free = (guidance = '') => ({freeform: true, guidance});
-  const structured = (guidance: string) => ({freeform: false, guidance});
+  const free = (guidance = '', hint = guidance) => ({freeform: true, guidance, hint});
+  const structured = (guidance: string, hint = guidance) => ({freeform: false, guidance, hint});
   if (mode !== "generate") return structured("");
   prompt=materialScopeText(prompt);
   const intent = analyzeIntentRules(prompt);
-  if (/(?:数字逻辑|逻辑电路|逻辑门|半加器|全加器|logic gates?|half adder|full adder)/i.test(prompt)) {
-    return structured(`${common}\nDigital logic: trace every named signal to its own gate pins. Separate inputs stay electrically isolated. When a signal fans out, fork only its own wire. A crossing between distinct signals has no junction dot, and two distinct input pins must not share an endpoint. Place wire ends on the visible pin tips. Use wires without arrowheads.`);
-  }
   const journey = /(?:用户旅程|旅程图|journey\s*map)/i.test(prompt);
   const gantt=/(?:甘特图|gantt)/i.test(prompt);
   if (/wireframes?|界面原型|线框图/i.test(prompt)) return free('Draw the actual screens with consistent navigation.');
   if (/(?:信息图|图解海报|\binfographics?\b)/i.test(prompt)) return free();
+  // The subject of a comparison may itself be a system or a process.
+  // Only use a diagram convention when the user requests that reading.
+  if (!intent.userSelectedKind && !journey && !gantt && /对比|比较|\b(?:compare|comparison|versus|vs)\b/i.test(prompt)) {
+    return free('Before drawing, identify what the reader is comparing. Make corresponding details easy to find.');
+  }
+  if (/(?:数字逻辑|逻辑电路|逻辑门|半加器|全加器|logic gates?|half adder|full adder)/i.test(prompt)) {
+    const logic = `Digital logic: trace every named signal to its own gate pins. Separate inputs stay electrically isolated. When a signal fans out, fork only its own wire. A crossing between distinct signals has no junction dot, and two distinct input pins must not share an endpoint. Place wire ends on the visible pin tips. Use wires without arrowheads.`;
+    return structured(`${common}\n${logic}`, logic);
+  }
   if(!intent.userSelectedKind&&!gantt&&/(?:界面|组件|终端|文件夹|文件结构|\bUI\b|terminal)/i.test(prompt))return free();
   const family = gantt?'gantt':journey ? "stages" : !intent.userSelectedKind && intent.confidence < 0.8 ? undefined:familyByKind[intent.kind];
   const peerCards = family === 'architecture' || family === 'network' ||
     /\barchitecture\s+overview\b|\u67b6\u6784(?:\u6982\u89c8|\u603b\u89c8)/i.test(prompt);
-  if (!family && !peerCards) return free('Before drawing, consider what the reader should see first.');
+  if (!family && !peerCards) {
+    const overview = architectureBrief(prompt);
+    return overview ? structured(overview) : free('Before drawing, consider what the reader should see first.', '');
+  }
   const modules = family ? [common, guidance[family]] : [common];
   if (family && ['architecture','network','process','state'].includes(family)) modules.push(readingOrder);
   if (peerCards) modules.push(peerCardGuidance);
-  return structured(modules.join('\n'));
+  return structured(modules.join('\n'), family && family !== 'architecture' ? guidance[family] : architectureHint);
 }

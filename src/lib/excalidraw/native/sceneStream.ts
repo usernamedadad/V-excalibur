@@ -2,7 +2,7 @@ import { z } from "zod";
 import { recordSchema, skeletonSchema, type NativeRecord } from "./protocol";
 import { partialJsonString } from "./notePreview";
 import { normalizeSkeleton } from "./normalizeSkeleton";
-import { expandSkeleton } from './expandSkeleton';
+import { expandFreshSkeleton, expandSkeleton } from './expandSkeleton';
 import { invalidConnection } from './connectionFormat';
 
 const sceneSchema = z.object({
@@ -40,7 +40,10 @@ export class NativeSceneDecoder {
   get title(){return this.parsedTitle;}
   private pendingDraftRemovals = new Set<string>();
   private acceptedRecords: NativeRecord[] = [];
-  constructor(private requireAction = false,private replaceableDraftIds:ReadonlySet<string>=new Set()) {}
+  constructor(private requireAction = false,private replaceableDraftIds:ReadonlySet<string>=new Set(),
+    private readonly freshDrawing = false) {}
+
+  private expand = (value: unknown) => this.freshDrawing ? expandFreshSkeleton(value) : expandSkeleton(value);
 
   /** After a failed feed, retain complete validated records from that chunk.
    * The invalid element itself never enters the recoverable draft. */
@@ -92,7 +95,7 @@ export class NativeSceneDecoder {
       if(this.fenced&&!this.fenceClosed)throw new Error('场景代码块未完整结束');
       let value: unknown;
       try { value = JSON.parse(this.buffer.slice(this.jsonStart,this.jsonEnd)); } catch { throw new Error("模型场景 JSON 无效"); }
-      if(value&&typeof value==='object'&&'elements' in value&&Array.isArray(value.elements))value={...value,elements:value.elements.flatMap(expandSkeleton)};
+      if(value&&typeof value==='object'&&'elements' in value&&Array.isArray(value.elements))value={...value,elements:value.elements.flatMap(this.expand)};
       const result = sceneSchema.safeParse(value);
       if (!result.success) throw new Error(`模型场景格式无效：${result.error.issues[0]?.message}`);
       if (this.requireAction && !result.data.action) throw new Error("模型未声明生成或修改操作，原图已保留");
@@ -175,7 +178,7 @@ export class NativeSceneDecoder {
     } else if (this.phase === "element") {
       const id=value && typeof value==='object' && 'id' in value ? String(value.id).slice(0,80) : '?';
       let expanded: unknown[];
-      try { expanded=expandSkeleton(value); }
+      try { expanded=this.expand(value); }
       catch (error) { throw new Error(`模型元素格式无效（${id}）：${error instanceof Error ? error.message : '图元展开失败'}`); }
       const parsed = z.array(skeletonSchema).safeParse(expanded);
       if (!parsed.success) {

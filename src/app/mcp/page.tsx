@@ -80,11 +80,11 @@ export default function McpPage(){
     <section className="mcp-examples" id="examples">
       <h2>{en?'Open a drawing in the workbench':'在工作台打开原稿'}</h2>
       <div>{[
-        ['mcp-optim','optim',en?'Algorithm selection':'优化算法选择指南'],
-        ['mcp-power','power',en?'Mobile wireframes':'移动端产品原型'],
-        ['plugin-map','omni',en?'Local plugins':'桌面插件架构'],
-      ].map(([id,file,title])=><button key={id} disabled={!!opening} onClick={()=>void open(id)}>
-        <Image unoptimized src={'/readme/mcp-'+file+'.png'} width={560} height={270} alt=""/>
+        ['agent-thumbnails',en?'AWS thumbnail pipeline':'AWS 缩略图处理'],
+        ['agent-reading',en?'Mobile reading list':'移动端书单'],
+        ['agent-eclipse',en?'How a solar eclipse happens':'日食原理'],
+      ].map(([id,title])=><button key={id} disabled={!!opening} onClick={()=>void open(id)}>
+        <Image unoptimized src={'/gallery/studio/'+id+'.png'} width={560} height={270} alt=""/>
         <span>{title}<Pencil size={14}/></span></button>)}</div>
     </section>
     <section className="mcp-setup" id="install">

@@ -16,7 +16,7 @@
   <a href="docs/README.md">Docs</a>
 </p>
 
-![V-Excalibur](public/readme/cover.png)
+[![AWS production deployment architecture](public/gallery/studio/cloud-delivery.png)](https://v-excalibur.top/templates?preview=cloud-delivery)
 
 ## What you can do
 
@@ -52,24 +52,20 @@ Follow a receipt from upload to recognition. Watch the fallback service change c
 ## Examples
 
 <table width="100%">
-<tr><th width="50%">Receipt OCR architecture</th><th align="center" width="50%">Product launch mind map</th></tr>
-<tr><td align="center"><img src="public/showcase/receipt-architecture.png" alt="Receipt OCR architecture" width="480"/></td><td align="center" valign="middle" width="50%"><a href="public/gallery/release-mindmap.png"><img alt="Product launch mind map" src="public/readme/preview-release-mindmap.png" width="480"/></a></td></tr>
-<tr><td align="center"><a href="public/showcase/receipt-architecture.excalidraw">Editable file</a></td><td align="center" width="50%"><a href="public/gallery/release-mindmap.excalidraw">Editable file</a></td></tr>
-<tr><th align="center" width="50%">Azure AKS microservices</th><th align="center" width="50%">Air-quality monitoring platform</th></tr>
-<tr><td align="center" valign="middle" width="50%"><a href="public/gallery/azure-aks.png"><img alt="Azure AKS microservices" src="public/readme/preview-azure-aks.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/air-quality-platform.png"><img alt="Air-quality monitoring platform" src="public/readme/preview-air-quality-platform.png" width="480"/></a></td></tr>
-<tr><td align="center" width="50%"><a href="public/gallery/azure-aks.excalidraw">Editable file</a></td><td align="center" width="50%"><a href="public/gallery/air-quality-platform.excalidraw">Editable file</a></td></tr>
-<tr><th align="center" width="50%">SpongeBob · Creative drawing</th><th align="center" width="50%">Web shop on Kubernetes</th></tr>
-<tr><td align="center" valign="middle" width="50%"><a href="public/templates/cases/sponge-character.png"><img alt="SpongeBob · Creative drawing" src="public/readme/preview-sponge-character.png" width="480"/></a></td><td align="center" valign="middle" width="50%"><a href="public/gallery/kubernetes-shop.svg"><img alt="Web shop on Kubernetes" src="public/readme/preview-kubernetes-shop.svg" width="480"/></a></td></tr>
-<tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png">Full image</a></td><td align="center" width="50%"><a href="public/gallery/kubernetes-shop.svg">Animated SVG</a> · <a href="public/gallery/kubernetes-shop.excalidraw">Editable file</a></td></tr>
+<tr><td align="center" width="50%"><a href="public/gallery/studio/redis-cluster.png"><img src="public/gallery/studio/redis-cluster.png" alt="Redis Cluster on Kubernetes" width="100%"/></a><br/><a href="public/gallery/studio/redis-cluster.excalidraw">Redis Cluster on Kubernetes</a></td><td align="center" width="50%"><a href="public/gallery/studio/meal-map.png"><img src="public/gallery/studio/meal-map.png" alt="Meal planning mind map" width="100%"/></a><br/><a href="public/gallery/studio/meal-map.excalidraw">Meal planning mind map</a></td></tr>
+<tr><td align="center" width="50%"><a href="public/gallery/studio/checkout.png"><img src="public/gallery/studio/checkout.png" alt="Checkout wireframes" width="100%"/></a><br/><a href="public/gallery/studio/checkout.excalidraw">Checkout wireframes</a></td><td align="center" width="50%"><a href="public/gallery/studio/lightbulb-laser.png"><img src="public/gallery/studio/lightbulb-laser.png" alt="Light bulbs vs. lasers" width="100%"/></a><br/><a href="public/gallery/studio/lightbulb-laser.excalidraw">Light bulbs vs. lasers</a></td></tr>
+<tr><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png"><img src="public/readme/preview-sponge-character.png" alt="SpongeBob · Freehand drawing" width="100%"/></a><br/><a href="public/templates/cases/sponge-character.png">SpongeBob · Freehand drawing</a></td><td align="center" width="50%"><a href="public/gallery/studio/binary-search.png"><img src="public/gallery/studio/binary-search.png" alt="Binary search in three steps" width="100%"/></a><br/><a href="public/gallery/studio/binary-search.excalidraw">Binary search in three steps</a></td></tr>
 </table>
+
+**Animations**　[Kubernetes traffic flow](public/gallery/studio/kubernetes-shop.svg) · [Editable file](public/gallery/studio/kubernetes-shop.excalidraw) · [DDoS object animation](public/gallery/studio/ddos-objects.svg)
 
 ### Handwritten document layout
 
 Lay out Markdown text, code, and tables as editable handwritten notes.
 
-![Handwritten document layout: Python classes and objects](public/readme/document-notes.png)
+<img src="public/readme/cache.png" alt="Cache-aside notes in Chinese" width="480"/>
 
-[Source Markdown](public/readme/document-notes.md) · [Editable file](public/readme/document-notes.excalidraw)
+[Source Markdown](public/readme/cache.md) · [Editable file](public/readme/cache.excalidraw)
 
 ## Editing, presenting and saving
 
@@ -92,7 +88,7 @@ The Model Context Protocol (MCP) gives your coding agent access to V-Excalibur. 
 2. Draw a box named **Manual review** next to the failed validation branch.
 3. Tell the agent, “Start at the Manual review box I just added and connect it to a new Notify uploader step.” The new step appears on the same canvas.
 
-This works for wireframes and illustrations too. Change “Pay now” to “Reserve” on a checkout screen. Once the canvas saves, ask the agent to match the heading to your new button and add a note that no payment is due today.
+In the reading list below, we changed the third title from *Dune* to *Project Hail Mary*. Once the canvas saved, we asked the agent to “update the author of the book I renamed and turn the new title purple.” It read the new title from the canvas, changed the author to Andy Weir and left the other two books alone.
 
 Download the `.excalidraw` file before closing the live session.
 
@@ -105,10 +101,9 @@ Download the `.excalidraw` file before closing the live session.
 | “Sketch the upload form in its empty, uploading, and failed states.” | A wireframe built from editable shapes and text. |
 
 <table width="100%">
-<tr><th width="60%">Algorithm selection guide</th><th width="40%">Mobile wireframes</th></tr>
-<tr><td><img src="public/readme/mcp-optim.png" width="100%" alt="Algorithm selection guide"/></td><td><img src="public/readme/mcp-power.png" width="100%" alt="Mobile wireframes"/></td></tr>
-<tr><th colspan="2">Omni · Inside a local plugin call</th></tr>
-<tr><td colspan="2"><img src="public/readme/mcp-omni.png" width="100%" alt="Omni · Inside a local plugin call"/></td></tr>
+<tr><td width="64%" align="center"><a href="public/gallery/studio/agent-thumbnails.png"><img src="public/gallery/studio/agent-thumbnails.png" alt="AWS thumbnail pipeline" width="100%"/></a><br/><a href="public/gallery/studio/agent-thumbnails.excalidraw">AWS thumbnail pipeline</a></td>
+<td rowspan="2" width="36%" align="center"><a href="public/gallery/studio/agent-reading.png"><img src="public/gallery/studio/agent-reading.png" alt="Reading list · After a shared edit" width="100%"/></a><br/><a href="public/gallery/studio/agent-reading.excalidraw">Reading list · After a shared edit</a></td></tr>
+<tr><td align="center"><a href="public/gallery/studio/agent-eclipse.png"><img src="public/gallery/studio/agent-eclipse.png" alt="How a solar eclipse happens" width="100%"/></a><br/><a href="public/gallery/studio/agent-eclipse.excalidraw">How a solar eclipse happens</a></td></tr>
 </table>
 
 ### Connect your agent
@@ -117,7 +112,7 @@ With Node.js 22 or 24 and npm installed, send this to an agent that can edit pro
 
 ```text
 Set up V-Excalibur MCP for this project only. Preserve my existing MCP servers.
-Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.4.tgz
+Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.5.tgz
 If project settings are unavailable, ask before changing global settings.
 Verify the drawing tools are available and open a live canvas. Tell me if I need to reconnect.
 ```

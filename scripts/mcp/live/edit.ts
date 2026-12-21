@@ -1,3 +1,4 @@
+import {prepareArtwork} from '../prepareArtwork';
 import {randomInt} from 'node:crypto';
 import {z} from 'zod';
 import type {SceneElement} from '../../../src/lib/excalidraw/native/design';
@@ -17,8 +18,8 @@ const patch=z.object({id,text:z.string().trim().min(1).max(16000).optional(),
   points:z.array(z.array(number).length(2)).min(2).max(16000).optional()
 }).strict().refine(p=>Object.keys(p).length>1);
 export const operations={
-  changes:z.array(patch).max(500).optional().describe('Existing IDs. dx/dy translate, from/to reconnect an arrow to shape IDs. Change text by its text ID.'),
-  add:z.array(z.record(z.string(),z.unknown())).max(500).optional().describe('New scene_create elements at absolute x,y with fresh id,type. Shapes need width,height. Text needs text. Line/arrow points relative to x,y. Bound arrow: {id,type:"arrow",from,to}.'),
+  changes:z.array(patch).max(500).optional().describe('Copy full live IDs verbatim from canvas_read, including prefixes. dx/dy translate, from/to reconnect an arrow to shape IDs. Change text by its text ID.'),
+  add:z.array(z.record(z.string(),z.unknown())).max(500).optional().describe('New scene_create elements (including library by name) at absolute x,y with fresh id,type. Shapes need width,height. Text needs text. Line/arrow points relative to x,y. Bound arrow: {id,type:"arrow",from,to}.'),
   remove:z.array(id).max(500).optional().describe('IDs to delete with bound labels and incident arrows.'),
   background:z.string().regex(/^#[0-9a-f]{6}$/i).optional()
 };
@@ -104,7 +105,8 @@ export async function editScene(base:Document,batch:Batch,render:LiveRenderer){
     }
   }
   if(shapes.length){
-    const out=await render([],[],shapes).catch(liveErrorMessage);
+    const additions=prepareArtwork('',shapes);
+    const out=await render([],[],additions.shapes).catch(liveErrorMessage);
     if(!out.length)reject('No new shapes were rendered.');
     for(const e of out){
       if(original.has(e.id)||active.has(e.id)||routes.has(e.id))reject('Generated ID collision.');

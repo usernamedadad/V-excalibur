@@ -8,9 +8,9 @@
 
 ### 从旧版升级
 
-将现有 MCP 启动命令中的安装包地址换成本页的 1.4.4 地址，保留其他参数和环境变量，重新连接客户端并刷新工具列表。使用本地安装目录时，先在原目录更新安装包。升级前请先下载实时画布原稿。
+将现有 MCP 启动命令中的安装包地址换成本页的 1.4.5 地址，保留其他参数和环境变量，重新连接客户端并刷新工具列表。使用本地安装目录时，先在原目录更新安装包。升级前请先下载实时画布原稿。
 
-1.4.4 支持在实时画布上逐步显示关系图、原型和插画。开始编辑时，动画会立即结束。Agent 可以读取你保存的修改，在同一张图上接着画。旧脚本的兼容设置见下文。
+1.4.5 可以按名称匹配内置素材，并与网页端共用新图的标签、连线和区域框处理。实时画布逐步显示关系图、原型和插画。开始编辑时，动画会立即结束。Agent 可以读取你保存的修改，在同一张图上接着画。旧脚本的兼容设置见下文。
 
 ## 在同一张画布上接着画
 
@@ -23,10 +23,10 @@ Agent 负责读取获准访问的代码。MCP 服务负责绘图，不需要单�
 
 ## 手动安装独立包
 
-下载 [MCP 1.4.4](https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.4.tgz)，在下载目录运行以下命令。需要 Node.js 22 或 24 和 npm。
+下载 [MCP 1.4.5](https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.5.tgz)，在下载目录运行以下命令。需要 Node.js 22 或 24 和 npm。
 
 ```sh
-npm install -g ./v-excalibur-mcp-1.4.4.tgz
+npm install -g ./v-excalibur-mcp-1.4.5.tgz
 ```
 
 在 MCP 客户端中选择 stdio，命令填 `v-excalibur-mcp`。Windows 默认用 Edge，其他系统可设置 `CHROME_CHANNEL=chrome` 使用已安装的 Chrome。需要写文件时，把 `MCP_EXPORT_DIR` 设为现有目录的绝对路径。首次安装需要获取 playwright-core。绘制和导出在本机完成。
@@ -61,7 +61,7 @@ npm install -g ./v-excalibur-mcp-1.4.4.tgz
 
 ## 自由绘图
 
-画界面线框图、教学示意图或插画时，让 Agent 调用 `scene_create`。它接受带坐标的原生图形，可用 `scene_search` 查找素材。单独调用即可得到 PNG、质量检查和可保存为 .excalidraw 的 scene。
+画界面线框图、教学示意图或插画时，让 Agent 调用 `scene_create`。它接受带坐标的原生图形，素材可直接传 `type: "library"`、`name`、位置和尺寸。名称唯一匹配时使用内置素材，无法确定时保留带文字的可编辑框。需要指定某个图标时，可用 `scene_search` 查找 `libraryItemId`。单独调用即可得到 PNG、质量检查和可保存为 .excalidraw 的 scene。
 
 **实时画布**支持同样的自由绘图。用 `canvas_start` 返回的 `sessionId` 和 `revision` 分别填写 `scene_create` 的 `sessionId` 和 `baseRevision`，一次提交完整图稿。新内容会出现在已有内容下方，返回的 PNG 仅预览本次新增部分。把新的 `revision` 传给 `diagram_export` 可导出整张画布的 PNG 或 Excalidraw 原稿。
 
@@ -73,7 +73,7 @@ npm install -g ./v-excalibur-mcp-1.4.4.tgz
 
 关系图统一用 `diagram_create`。传入 `sessionId` 和 `baseRevision` 会画到实时画布，省略两者则生成离线图。从已有框接出一个新框时，只需调用一次 `canvas_edit`，传入 `sessionId` 和 `extend: {anchorLabel, newLabel}`。动画在浏览器内播放，点击、滚轮或键盘操作会立即结束动画。
 
-1.4.4 默认提供 12 个工具。离线原稿用 `scene_review` 审阅，传入明确接受的分组 ID（`accept`）才会返回合并后的原稿。使用旧脚本时，设置 `MCP_LEGACY_TOOLS=1` 并重连即可恢复 `diagram_from_paths`、`diagram_view`、`canvas_add`、`canvas_extend` 和 `scene_apply`。
+1.4.5 默认提供 12 个工具。离线原稿用 `scene_review` 审阅，传入明确接受的分组 ID（`accept`）才会返回合并后的原稿。使用旧脚本时，设置 `MCP_LEGACY_TOOLS=1` 并重连即可恢复 `diagram_from_paths`、`diagram_view`、`canvas_add`、`canvas_extend` 和 `scene_apply`。
 
 ## 让主体本身表达含义
 
@@ -128,8 +128,8 @@ Remove the channel override for Edge on Windows. For clients without `cwd`, use 
 
 ## Agent-assisted installation from a checkout
 
-1. Check for Node.js 22 or 24 and npm. From the intended source checkout, run npm run mcp:pack to make output/mcp/v-excalibur-mcp-1.4.4.tgz; use that file, not an older website download.
-2. Install with npm install --ignore-scripts --prefix <user-owned-install-directory> ./output/mcp/v-excalibur-mcp-1.4.4.tgz. Use a dedicated folder. Resolve the installed node_modules/v-excalibur-mcp/scripts/mcp/server.mjs and node executable to absolute paths.
+1. Check for Node.js 22 or 24 and npm. From the intended source checkout, run npm run mcp:pack to make output/mcp/v-excalibur-mcp-1.4.5.tgz; use that file, not an older website download.
+2. Install with npm install --ignore-scripts --prefix <user-owned-install-directory> ./output/mcp/v-excalibur-mcp-1.4.5.tgz. Use a dedicated folder. Resolve the installed node_modules/v-excalibur-mcp/scripts/mcp/server.mjs and node executable to absolute paths.
 3. Register a local stdio server named v-excalibur using the node executable and installed script as its sole argument. Keep other configuration unchanged. On Windows the renderer uses Edge by default; the optional CHROME_CHANNEL setting can point to Chrome. Set MCP_EXPORT_DIR only when file exports are needed.
 4. Reconnect, call canvas_start and open the returned local URL in a full browser tab or the client’s built-in browser. Call diagram_create with sessionId and baseRevision to publish App → API → DB. Only report success once the editable graph appears.
 

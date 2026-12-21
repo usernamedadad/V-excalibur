@@ -8,7 +8,7 @@ import AppShell from '@/components/AppShell';
 import { useLanguage } from '@/components/LanguageProvider';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import SearchField from '@/components/ui/SearchField';
-import { workbenchTemplates, templateGroups, type DrawingTemplate } from '@/components/workbench/templates';
+import { drawingTemplates, workbenchTemplates, templateGroups, type DrawingTemplate } from '@/components/workbench/templates';
 import { useTemplateProject } from '@/components/workbench/useTemplateProject';
 import './templates.css';
 import ExampleMedia from '@/components/ExampleMedia';
@@ -24,7 +24,7 @@ export default function TemplatesPage() {
   const { opening, open } = useTemplateProject(en);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('preview');
-    setSelected(workbenchTemplates.find(item => item.id === id));
+    setSelected(drawingTemplates.find(item => !item.archived && !item.mcpOnly && item.id === id));
   }, []);
   const editButton = (item: DrawingTemplate) => item.nativeFile && (
     <button type="button" className="workbench-button is-primary" disabled={!!opening} onClick={() => open(item.id)}>

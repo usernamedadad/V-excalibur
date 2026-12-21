@@ -37,3 +37,38 @@ export function convertibleBindings(source:Record<string,unknown>[],deferMissing
     return value;
   }) as SceneElement[];
 }
+
+/** Adapt native saved frames and partial measurement passes to the SDK's skeleton API. */
+export function convertWithFrames(source: SceneElement[], convert: (input: SceneElement[]) => SceneElement[]) {
+  if (!source.some(e => e.type === 'frame')) return convert(source);
+  const originals = new Map(source.map(e => [e.id, e]));
+  const members = new Set<string>();
+  const result = convert(source.map(e => {
+    if (e.type !== 'frame') return e;
+    // Saved frames may only have inverse frameId links. Routed arrows
+    // are absent during measurement and join the second conversion.
+    const children = Array.isArray(e.children) ? e.children.filter(id => originals.has(id)) : [];
+    children.forEach(id => members.add(id));
+    return { ...e, children };
+  }));
+  const byId = new Map(result.map(e => [e.id, e]));
+  for (const e of result) {
+    const original = originals.get(e.id);
+    if (!original) continue;
+    if (e.type === 'frame') {
+      // Zero is a valid authored origin, but triggers SDK auto-fit.
+      if (original.x === 0) e.x = 0;
+      if (original.y === 0) e.y = 0;
+    }
+    // The SDK also assigns bound arrows to a child's frame. An external
+    // connection would then be clipped at the boundary.
+    if (e.type === 'arrow' && e.frameId && !members.has(e.id)) {
+      const outside = [e.startBinding, e.endBinding].some(binding => {
+        const id = (binding as { elementId?: string } | undefined)?.elementId;
+        return id && byId.get(id)?.frameId !== e.frameId;
+      });
+      if (outside || original.frameId === null) e.frameId = original.frameId ?? null;
+    }
+  }
+  return result;
+}

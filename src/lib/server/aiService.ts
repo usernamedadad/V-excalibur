@@ -80,7 +80,7 @@ async function callLLM(
   // BYOK thinking uses the endpoint's output limit, not our prompt-size estimate.
   // Anthropic requires max_tokens; hosted experience still has its own allowance.
   if (options.useProviderOutputLimit && (experienceFreeModelId() || !experience
-    && (!options.reasoningEffort || options.reasoningEffort === 'default' || options.reasoningEffort === 'on'))) payload.max_tokens = config.maxTokens;
+    && options.reasoningEffort !== 'none')) payload.max_tokens = config.maxTokens;
   const timeout = options.timeout || 60_000;
   const attempts = options.transportAttempts ?? MAX_RETRIES;
   const outputLimitState = { retried: false };
@@ -174,7 +174,7 @@ export async function callLLMStream(
       providerParameters: reasoningOptions(config, options.reasoningEffort),
     };
     if (options.useProviderOutputLimit && (experienceFreeModelId() || !experience
-      && (!options.reasoningEffort || options.reasoningEffort === 'default' || options.reasoningEffort === 'on'))) payload.max_tokens = config.maxTokens;
+      && options.reasoningEffort !== 'none')) payload.max_tokens = config.maxTokens;
     const { response, parameters } = await sendWithThinkingCompatibility(config, {
       effort: options.reasoningEffort, initial: payload.providerParameters ?? {}, signal: lifetime.signal,
       maxTokens: payload.max_tokens ?? config.maxTokens, stream: true,

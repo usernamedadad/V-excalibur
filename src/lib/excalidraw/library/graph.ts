@@ -27,6 +27,15 @@ export const graphSchema = z.object({
 }).strict();
 export type Graph = z.infer<typeof graphSchema>;
 
+// Only a unique match or an explicitly scoped product may supply a product mark.
+export function exactArtwork(label: string, pool: ReturnType<typeof libraryDesignCatalog>, context: string) {
+  const term = normalizeLibraryName(label);
+  if (!term) return;
+  const matches = pool.filter(item => productCandidateInScope(item,context) !== false &&
+    [item.name,...item.aliases ?? []].some(name => normalizeLibraryName(name) === term));
+  return matches.length === 1 ? matches[0] : exactEcosystemMaterial(label, pool, context);
+}
+
 export function resolveSubjects(graph: Graph, personal: readonly string[] = []) {
   const pool = libraryDesignCatalog().filter(item => !builtinDefinition(item.libraryItemId)?.template);
   const resolveRole = neutralResolver(pool);
@@ -43,13 +52,10 @@ export function resolveSubjects(graph: Graph, personal: readonly string[] = []) 
         throw Error('Unknown asset ' + node.asset);
       return node;
     }
-    const term = normalizeLibraryName(node.role ?? node.label);
     const neutral = resolveRole(node.role ?? node.label,true);
     if (neutral) return {...node,asset:neutral};
     if (node.role) throw Error('Unknown or ambiguous symbol role for '+node.id+': '+node.role+'. Use scene_search or omit role.');
-    const matches = pool.filter(item => productCandidateInScope(item,context) !== false &&
-      [item.name,...item.aliases ?? []].some(name => normalizeLibraryName(name) === term));
-    const match = matches.length === 1 ? matches[0] : exactEcosystemMaterial(node.label, pool, context);
+    const match = exactArtwork(node.label, pool, context);
     return { ...node, asset: match?.libraryItemId ?? resolveRole(node.label,false) ?? (node.detail ? detailRole(node.detail,pool) : undefined) };
   });
 }

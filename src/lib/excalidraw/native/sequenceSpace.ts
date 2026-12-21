@@ -8,14 +8,14 @@ const pointsOf = (element: SceneElement): Point[] => (element.points as Point[] 
 
 /** Only an explicitly titled sequence scene with multiple header-backed lifelines.
  * Preserve time rows and participants; do not infer message order or delete edges. */
-export function coordinateSequenceSpace(elements: SceneElement[], title: string): { elements: SceneElement[]; messageIds: Set<string> } {
+export function coordinateSequenceSpace(elements: SceneElement[], title: string, preserveComposition = false): { elements: SceneElement[]; messageIds: Set<string> } {
   const messageIds = new Set<string>();
   if (!/时序|序列图|sequence/i.test(title)) return { elements, messageIds };
   // Thin rectangles are bindable lifelines. Routing their messages like
   // graph edges collapses multiple time rows onto a handful of side ports.
   const rails = new Set(elements.filter(e => e.type === 'rectangle' && !e.angle &&
     Number(e.width) > 0 && Number(e.width) <= 12 && Number(e.height) >= 80 &&
-    ['dashed','dotted'].includes(String(e.strokeStyle))).map(e => e.id));
+    (preserveComposition || ['dashed','dotted'].includes(String(e.strokeStyle)))).map(e => e.id));
   if (rails.size >= 2) {
     for (const arrow of elements) {
       if (arrow.type !== 'arrow' || arrow.angle) continue;

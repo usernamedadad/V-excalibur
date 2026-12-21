@@ -15,10 +15,12 @@ export interface MindmapLayoutState {
  * pipelines or arbitrary diagrams into the same visual structure. */
 export function layoutNativeMindmap(scene: SceneElement[], declarations: readonly NativeSkeleton[], intent: string,
   measure: (e: SceneElement, width: number) => SceneElement,
-  options: { partial?: boolean; branchSides?: Map<string, number>; state?: MindmapLayoutState } = {}): SceneElement[] {
+  options: { preserveComposition?: boolean; partial?: boolean; branchSides?: Map<string, number>; state?: MindmapLayoutState } = {}): SceneElement[] {
   if (!isMindmapIntent(intent)) return scene;
   if (/单侧|单边|从左到右|从上到下|自上而下|left.to.right|top.to.bottom|(?:全部|所有).{0,8}(?:左侧|右侧)/i.test(intent)) return scene;
   const tree = mindmapTree(scene, declarations, options.partial || Boolean(options.state), options.state?.root);
+  // A partial tree does not yet describe which captions and artwork move with it.
+  if (options.preserveComposition && options.partial) return scene;
   if (!tree) return options.partial ? structuredClone(options.state?.preview
     ?? scene.filter(e => previewHeader(e, scene, declarations))) : scene;
   // Labelled concept relations need their authored caption composition.
@@ -29,6 +31,8 @@ export function layoutNativeMindmap(scene: SceneElement[], declarations: readonl
   // flash at raw coordinates while their relationships are still arriving.
   const ready = new Set([...tree.nodes.values()].flatMap(node => [...node.ids]));
   tree.edges.forEach(edge => ready.add(edge.element.id));
+  // Moving only connected nodes would leave independent labels and artwork behind.
+  if (options.preserveComposition && scene.some(e => !ready.has(e.id) && !previewHeader(e, scene, declarations))) return scene;
   const result = scene.filter(e => !options.partial || ready.has(e.id)
     || previewHeader(e, scene, declarations)).map(e => ({ ...e }));
   const byId = new Map(result.map(e => [e.id, e]));

@@ -8,7 +8,7 @@ import { readJsonBody, requestErrorResponse } from "@/lib/server/request";
 import { checkRateLimit, getRequestIp } from "@/lib/server/rateLimit";
 import { type NativeEvent, type NativeTiming } from "@/lib/excalidraw/native/protocol";
 import { isExperienceModelRequest } from '@/lib/server/experience/modelPolicy';
-import { referenceMaterialCandidates } from '@/lib/excalidraw/library/referenceMaterials';
+import { referenceMaterialCandidates, usableLibraryTemplate } from '@/lib/excalidraw/library/referenceMaterials';
 import {needsSubjectPlanning} from '@/lib/excalidraw/library/subjectPlanning';
 import {nativeCompositionDocumentSchema} from '@/lib/excalidraw/composition/document';
 import {nativeFailure,nativeFailureMessage} from '@/lib/excalidraw/native/failure';
@@ -31,6 +31,25 @@ const schema = z.object({
 }).strict();
 export const maxDuration = 1800;
 
+// A supplied list (even an empty one) reflects the user's enabled libraries.
+function resolveDrawingLibrary(input: z.infer<typeof schema>) {
+  if (input.availableLibraryItems) return input.availableLibraryItems;
+  if (input.libraryItemIds) return libraryDesignCatalog(input.libraryItemIds);
+  const prompt = input.intentPrompt ?? input.prompt;
+  if (input.mode === 'generate') {
+    if (input.materialContract && needsSubjectPlanning(prompt)) return libraryDesignCatalog();
+    if (input.libraryCatalogue && !input.materialContract && !input.elements.length) {
+      return libraryDesignCatalog().filter(item => usableLibraryTemplate(item, prompt));
+    }
+  }
+  // Archived assets remain available for explicit requests and existing instances.
+  const retained = input.elements.flatMap(element => {
+    const data = element.customData as { autoFlowLibrary?: { libraryItemId?: unknown } } | undefined;
+    return typeof data?.autoFlowLibrary?.libraryItemId === 'string' ? [data.autoFlowLibrary.libraryItemId] : [];
+  });
+  return referenceMaterialCandidates(libraryDesignCatalog(libraryCatalog.items.map(item => item.id)), prompt, {}, retained);
+}
+
 export async function POST(request: Request) {
   try {
     assertLocalRequest(request);
@@ -39,15 +58,7 @@ export async function POST(request: Request) {
     const parsed = schema.safeParse(await readJsonBody(request, 4_000_000));
     if (!parsed.success) return Response.json({ message: "原生生成请求格式不正确" }, { status: 400 });
     const input = parsed.data;
-    const retained = input.elements.flatMap(element => {
-      const data = element.customData as { autoFlowLibrary?: { libraryItemId?: unknown } } | undefined;
-      return typeof data?.autoFlowLibrary?.libraryItemId === 'string' ? [data.autoFlowLibrary.libraryItemId] : [];
-    });
-    // Resolve explicit stock requests and existing instances from the archive;
-    // the reference filter keeps retired assets out of ordinary suggestions.
-    const libraryItems = input.availableLibraryItems ?? (input.libraryItemIds ? libraryDesignCatalog(input.libraryItemIds)
-      : (input.materialContract==='subjects'||input.materialContract==='composition')&&input.mode==='generate'&&needsSubjectPlanning(input.intentPrompt??input.prompt)
-        ?libraryDesignCatalog():referenceMaterialCandidates(libraryDesignCatalog(libraryCatalog.items.map(item=>item.id)), input.intentPrompt ?? input.prompt, {}, retained));
+    const libraryItems = resolveDrawingLibrary(input);
     if(new Set(libraryItems.map(item=>item.libraryItemId)).size!==libraryItems.length) return Response.json({message:"素材清单包含重复 ID"},{status:400});
     const config = resolveLlmConfig(request);
     const cancel = new AbortController();

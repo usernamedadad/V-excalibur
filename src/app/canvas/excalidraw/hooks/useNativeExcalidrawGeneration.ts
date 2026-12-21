@@ -5,7 +5,7 @@ import { generationResponseError } from '@/lib/generationResponseError';
 import { availableLibraryItems } from "@/lib/excalidraw/library/personal";
 import {usedLibraryItems} from '@/lib/excalidraw/library/activity';
 import type {LibraryToolCall} from '@/lib/shared/libraryActivity';
-import { needsLibraryLookup } from '@/lib/excalidraw/library/subjectPlanning';
+import { needsDiagramLibrary, needsLibraryLookup } from '@/lib/excalidraw/library/subjectPlanning';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { readDrawingPreferences } from '@/lib/drawingPreferences';
@@ -175,14 +175,16 @@ export function useNativeExcalidrawGeneration(options: Options) {
         applySceneAppearance(elements as StyleElement[], edit ? currentStyle : drawingStyle.style, corners, originalPaper);
       const repair = nativeRepairContext(base, prompt, explicitIds);
       const selectedIds = repair.scope;
-      const libraryCatalogue = needsLibraryLookup(prompt) || needsLibraryLookup(preferences.instructions) || needsLibraryLookup(instruction?.text || '');
+      const lookup = mode === 'generate' && !base.length ? needsDiagramLibrary : needsLibraryLookup;
+      const libraryCatalogue = lookup(prompt) || needsLibraryLookup(preferences.instructions) || needsLibraryLookup(instruction?.text || '');
       // Matching local metadata costs no model turn. Even ordinary drawings can
       // reuse a suitable object without the user having to ask for the library.
       const libraryItems = await availableLibraryItems([prompt, instruction?.text].filter(Boolean).join('\n'), base, { catalogue: libraryCatalogue });
       assertLive();
       let action: "create" | "replace" | "edit" = mode === "edit" ? "edit" : "create";
       let design = new NativeDesign(base, selectedIds, libraryItems.map(item => item.libraryItemId));
-      const createConverter = (draft: NativeDesign) => new NativeSceneConverter(draft, prompt, drawingStyle.lineStyle);
+      const createConverter = (draft: NativeDesign) => new NativeSceneConverter(draft, prompt, drawingStyle.lineStyle,
+        { preserveComposition: mode === 'generate' && !base.length });
       let converter = createConverter(design);
       const preview = new NativePreview();
       const publishPreview = async (render:()=>Promise<SceneElement[]>,edit:boolean,isCurrent:()=>boolean) => {
