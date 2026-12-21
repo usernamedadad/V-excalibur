@@ -16,7 +16,7 @@
   <a href="docs/README.md">Docs</a>
 </p>
 
-[![AWS production deployment architecture](public/gallery/studio/cloud-delivery.png)](https://v-excalibur.top/templates?preview=cloud-delivery)
+![V-Excalibur](public/readme/cover.png)
 
 ## What you can do
 

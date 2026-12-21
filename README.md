@@ -16,7 +16,7 @@
   <a href="docs/README.md">使用文档</a>
 </p>
 
-[![AWS 生产环境部署架构](public/gallery/studio/cloud-delivery.png)](https://v-excalibur.top/templates?preview=cloud-delivery)
+![V-Excalibur](public/readme/cover.png)
 
 ## 可以做什么
 
