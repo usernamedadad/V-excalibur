@@ -80,9 +80,7 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 
 在编程工具里打开一张共享的 Excalidraw 画布。你可以直接修改图形，让 Agent 读取改动，在原图上接着画。关闭本地会话前可以下载可编辑原稿。
 
-[![播放 MCP 演示 · 34 秒](public/showcase/mcp-demo.jpg)](https://github.com/usernamedadad/V-excalibur/blob/main/public/showcase/mcp-demo.mp4)
-
-[播放 MCP 演示 · 34 秒](https://github.com/usernamedadad/V-excalibur/blob/main/public/showcase/mcp-demo.mp4) · [下载 MP4](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/mcp-demo.mp4)
+https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 
 ### 让 Agent 帮你安装
 

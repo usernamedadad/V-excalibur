@@ -80,9 +80,7 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 
 Use your coding agent to draw on a shared Excalidraw canvas. You can edit shapes by hand and ask the agent to continue from your changes. Download the editable drawing before closing your local session.
 
-[![Watch the MCP demo · 34 seconds](public/showcase/mcp-demo.jpg)](https://github.com/usernamedadad/V-excalibur/blob/main/public/showcase/mcp-demo.mp4)
-
-[Watch the MCP demo · 34 seconds](https://github.com/usernamedadad/V-excalibur/blob/main/public/showcase/mcp-demo.mp4) · [Download MP4](https://raw.githubusercontent.com/usernamedadad/V-excalibur/main/public/showcase/mcp-demo.mp4)
+https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 
 ### Connect your agent
 
