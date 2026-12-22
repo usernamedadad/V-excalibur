@@ -3,7 +3,8 @@ import { strict as assert } from 'node:assert';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const [tag, ...inputs] = process.argv.slice(2);
+const workbench = process.argv.slice(2).includes('--workbench');
+const [tag, ...inputs] = process.argv.slice(2).filter(arg => arg !== '--workbench');
 if (!tag || !/^[\w-]+$/.test(tag)) throw Error('Specify a run tag');
 const suite = !inputs.length;
 const holdout = inputs.length === 1 && inputs[0] === '--holdout';
@@ -20,7 +21,7 @@ mkdirSync(target, { recursive: true });
 try {
   for (const prefix of inputs) {
     const read = suffix => JSON.parse(readFileSync(prefix + suffix + '.json', 'utf8'));
-    const input = { ...read('.request'), records: read('.records') };
+    const input = { ...read('.request'), records: read('.records'), workbench };
     if (input.fixture === 'order') input.elements = JSON.parse(readFileSync('scripts/benchmark/cases/order.excalidraw','utf8')).elements;
     const { data, report, png } = await page.evaluate(args => window.benchmark.replay(args), input);
     const file = resolve(target, prefix.split(/[/\\]/).at(-1));

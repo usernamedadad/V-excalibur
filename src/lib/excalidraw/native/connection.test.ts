@@ -179,3 +179,12 @@ it.each([false,true].flatMap(transpose=>['top','bottom'].map(side=>({transpose,s
   for(const n of nodes)expect(points.slice(1).some((p,i)=>crossesBox(points[i],p,
     {x:n.x,y:n.y,right:n.x+n.width,bottom:n.y+n.height}))).toBe(false);
 });
+
+it.each([false,true])('joins staggered facing rectangles without an unnecessary jog (transpose=%s)',transpose=>{
+  const pair=[{id:'a',type:'rectangle',x:0,y:0,width:100,height:100},{id:'b',type:'rectangle',x:200,y:70,width:100,height:100}];
+  const nodes=pair.map(n=>transpose?{...n,x:n.y,y:n.x,width:n.height,height:n.width}:n);
+  const result=resolveConnection('edge',{start:{id:'a',side:transpose?'bottom':'right'},end:{id:'b',side:transpose?'top':'left'}},nodes);
+  expect([result.start.id,result.end.id]).toEqual(['a','b']);
+  expect([result.x,result.y]).toEqual(transpose?[85,100]:[100,85]);
+  expect(result.points).toEqual(transpose?[[0,0],[0,100]]:[[0,0],[100,0]]);
+});

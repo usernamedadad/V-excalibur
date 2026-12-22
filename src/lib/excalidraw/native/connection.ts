@@ -118,6 +118,12 @@ function resolveFixedConnection(id: string, connection: FixedConnection, measure
         : moveStart ? end : start;
       if ((moveStart || moveEnd) && preferred[axis] >= low && preferred[axis] <= high)
         start[axis] = end[axis] = preferred[axis];
+      else if (moveStart && moveEnd) {
+        // Staggered rectangles can share a clear contact coordinate even when
+        // neither centre is in the overlap. Only slide along truly facing edges.
+        const gap = { right: b.x - a.right, left: a.x - b.right, top: a.y - b.bottom, bottom: b.y - a.bottom }[connection.start.side];
+        if (gap > 0) start[axis] = end[axis] = (low + high) / 2;
+      }
     }
   }
   // Measured text can narrow a positive gap below the usual 12px stub. Keep

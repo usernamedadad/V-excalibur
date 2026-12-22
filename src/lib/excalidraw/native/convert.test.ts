@@ -408,3 +408,21 @@ it('does not apply a fresh appearance to existing artwork during an ordinary tit
   expect(result.find(e=>e.id==='handmade')).toEqual(existing[0]);
   expect(result.find(e=>e.id==='title')).toMatchObject({text:'New Title',fontFamily:5});
 });
+
+it('repairs only obstructed model-declared routes on a fresh workbench canvas, keeping user-pinned routing',async()=>{
+  async function draw(prompt:string,blocked:boolean){
+    const design=new NativeDesign();
+    const nodes=[{id:'start',type:'rectangle',x:0,y:80,width:80,height:60},
+      {id:'end',type:'rectangle',x:500,y:80,width:80,height:60},
+      {id:'middle',type:'rectangle',x:200,y:blocked?155:280,width:100,height:75}];
+    design.accept(recordSchema.parse({type:'upsert',elements:[...nodes,{id:'edge',type:'arrow',
+      connection:{start:{id:'start',side:'right'},end:{id:'end',side:'left'},channels:[{axis:'y',side:'max',of:['start','end'],gap:40}]}}]}));
+    design.accept(recordSchema.parse({type:'finish',title:'Sample'}));
+    return new NativeSceneConverter(design,prompt,undefined,{preserveComposition:true}).render(true);
+  }
+  const reports=[await draw('Illustrate the handoff',true),await draw('Illustrate the handoff, keep all routes',true),await draw('Illustrate the handoff',false),await draw('Illustrate the handoff, keep all routes',false)];
+  const edge=(s:typeof reports[number])=>s.find(e=>e.id==='edge')!;
+  expect(edge(reports[0]).points).not.toEqual(edge(reports[1]).points);
+  expect(edge(reports[2]).points).toEqual(edge(reports[3]).points);
+  expect(edge(reports[0]).startBinding).toMatchObject({elementId:'start'});expect(edge(reports[0]).endBinding).toMatchObject({elementId:'end'});
+});

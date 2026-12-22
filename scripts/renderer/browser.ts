@@ -6,8 +6,8 @@ import { sceneQuality } from '../../src/lib/excalidraw/native/quality';
 import { planEdits } from '../../src/lib/excalidraw/native/editPlan';
 import { localLibrary } from '../../src/lib/excalidraw/library/load';
 
-export async function replay({ prompt, elements, selectedIds, records, overview,composition,emphasis,skipPng }: {
-  skipPng?:boolean;
+export async function replay({ prompt, elements, selectedIds, records, overview,composition,emphasis,skipPng,workbench }: {
+  skipPng?:boolean; workbench?:boolean;
   composition?:import('../../src/lib/excalidraw/composition/plan').CompositionPlan; emphasis?:(string|undefined)[];
   prompt: string; elements: SceneElement[]; selectedIds: string[]; records: unknown[]; overview: boolean;
 }) {
@@ -15,7 +15,7 @@ export async function replay({ prompt, elements, selectedIds, records, overview,
   const design = new NativeDesign(elements, selectedIds);
   design.composition=composition;
   for (const record of records) design.accept(recordSchema.parse(record));
-  const converter = new NativeSceneConverter(design, prompt);
+  const converter = new NativeSceneConverter(design, prompt, undefined, {preserveComposition: !!workbench && !elements.length});
   converter.overview = overview;
   const generated = await converter.render(true);
   if(composition) for(const element of generated){

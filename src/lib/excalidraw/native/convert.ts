@@ -36,7 +36,7 @@ import { deduplicateOwnedLabels } from './ownedLabelDedup';
 import { layoutNativeMindmap, type MindmapLayoutState } from './mindmapLayout';
 import { separateFieldTables } from './fieldTableLayout';
 import { reserveCaptionSpace } from './draftSpacing';
-import {refineDraftCorridors} from './draftRoutePolicy';
+import {pinsRouting,refineDraftCorridors} from './draftRoutePolicy';
 import {storeNativeMotion} from '@/lib/svgMotion/native';
 import {encloseLibraryCaptions,refreshCaptionConnections} from './librarySubjectBounds';
 import {placeNewConnectedSubjects} from './newSubjectPlacement';
@@ -322,6 +322,14 @@ export class NativeSceneConverter {
       // Routing sees the final port distribution. No later stage may move nodes
       // or ports and invalidate the obstacle-free path.
       converted = routeNativeArrows(converted, routeIds, layoutArrowLabel, { flexiblePorts,shortenDetours:refineCorridors?new Set(changes.filter(c=>c.connection&&routeIds.has(c.id)).map(c=>c.id)):undefined });
+      // A clean declarative path stays as drawn. On a new canvas, model-chosen
+      // ports/channels must not force a connector through a label or a node.
+      // Keep explicit point paths, sequence positions and user-pinned routes.
+      if (final && preserve && !pinsRouting(this.intentPrompt)) {
+        const declared = new Set(changes.filter(c => c.connection && !flexiblePorts.has(c.id)
+          && !regionPorts.locked.has(c.id) && !sequence.messageIds.has(c.id)).map(c => c.id));
+        converted = routeNativeArrows(converted, declared, layoutArrowLabel, { flexiblePorts: declared, avoidCrossings: true });
+      }
       if (final && refineCorridors) converted = separateDraftBranches(converted, flexiblePorts, layoutArrowLabel);
       converted = detachSideArrowCaptions(coordinateArrowLabels(converted, routeIds), routeIds);
     }

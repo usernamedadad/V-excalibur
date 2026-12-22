@@ -1,6 +1,6 @@
 import type { SceneElement } from './design';
 import { endpointIds, sceneObstacles, unrelatedObstacles } from './pathObstacles';
-import { crossesBox, length, pathHits, pathPoints, type Obstacle, type Point } from './pathGeometry';
+import { crossesBox, length, pathHits, pathPoints, simplify, type Obstacle, type Point } from './pathGeometry';
 import { libraryInstanceId } from '../library/catalog';
 import { labelFits, type ArrowLabelLayout } from './arrowLabelRouting';
 import { returnRouteCandidates, sparePortRoutes } from './returnRouting';
@@ -42,7 +42,7 @@ function allowed(points: Point[], obstacles: Obstacle[], targets: Obstacle[]) {
 
 /** Final bounded repair. Optional official layout moves an owned label with its arrow. */
 export function routeNativeArrows(scene: SceneElement[], eligible: ReadonlySet<string>, layoutLabel?: ArrowLabelLayout,
-  options: { flexiblePorts?: ReadonlySet<string>; shortenDetours?:ReadonlySet<string> } = {}): SceneElement[] {
+  options: { flexiblePorts?: ReadonlySet<string>; shortenDetours?:ReadonlySet<string>; avoidCrossings?:boolean } = {}): SceneElement[] {
   if (!eligible.size) return scene;
   const byId = new Map(scene.map(element => [element.id, element]));
   let obstacles = sceneObstacles(scene);
@@ -83,6 +83,38 @@ export function routeNativeArrows(scene: SceneElement[], eligible: ReadonlySet<s
       const route=orthogonalSearch(stub(first,start),stub(last,end),[...others,...targets],maximumLength,GAP);
       const path=route&&[first,...route,last];
       if(path&&path.length<=12&&allowed(path,others,targets))paths.push(path);
+    }
+    if (options.avoidCrossings && blocked && boundStartId && boundEndId) {
+      const working = scene.map(e => relocatedLabels.get(e.id) || relocatedArrows.get(e.id) || e);
+      const occupied = working.filter(e => e.type === 'arrow' && e.id !== arrow.id && !e.isDeleted && e.opacity !== 0)
+        .flatMap(e => { const p = pathPoints(e); return p ? [p] : []; });
+      const middle = orthogonalSearch(stub(first,start),stub(last,end),[...others,...targets],maximumLength,GAP,occupied);
+      if (middle) {
+        const p = simplify([first,...middle,last]);
+        if (p.length<=10 && length(p)<=maximumLength && allowed(p,others,targets)) paths.push(p);
+      }
+      const same: SceneElement[] = paths.map(p => arrowWithPath(arrow,p));
+      const alternatives = options.flexiblePorts?.has(arrow.id)
+        ? returnRouteCandidates(arrow,start,end,others,targets,maximumLength,96) : [];
+      const routes = [...same,...alternatives].flatMap(candidate => {
+        const p=pathPoints(candidate)!;
+        if (length(p)>maximumLength) return [];
+        const conflicts=connectorConflicts(candidate,working);
+        const score=conflicts.length*1000+conflicts.reduce((n,c)=>n+Math.min(c.cost,300),0)
+          +length(p)+(p.length-2)*18+(same.includes(candidate)?0:24);
+        return [{candidate,score}];
+      }).sort((a,b)=>a.score-b.score);
+      for (const {candidate} of routes) {
+        const measured=labels.length && layoutLabel!(candidate,labels[0]);
+        const caption=measured && placeRouteLabel(candidate,measured,obstacles,working,{beside:true});
+        if (labels.length && !caption) continue;
+        relocatedArrows.set(arrow.id,candidate);
+        if (caption) {
+          relocatedLabels.set(caption.id,caption);
+          obstacles=sceneObstacles(scene.map(e=>relocatedLabels.get(e.id)||e));
+        }
+        return candidate;
+      }
     }
     paths.sort((a, b) => (length(a) + (a.length - 2) * 18) - (length(b) + (b.length - 2) * 18));
     for(const candidate of paths.slice(0,8)) {
