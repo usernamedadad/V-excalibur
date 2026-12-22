@@ -56,6 +56,18 @@ export default function McpPage(){
       <p>{en?'Draw with your coding agent on a shared Excalidraw canvas.':'和编程 Agent 共用一张 Excalidraw 画布。'}</p></div>
       <a href="#install">{en?'Set up MCP':'接入 MCP'} <Download size={16}/></a>
     </header>
+    <figure className="mcp-film">
+      <DemoVideo film="mcp" en={en} ref={player} muted preload="metadata"
+        onTimeUpdate={e=>setChapter(e.currentTarget.currentTime>=34?-1:chapters.findLastIndex(t=>e.currentTarget.currentTime>=t))}/>
+      <figcaption>{labels.map((label,i)=><button key={label} aria-pressed={chapter===i} onClick={()=>{
+        const video=player.current;if(!video)return;
+        video.currentTime=chapters[i];void video.play().catch(()=>{});
+      }}><time>0:{String(Math.floor(chapters[i])).padStart(2,'0')}</time>{label}</button>)}</figcaption>
+    </figure>
+    <aside className="mcp-files">
+      <small>{en?'Live canvas · Local session':'实时画布 · 本地会话'}</small>
+      <button disabled={!!opening} onClick={()=>void open('mcp-optim')}><Pencil size={15}/>{en?'Open the original guide':'打开演示所用的指南原稿'}</button>
+    </aside>
     <section className="mcp-setup" id="install">
       <h2>{en?'Connect your agent':'接入你的编程工具'}</h2>
       <p>{en?'Requires Node.js 22 or 24, npm and a client with local stdio support. Drawing runs locally with no extra model key.':'需要 Node.js 22 或 24、npm 和支持本地 stdio 的客户端。绘图在本机完成，无需另配模型密钥。'}</p>
@@ -112,17 +124,6 @@ export default function McpPage(){
         <div><dt>{en?'Explain one path':'讲清一条链路'}</dt><dd>{en?'Highlight the callers of a service without moving the graph. Export an offline HTML walkthrough for your team.':'在关系图上高亮某个服务的上游，其他节点保持原位。把图导出为离线 HTML，同事用浏览器就能逐步查看。'} <a href="/downloads/architecture.html" download>{en?'Download walkthrough':'下载演示'} <Download size={14}/></a></dd></div>
       </dl>
     </section>
-    <figure className="mcp-film">
-      <DemoVideo film="mcp" en={en} ref={player} muted preload="metadata"
-        onTimeUpdate={e=>setChapter(e.currentTarget.currentTime>=34?-1:chapters.findLastIndex(t=>e.currentTarget.currentTime>=t))}/>
-      <figcaption>{labels.map((label,i)=><button key={label} aria-pressed={chapter===i} onClick={()=>{
-        const video=player.current;if(!video)return;
-        video.currentTime=chapters[i];void video.play().catch(()=>{});
-      }}><time>0:{String(Math.floor(chapters[i])).padStart(2,'0')}</time>{label}</button>)}</figcaption>
-    </figure>
-    <aside className="mcp-files">
-      <small>{en?'Live canvas · Local session':'实时画布 · 本地会话'}</small>
-      <button disabled={!!opening} onClick={()=>void open('mcp-optim')}><Pencil size={15}/>{en?'Open the original guide':'打开演示所用的指南原稿'}</button>
-    </aside>
+
   </article></AppShell>;
 }
