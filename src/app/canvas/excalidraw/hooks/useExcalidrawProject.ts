@@ -1,5 +1,6 @@
 "use client";
-import {NativeChatEditError} from '@/lib/excalidraw/native/chatEditAction';
+import type {SceneElement} from '@/lib/excalidraw/native/design';
+import {NativeChatEditError,equalNativeSceneContent} from '@/lib/excalidraw/native/chatEditAction';
 import { SceneConflictError } from '@/lib/diagram/planning/draftScene';
 import { documentViewport } from '@/lib/documentCanvas/viewport';
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -399,6 +400,32 @@ export function useExcalidrawProject(options: Options) {
     scheduleProjectSceneSave(api.getSceneElements(), api.getAppState(), api.getFiles());
   }, [options.excalidrawAPI, scheduleProjectSceneSave]);
 
+  // A question about an unchanged drawing is read-only. In particular, SDK
+  // hydration/theme defaults on an older draft must not manufacture an AI version.
+  const snapshotForNativeTurn = useCallback(async (signal:AbortSignal) => {
+    signal.throwIfAborted();
+    const api=options.excalidrawAPI;
+    if(api && initialSceneReadyRef.current && project?.id===options.projectId && project
+      && !diagramDocumentRef.current && !visualDocumentRef.current) {
+      const elements=api.getSceneElementsIncludingDeleted();
+      const appState=api.getAppState(), files=api.getFiles();
+      const matches=(p:ProjectRecord)=>{
+        const saved=p.excalidrawData?.elements || [];
+        return saved.every((e):e is SceneElement=>typeof e.id==='string' && typeof e.type==='string') && equalNativeSceneContent(elements,saved)
+        && (appState.viewBackgroundColor||'#ffffff')===(p.excalidrawData?.appState?.viewBackgroundColor||'#ffffff')
+        && (appState.gridSize??null)===(p.excalidrawData?.appState?.gridSize??null)
+        && JSON.stringify(files||{})===JSON.stringify(p.excalidrawData?.files||{});
+      };
+      if(matches(project)){
+        const stored=await awaitAttachmentWork(()=>getProject(project.id,{signal}),signal);
+        if(projectDraftSession(stored)!==projectDraftSession(project)||!matches(stored))throw new SceneConflictError();
+        return stored;
+      }
+    }
+    // Genuine unsaved manual edits still use the original guarded save path.
+    return flushAttachmentSnapshot(signal);
+  },[project,options.projectId,options.excalidrawAPI,flushAttachmentSnapshot]);
+
   // Use the same write queue/session guard as autosave. The database patches
   // one message on the latest transcript, and that message+scene commit atomically.
   const toggleChatEdit = useCallback(async(id:string, state:'applied'|'undone')=>{
@@ -443,7 +470,7 @@ export function useExcalidrawProject(options: Options) {
     diagramDocumentRef,
     visualDocumentRef,
     cancelPendingSceneSave,
-    flushAttachmentSnapshot,
+    flushAttachmentSnapshot, snapshotForNativeTurn,
     resumeSceneSave,
     ignoreSceneSaveRef,
     mermaidCode,

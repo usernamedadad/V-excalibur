@@ -465,7 +465,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
             ...(adoptAppearance && (style !== 'original' || corners !== 'original') ? { excalidrawOriginalBackground: originalPaper } : {}),
             expectedDraftSessionId: projectDraftSession(snapshot), expectedSceneRevision: storedSceneRevision(snapshot),
             prompt, generatedTitle: action !== "edit" ? design.title : undefined, startNewDraft: action !== 'edit',
-            excalidrawData: { elements, appState: { viewBackgroundColor: paper, gridSize: originalState.gridSize }, files: api.getFiles() } }, true);
+            excalidrawData: { elements, appState: { viewBackgroundColor: paper, gridSize: originalState.gridSize, theme: originalState.theme }, files: api.getFiles() } }, true);
           clearNativePrompt(nativePromptSessionStorage(),current.projectId,runId);
           if (!live()) return;
           // Only the validated and saved scene enters the editor's undo history.

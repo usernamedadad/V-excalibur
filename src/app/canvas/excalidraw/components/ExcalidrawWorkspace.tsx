@@ -95,7 +95,7 @@ export default function ExcalidrawWorkspace() {
     recoveryReady: projectState.projectLoaded && projectState.sceneReady && Boolean(excalidrawAPI),
     flowBuild: flowBuild.controller,
     interactionLockRef: attachmentLockRef,
-    flushSnapshot: projectState.flushAttachmentSnapshot,
+    flushSnapshot: projectState.snapshotForNativeTurn,
     sourceRef: projectState.sourceRef,
     abortControllerRef,
     cancelPendingSceneSave: projectState.cancelPendingSceneSave,
