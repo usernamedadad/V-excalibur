@@ -57,36 +57,6 @@ export default function McpPage(){
       <p>{en?'Draw with your coding agent on a shared Excalidraw canvas.':'和编程 Agent 共用一张 Excalidraw 画布。'}</p></div>
       <a href="#install">{en?'Set up MCP':'接入 MCP'} <Download size={16}/></a>
     </header>
-    <figure className="mcp-film">
-      <DemoVideo film="mcp" en={en} ref={player} muted preload="metadata"
-        onTimeUpdate={e=>setChapter(e.currentTarget.currentTime>=34?-1:chapters.findLastIndex(t=>e.currentTarget.currentTime>=t))}/>
-      <figcaption>{labels.map((label,i)=><button key={label} aria-pressed={chapter===i} onClick={()=>{
-        const video=player.current;if(!video)return;
-        video.currentTime=chapters[i];void video.play().catch(()=>{});
-      }}><time>0:{String(Math.floor(chapters[i])).padStart(2,'0')}</time>{label}</button>)}</figcaption>
-    </figure>
-    <aside className="mcp-files">
-      <small>{en?'Live canvas · Local session':'实时画布 · 本地会话'}</small>
-      <button disabled={!!opening} onClick={()=>void open('mcp-optim')}><Pencil size={15}/>{en?'Open the original guide':'打开演示所用的指南原稿'}</button>
-    </aside>
-    <section className="mcp-story">
-      <h2>{en?'From code to a design review':'从读代码到讲方案'}</h2>
-      <dl>
-        <div><dt>{en?'Map a request':'梳理调用关系'}</dt><dd>{en?'Ask your agent to follow one request through the project. V-Excalibur merges shared steps, places symbols and routes connectors.':'让 Agent 顺着项目代码追踪一次请求。V-Excalibur 把多条路径中共用的服务合并到一起，配上图标、排好位置、连好箭头。'}</dd></div>
-        <div><dt>{en?'Edit together':'在原图上接着画'}</dt><dd>{en?'Change a button from “Pay now” to “Reserve”. Once the canvas saves, ask your agent to update the heading to match and add a note that no payment is due today.':'在原型上把「付款」改为「预约」。等画布保存后，告诉 Agent「按我刚改的按钮更新页头，再补一句今天不扣款」。它会读取你的修改，在原图上接着画。'}</dd></div>
-        <div><dt>{en?'Explain one path':'讲清一条链路'}</dt><dd>{en?'Highlight the callers of a service without moving the graph. Export an offline HTML walkthrough for your team.':'在关系图上高亮某个服务的上游，其他节点保持原位。把图导出为离线 HTML，同事用浏览器就能逐步查看。'} <a href="/downloads/architecture.html" download>{en?'Download walkthrough':'下载演示'} <Download size={14}/></a></dd></div>
-      </dl>
-    </section>
-    <section className="mcp-examples" id="examples">
-      <h2>{en?'Open a drawing in the workbench':'在工作台打开原稿'}</h2>
-      <div>{[
-        ['agent-thumbnails',en?'AWS thumbnail pipeline':'AWS 缩略图处理'],
-        ['agent-reading',en?'Mobile reading list':'移动端书单'],
-        ['agent-eclipse',en?'How a solar eclipse happens':'日食原理'],
-      ].map(([id,title])=><button key={id} disabled={!!opening} onClick={()=>void open(id)}>
-        <Image unoptimized src={'/gallery/studio/'+id+'.png'} width={560} height={270} alt=""/>
-        <span>{title}<Pencil size={14}/></span></button>)}</div>
-    </section>
     <section className="mcp-setup" id="install">
       <h2>{en?'Connect your agent':'接入你的编程工具'}</h2>
       <p>{en?'Requires Node.js 22 or 24, npm and a client with local stdio support. Drawing runs locally with no extra model key.':'需要 Node.js 22 或 24、npm 和支持本地 stdio 的客户端。绘图在本机完成，无需另配模型密钥。'}</p>
@@ -134,6 +104,36 @@ export default function McpPage(){
       </ol>
     </section>
     </details>
-    <Link href="/docs#mcp">{en?'Read the guide':'查看使用指南'}<ArrowUpRight size={15}/></Link>
+    <Link className="mcp-guide" href="/docs#mcp">{en?'Read the guide':'查看使用指南'}<ArrowUpRight size={15}/></Link>
+    <section className="mcp-story">
+      <h2>{en?'From code to a design review':'从读代码到讲方案'}</h2>
+      <dl>
+        <div><dt>{en?'Map a request':'梳理调用关系'}</dt><dd>{en?'Ask your agent to follow one request through the project. V-Excalibur merges shared steps, places symbols and routes connectors.':'让 Agent 顺着项目代码追踪一次请求。V-Excalibur 把多条路径中共用的服务合并到一起，配上图标、排好位置、连好箭头。'}</dd></div>
+        <div><dt>{en?'Edit together':'在原图上接着画'}</dt><dd>{en?'Change a button from “Pay now” to “Reserve”. Once the canvas saves, ask your agent to update the heading to match and add a note that no payment is due today.':'在原型上把「付款」改为「预约」。等画布保存后，告诉 Agent「按我刚改的按钮更新页头，再补一句今天不扣款」。它会读取你的修改，在原图上接着画。'}</dd></div>
+        <div><dt>{en?'Explain one path':'讲清一条链路'}</dt><dd>{en?'Highlight the callers of a service without moving the graph. Export an offline HTML walkthrough for your team.':'在关系图上高亮某个服务的上游，其他节点保持原位。把图导出为离线 HTML，同事用浏览器就能逐步查看。'} <a href="/downloads/architecture.html" download>{en?'Download walkthrough':'下载演示'} <Download size={14}/></a></dd></div>
+      </dl>
+    </section>
+    <figure className="mcp-film">
+      <DemoVideo film="mcp" en={en} ref={player} muted preload="metadata"
+        onTimeUpdate={e=>setChapter(e.currentTarget.currentTime>=34?-1:chapters.findLastIndex(t=>e.currentTarget.currentTime>=t))}/>
+      <figcaption>{labels.map((label,i)=><button key={label} aria-pressed={chapter===i} onClick={()=>{
+        const video=player.current;if(!video)return;
+        video.currentTime=chapters[i];void video.play().catch(()=>{});
+      }}><time>0:{String(Math.floor(chapters[i])).padStart(2,'0')}</time>{label}</button>)}</figcaption>
+    </figure>
+    <aside className="mcp-files">
+      <small>{en?'Live canvas · Local session':'实时画布 · 本地会话'}</small>
+      <button disabled={!!opening} onClick={()=>void open('mcp-optim')}><Pencil size={15}/>{en?'Open the original guide':'打开演示所用的指南原稿'}</button>
+    </aside>
+    <section className="mcp-examples" id="examples">
+      <h2>{en?'Open a drawing in the workbench':'在工作台打开原稿'}</h2>
+      <div>{[
+        ['agent-thumbnails',en?'AWS thumbnail pipeline':'AWS 缩略图处理'],
+        ['agent-reading',en?'Mobile reading list':'移动端书单'],
+        ['agent-eclipse',en?'How a solar eclipse happens':'日食原理'],
+      ].map(([id,title])=><button key={id} disabled={!!opening} onClick={()=>void open(id)}>
+        <Image unoptimized src={'/gallery/studio/'+id+'.png'} width={560} height={270} alt=""/>
+        <span>{title}<Pencil size={14}/></span></button>)}</div>
+    </section>
   </article></AppShell>;
 }
