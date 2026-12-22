@@ -1,4 +1,4 @@
-import type { SceneElement } from './design';
+import { captionOwner, deletionDependencies, type SceneElement } from './design';
 import { elementContent } from './elementContent';
 import { decorationOwner, isStyleDecoration } from '../style/metadata';
 import { libraryInstanceId } from '../library/catalog';
@@ -30,7 +30,7 @@ export interface EditGroup {
 }
 
 function owners(e: SceneElement) {
-  return [e.containerId, e.frameId, libraryInstanceId(e), ...(Array.isArray(e.groupIds) ? e.groupIds.map(id => 'group:' + id) : [])]
+  return [e.containerId, e.frameId, captionOwner(e), libraryInstanceId(e), ...(Array.isArray(e.groupIds) ? e.groupIds.map(id => 'group:' + id) : [])]
     .filter((id): id is string => typeof id === 'string');
 }
 
@@ -44,6 +44,20 @@ export function planEdits(original: SceneElement[], edited: SceneElement[], scop
   const before = new Map(original.filter(visible).map(e => [e.id, e]));
   const after = new Map(edited.filter(visible).map(e => [e.id, e]));
   const selected = new Set(scope);
+  // A scoped deletion may necessarily remove an attached connector, its
+  // label, or clean a reverse binding on an unselected endpoint. Do not treat
+  // that structural maintenance as permission to edit the endpoint itself.
+  const removed = deletionDependencies(before,[...selected].filter(id=>before.has(id)&&!after.has(id)));
+  function deletionMaintenance(old:SceneElement) {
+    const next = after.get(old.id);
+    if (!next) return removed.has(old.id);
+    const expected = {...old};
+    if (Array.isArray(old.boundElements)) {
+      expected.boundElements=old.boundElements.filter(item=>!removed.has(item.id));
+    }
+    if (typeof old.frameId==='string' && removed.has(old.frameId)) expected.frameId=null;
+    return content(expected)===content(next);
+  }
   const protectedIds = new Set([...before.values()].filter(e => e.locked).map(e => e.id));
   const captions = new Map<string, string>();
   for (const element of [...before.values(), ...after.values()]) {
@@ -95,7 +109,7 @@ export function planEdits(original: SceneElement[], edited: SceneElement[], scop
     const locked = [...component].some(key => protectedIds.has(key));
     const outside = !!scope.length && (![...component].some(key => selected.has(key)) || ids.some(key => {
       const old = before.get(key);
-      return old && !selected.has(key) && !owners(old).some(owner => selected.has(owner));
+      return old && !selected.has(key) && !owners(old).some(owner => selected.has(owner)) && !deletionMaintenance(old);
     }));
     groups.push({ id, ids, title, locked, outside });
   }

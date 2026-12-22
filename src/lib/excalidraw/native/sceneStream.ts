@@ -9,7 +9,7 @@ const sceneSchema = z.object({
   note: z.string().min(1).max(1200), title: z.string().min(1).max(120),
   action: z.enum(["create", "replace", "edit"]).optional(),
   removeIds: z.array(z.string().min(1).max(120)).max(2000).optional(),
-  elements: z.array(z.preprocess(normalizeSkeleton, skeletonSchema)).max(1500),
+  elements: z.array(z.preprocess(normalizeSkeleton, skeletonSchema)).max(1500).optional(),
 }).strict();
 type Phase = "start" | "key" | "colon" | "value" | "afterValue" | "element" | "afterElement" | "done";
 
@@ -99,6 +99,11 @@ export class NativeSceneDecoder {
       const result = sceneSchema.safeParse(value);
       if (!result.success) throw new Error(`模型场景格式无效：${result.error.issues[0]?.message}`);
       if (this.requireAction && !result.data.action) throw new Error("模型未声明生成或修改操作，原图已保留");
+      // In JSON mode some providers omit the empty elements array. Accept
+      // that omission only for an explicit nonempty removal-only edit;
+      // create/replace and an empty/no-op edit keep the full contract.
+      if (result.data.elements === undefined && (result.data.action !== 'edit' || !result.data.removeIds?.length || this.freshDrawing))
+        throw new Error("Only a removal-only edit may omit elements");
       if (result.data.removeIds?.some(id => this.ids.has(id)&&!this.replaceableDraftIds.has(id))) throw new Error("同一元素不能同时更新和删除");
       const removed=[...this.pendingDraftRemovals].filter(id=>!this.ids.has(id));
       if(removed.length)records.push({type:'remove',ids:removed});

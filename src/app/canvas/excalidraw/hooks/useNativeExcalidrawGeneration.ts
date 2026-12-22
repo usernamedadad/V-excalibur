@@ -37,6 +37,7 @@ import { profiles, type SceneStyle } from '@/lib/excalidraw/style/profiles';
 import {createNativeChatEdit} from '@/lib/excalidraw/native/chatEditAction';
 import {projectDraftId} from '@/lib/projectDrafts';
 import { requestsIndependentDraft } from '@/lib/excalidraw/native/draftIntent';
+import {directDelete,directDeleteEvents,deleteClarification} from '@/lib/excalidraw/native/deleteIntent';
 import { planEdits } from '@/lib/excalidraw/native/editPlan';
 
 interface Options {
@@ -168,6 +169,11 @@ export function useNativeExcalidrawGeneration(options: Options) {
       const explicitIds = mode === "edit" ? Object.keys(selected).filter(id => selected[id]
         && !original.some((element: SceneElement) => element.id === id && isStyleDecoration(element))) : [];
       const base = mode === "edit" ? unstyleAppearance(original as StyleElement[]).filter(element => !element.isDeleted) : [];
+      const deletion=directDelete(prompt,base,explicitIds);
+      if(deletion?.kind==='clarify'){
+        current.setMessages([...beforeTurn,userTurn,{id:runId+':assistant',role:'assistant',content:deleteClarification(deletion.why,current.en)}]);
+        return;
+      }
       const hasLocks = base.some(element => element.locked);
       const preferences = readDrawingPreferences();
       const useDefaults = mode === 'generate' && original.length === 0
@@ -182,13 +188,13 @@ export function useNativeExcalidrawGeneration(options: Options) {
         ? drawingStyle.style === 'original' ? originalPaper : profiles[drawingStyle.style].paper : originalState.viewBackgroundColor;
       const present = (elements: SceneElement[], edit: boolean) =>
         applySceneAppearance(elements as StyleElement[], edit ? currentStyle : drawingStyle.style, corners, originalPaper);
-      const repair = nativeRepairContext(base, prompt, explicitIds);
+      const repair = deletion ? {issues:[],scope:deletion.ids,repairing:false} : nativeRepairContext(base, prompt, explicitIds);
       const selectedIds = repair.scope;
       const lookup = mode === 'generate' && !base.length ? needsDiagramLibrary : needsLibraryLookup;
       const libraryCatalogue = lookup(prompt) || needsLibraryLookup(preferences.instructions) || needsLibraryLookup(instruction?.text || '');
       // Matching local metadata costs no model turn. Even ordinary drawings can
       // reuse a suitable object without the user having to ask for the library.
-      const libraryItems = await availableLibraryItems([prompt, instruction?.text].filter(Boolean).join('\n'), base, { catalogue: libraryCatalogue });
+      const libraryItems = deletion ? [] : await availableLibraryItems([prompt, instruction?.text].filter(Boolean).join('\n'), base, { catalogue: libraryCatalogue });
       assertLive();
       let action: "create" | "replace" | "edit" = mode === "edit" ? "edit" : "create";
       let design = new NativeDesign(base, selectedIds, libraryItems.map(item => item.libraryItemId));
@@ -223,17 +229,20 @@ export function useNativeExcalidrawGeneration(options: Options) {
         if (edit || hasLocks) return;
         previewQueue.schedule(isCurrent=>publishPreview(render,edit,isCurrent));
       };
-      const response = await modelFetch("/api/excalidraw/stream", {
-        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
-        body: JSON.stringify({ conversation:snapshot.messages?.filter(message => !message.pending).slice(-6).map(({role,content}) => ({role,content:content.slice(0,2000)})), projectId: current.projectId, runId, mode, selectedIds, elements: base, availableLibraryItems: libraryItems,libraryCatalogue,
-          baseRevision: sceneEditSignature(snapshot.excalidrawData?.elements || []),
-          prompt: composeDrawingPrompt(prompt, useChatStore.getState().contextSources, preferences.instructions, instruction, 60_000), intentPrompt: prompt,
-          reasoningEffort: current.reasoningEffort,nativeComposition:mode==='edit'?currentComposition(base,snapshot.nativeComposition):null }),
-      });
-      if (!response.ok || !response.body) throw await generationResponseError(response);
+      const remoteEvents=async function*():AsyncGenerator<NativeEvent>{
+        const response = await modelFetch("/api/excalidraw/stream", {
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+          body: JSON.stringify({ conversation:snapshot.messages?.filter(message => !message.pending).slice(-6).map(({role,content}) => ({role,content:content.slice(0,2000)})), projectId: current.projectId, runId, mode, selectedIds, elements: base, availableLibraryItems: libraryItems,libraryCatalogue,
+            baseRevision: sceneEditSignature(snapshot.excalidrawData?.elements || []),
+            prompt: composeDrawingPrompt(prompt, useChatStore.getState().contextSources, preferences.instructions, instruction, 60_000), intentPrompt: prompt,
+            reasoningEffort: current.reasoningEffort,nativeComposition:mode==='edit'?currentComposition(base,snapshot.nativeComposition):null }),
+        });
+        if (!response.ok || !response.body) throw await generationResponseError(response);
+        for await(const row of readSse(response.body,controller.signal))yield JSON.parse(row) as NativeEvent;
+      };
+      const events=deletion ? directDeleteEvents(deletion.ids,snapshot.draftTitle?.trim().slice(0,120) || 'Drawing') : remoteEvents();
       let completed = false;
-      for await (const data of readSse(response.body, controller.signal)) {
-        const event = JSON.parse(data) as NativeEvent;
+      for await (const event of events) {
         assertLive(!['source-delta', 'note-delta', 'reasoning-delta','library-tool'].includes(event.type));
         if (event.type === "error") {failureContext=event.diagnostic;throw new Error(event.message);}
         if (event.type === "started") {
@@ -346,6 +355,8 @@ export function useNativeExcalidrawGeneration(options: Options) {
             const allowed = plan.select(plan.defaults);
             if (!allowed.changes.size) throw new Error(current.en ? 'No unlocked changes inside the edit scope; the drawing was kept.' : '没有可安全修改的图元，已保留原图。');
             partial = allowed.changes.size !== plan.changes.size;
+            if(deletion && (partial || deletion.ids.some(id=>allowed.elements.some(e=>e.id===id && !e.isDeleted))))
+              throw Error(current.en?'Not all requested items could be safely deleted. Nothing changed.':'目标中有无法安全删除的图元，画布未改动。');
             elements = allowed.elements;
             if (partial) {
               rawElements = unstyleAppearance(elements as StyleElement[]).filter(e => !e.isDeleted);
@@ -365,8 +376,8 @@ export function useNativeExcalidrawGeneration(options: Options) {
           timing.completedAt = completedAt;
           const completedTurn: Message[] = [...beforeTurn, userTurn, {
             id: runId+':assistant', role: "assistant", ...(nativeEdit?{nativeEdit}:{}), content: partial ? (current.en ? "Updated the editable items in scope; other items were kept." : "已修改范围内可编辑的图元，其他图元保持不变。") : [...notes, ...(event.warnings || [])].filter(Boolean).join("\n\n")
-              || (action === "edit" ? (current.en ? "Edits applied and saved" : "修改已完成并保存") : "图表已生成并保存"),
-            code: JSON.stringify({ runId, context:generationContext,outcome:'saved',
+              || (deletion ? (current.en ? 'Deleted the requested items.' : '已删除指定图元。') : action === "edit" ? (current.en ? "Edits applied and saved" : "修改已完成并保存") : "图表已生成并保存"),
+            code: JSON.stringify({ runId, ...(deletion?{source:'local-native-command'}:{}), context:generationContext,outcome:'saved',
               appearance:{style, lineStyle:action === 'edit' ? 'inherit' : drawingStyle.lineStyle}, records, previousAttempts,correctedNote,libraryCalls, presentation: event.presentation, warnings: event.warnings, diagnostics:event.diagnostics,
               omittedConnections: [...converter.omittedConnections], timing, elements }), codeLanguage: "Excalidraw generation record",
             durationMs: completedAt - timing.requestedAt,
@@ -391,12 +402,12 @@ export function useNativeExcalidrawGeneration(options: Options) {
           // Commit in a separate synchronous update so undo has its baseline,
           // but the browser cannot paint that baseline between the two updates.
           const commitScene = () => api.updateScene({ elements, appState: { viewModeEnabled: false, viewBackgroundColor: paper,
-            ...(action !== 'edit' ? clearSelection : {}) }, captureUpdate: "IMMEDIATELY" });
+            ...(action !== 'edit' || deletion ? clearSelection : {}) }, captureUpdate: "IMMEDIATELY" });
           if (previewVisible) flushSync(commitScene);
           else commitScene();
           if (action !== "edit") api.scrollToContent(elements, { fitToContent: true, viewportZoomFactor: 0.85, animate: false });
           current.cancelPendingSceneSave(api.getSceneElementsIncludingDeleted());
-          finishInstruction(current.projectId, instruction);
+          if (!deletion) finishInstruction(current.projectId, instruction);
           current.setMessages(completedTurn);
           break;
         }

@@ -23,7 +23,12 @@ export function describeDraft(snapshot: ProjectRecord, versionId?: string) {
     id: projectDraftId(snapshot), versionId, mode: snapshot.lastMode,
     title: snapshot.draftTitle || snapshot.name || '未命名图稿',
     createdAt: snapshot.draftCreatedAt, updatedAt: snapshot.updatedAt,
-    hasContent: hasDraftContent(snapshot),
+    // A legitimately empty drawing can still have a recoverable deletion.
+    // Do not admit empty generations or unrelated chat inherited from another draft.
+    hasContent: hasDraftContent(snapshot) || (snapshot.lastMode==='excalidraw' && snapshot.excalidrawSource==='native'
+      && snapshot.messages?.some(m=>m.nativeEdit?.draftId===projectDraftId(snapshot)
+        && m.nativeEdit.version===1 && Array.isArray(m.nativeEdit.changes) && (m.nativeEdit.state==='applied'
+          ? m.nativeEdit.changes.some(c=>c?.before&&!c.after) : m.nativeEdit.state==='undone' && m.nativeEdit.changes.some(c=>!c?.before&&c?.after)))===true),
   };
 }
 type DraftInfo = ReturnType<typeof describeDraft>;

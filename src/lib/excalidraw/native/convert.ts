@@ -79,7 +79,8 @@ export class NativeSceneConverter {
     const libraryParts:SceneElement[]=[];
     const boundLabelStyles = new Map<string, Record<string, unknown>>();
     const labelOnlyHosts = new Set<string>();
-    let changes = [...design.changes.values()].filter(element => design.ready(element));
+    let changes = [...design.changes.values()].filter(element => ids.has(element.id) && design.ready(element)).map(element=>
+      element.label && !ids.has(design.labelId(element.id)) ? {...element,label:undefined} : element);
     const linkedAssets = changes.some(e => e.type === 'library') && changes.filter(e => e.connection).length >= 2;
     const graph = changes.filter(e => e.connection).length >= 3;
     const preserve = !design.base.size && this.options.preserveComposition;
@@ -97,7 +98,7 @@ export class NativeSceneConverter {
         {type:'text',x:0,y:0,text,fontSize,fontFamily:lineStyle === 'plain' ? FONT_FAMILY.Helvetica : FONT_FAMILY.Excalifont}
       ])[0].width);
     }
-    changes.push(...followBoundArrows(design.base, changes));
+    changes.push(...followBoundArrows(design.base, changes).filter(e=>ids.has(e.id)));
     const positioned = new Map(changes.map(e=>[e.id,e]));
     const structuredTextIds = new Set(changes.flatMap(change => change.contentSlots
       ? [change.contentSlots.title, change.contentSlots.body, change.contentSlots.footer].filter(Boolean) : []));
@@ -354,6 +355,18 @@ export class NativeSceneConverter {
     // Binding bookkeeping is the sole permitted change to an untouched endpoint.
     const byId = new Map(output.map(element => [element.id, element]));
     output.forEach(element => {
+      if (typeof element.frameId==='string' && !byId.has(element.frameId) && design.removed.has(element.frameId)) {
+        element.frameId=null;
+        emitted.add(element.id);
+      }
+      // Existing connectors may be explicitly rebound or unbound in the same
+      // edit. An omitted old binding must never survive a target deletion.
+      for (const side of ['start','end']) {
+        const binding=element[side+'Binding'] as {elementId?:string}|null|undefined;
+        if (binding?.elementId && !byId.has(binding.elementId) && design.base.has(binding.elementId) && !ids.has(binding.elementId)) {
+          element[side+'Binding']=null; emitted.add(element.id);
+        }
+      }
       const bound = element.boundElements as Array<{ id: string; type: string }> | undefined;
       const seen = new Set<string>();
       if (bound) element.boundElements = bound.filter(item => {

@@ -7,7 +7,7 @@ const nativeOutputFormat=`OUTPUT
 Return ONLY one JSON object, no Markdown or narration:
 {"action":"create|replace|edit","note":"one or two brief sentences about the layout and main relationships, in the user language","title":"short title","removeIds":[],"elements":[native primitives]}
 Emit action FIRST, then note, title, removeIds, elements. The note introduces what you will draw; do not claim geometry was validated or list tool activity. Emit complete objects progressively, in back-to-front reading order, with related artwork and captions near each other. Closing the root object completes the design. No operation wrappers or finish record. Escape text newlines as \\n. Each ID appears once and cannot also appear in removeIds. Omit unnecessary default fields.
-Use create on an empty canvas. Use replace for a genuinely independent drawing, edit for changes to the current subject. Infer this from meaning, currentScene and conversation, not trigger words. With selectedIds always edit. A replace contains a complete new scene; an edit contains only changed/new elements and explicit removals.
+Use create on an empty canvas. Use replace for a genuinely independent drawing, edit for changes to the current subject. Infer this from meaning, currentScene and conversation, not trigger words. With selectedIds always edit. A replace contains a complete new scene; an edit contains only changed/new elements and explicit removals. For a deletion-only edit, return action:"edit", removeIds with the requested existing IDs, and elements:[]. Explicit deletion of the entire drawing may leave zero elements. Do not return an empty create or replace, and do not add placeholder shapes to a removal-only edit.
 
 PRIMITIVES
 ${primitives()}`;

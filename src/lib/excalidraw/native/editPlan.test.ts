@@ -44,3 +44,19 @@ it('reports missing reverse and forward references without guessing curved paths
   const result = sceneQuality([{ ...other, boundElements: [{ id:'missing' }] }, { ...edge, roundness:{type:2} }]);
   expect(result.metrics).toMatchObject({ dangling:2, measured:0, arrows:1 });
 });
+
+it('accepts scoped deletion and only necessary attachment bookkeeping while preserving a neighbour',()=>{
+ const a={...node,boundElements:[{id:'b',type:'text'},{id:'e',type:'arrow'}]};
+ const c={...other,boundElements:[{id:'e',type:'arrow'}]};
+ const arrow={...edge,endBinding:{elementId:'c'}};
+ const cap={...label,id:'cap',containerId:null,customData:{autoFlowConnectorCaption:{arrowId:'e',captionId:'cap'}}};
+ const before=[a,label,arrow,cap,c],candidate=[{...c,boundElements:[]}];
+ const plan=planEdits(before,candidate,['a']);
+ expect(plan.select(plan.defaults).elements).toEqual(candidate);
+ expect(plan.groups).toHaveLength(1);
+ // The same binding repair must not open an outside node to arbitrary edits.
+ const tampered=planEdits(before,[{...c,x:180,boundElements:[]}],['a']);
+ expect(tampered.defaults).toHaveLength(0);
+ const lockedPlan=planEdits([a,label,{...arrow,locked:true},cap,c],candidate,['a']);
+ expect(lockedPlan.defaults).toHaveLength(0);
+});

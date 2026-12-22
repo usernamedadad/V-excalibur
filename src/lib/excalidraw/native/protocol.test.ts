@@ -26,12 +26,13 @@ it("protects selection and preserves the untouched scene without semantic recons
   expect(design.base.get("untouched")).toEqual(untouched);
   expect(() => design.accept({ type: "remove", ids: ["untouched"] })).toThrow("选区外");
 });
-it("rejects duplicate IDs and deletions that orphan preserved connectors", () => {
+it("rejects duplicate IDs and removes connectors that would otherwise become orphaned", () => {
   const design = new NativeDesign();
   expect(() => design.accept({ type: "upsert", elements: [card, card] })).toThrow("重复");
   const edited = new NativeDesign([card, { id: "edge", type: "arrow", startBinding: { elementId: "card" } }] as SceneElement[]);
   edited.accept({ type: "remove", ids: ["card"] });
-  expect(() => edited.accept({ type: "finish", title: "图" })).toThrow("绑定失效");
+  expect(() => edited.accept({ type: "finish", title: "图" })).not.toThrow();
+  expect(edited.ids().size).toBe(0);
 });
 it("assembles SSE across UTF-8 and CRLF boundaries and cancels the underlying reader", async () => {
   const bytes = new TextEncoder().encode('data: {"text":"中文"}\r\n\r\ndata: [DONE]\n\n');

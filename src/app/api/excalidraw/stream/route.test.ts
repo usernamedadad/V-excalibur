@@ -366,3 +366,43 @@ it.each([
   expect(system).toContain(hint);expect(system.includes('Preserve every requested participant')).toBe(structured);
   expect(JSON.stringify(messages.filter(m=>m.role==='user'))).toContain(prompt);
 });
+
+const deletionBase=['a','b'].map((id,i)=>({id,type:'rectangle',x:i*240,y:0,width:180,height:100,version:1,versionNonce:1}));
+const deletionRequest=(selectedIds:string[]=[])=>new Request('http://localhost/api/excalidraw/stream',{
+ method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   projectId:'p1',runId:'delete-fixture',mode:'edit',prompt:'Delete the requested nodes, without drawing anything else.',
+   elements:deletionBase,selectedIds,baseRevision:sceneEditSignature(deletionBase),reasoningEffort:'none'
+ }),
+});
+it.each([true,false].flatMap(elementsField=>[true,false].map(all=>({elementsField,all}))))(
+ 'streams only valid remove records and completes (empty elements explicit=$elementsField, deletes all=$all)',
+ async({elementsField,all})=>{
+   vi.stubEnv('NATIVE_CONTENT_REVIEW','');
+   const ids=all?['a','b']:['a'];
+   const provider=JSON.stringify({action:'edit',note:'Removed requested nodes',title:'Edited drawing',removeIds:ids,
+     ...(elementsField?{elements:[]}: {})});
+   vi.mocked(callLLMStream).mockImplementation(async()=>upstream(provider));
+   const output=await events(await POST(deletionRequest(all?[]:['a'])));
+   const records=output.filter(e=>e.type==='record').map(e=>e.record);
+   expect(output.at(-1)).toMatchObject({type:'complete',title:'Edited drawing'});
+   expect(output.some(e=>e.type==='generation-reset')).toBe(false);
+   expect(records.filter(r=>r.type==='upsert')).toEqual([]);
+   expect(records.filter(r=>r.type==='remove').flatMap(r=>r.ids)).toEqual(ids);
+   expect(records.at(-1)).toEqual({type:'finish',title:'Edited drawing'});
+   expect(callLLMStream).toHaveBeenCalledTimes(1);
+ });
+it.each([
+ ['empty response','',[]],
+ ['no-op edit',JSON.stringify({action:'edit',note:'Nothing',title:'Empty',removeIds:[],elements:[]}),[]],
+ ['unknown deletion',JSON.stringify({action:'edit',note:'Remove',title:'Invalid',removeIds:['missing'],elements:[]}),[]],
+ ['outside selection',JSON.stringify({action:'edit',note:'Remove',title:'Invalid',removeIds:['b'],elements:[]}),['a']],
+ ['duplicate IDs',JSON.stringify({action:'edit',note:'Remove',title:'Invalid',removeIds:['a','a'],elements:[]}),[]],
+ ['empty replacement',JSON.stringify({action:'replace',note:'Empty',title:'Invalid',removeIds:[],elements:[]}),[]],
+ ['unsupported provider NDJSON','{"type":"action","action":"edit"}\n{"type":"remove","ids":["a"]}\n{"type":"finish","title":"Edited"}',[]],
+] as [string,string,string[]][])('rejects %s without reporting a successful edit',async(_label,body,selectedIds)=>{
+ vi.stubEnv('NATIVE_CONTENT_REVIEW','');
+ vi.mocked(callLLMStream).mockImplementation(async()=>upstream(body));
+ const output=await events(await POST(deletionRequest(selectedIds)));
+ expect(output.at(-1)?.type).toBe('error');
+ expect(output.some(e=>e.type==='complete')).toBe(false);
+});

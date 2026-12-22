@@ -4,6 +4,8 @@ import { recordSchema } from "./protocol";
 import { NativeSceneConverter } from "./convert";
 import { inspectNativeReadability } from './inspection';
 import {loadSkeletonFonts} from '@/lib/converter/loadSkeletonFonts';
+import { createNativeChatEdit, advanceNativeChatEdit } from './chatEditAction';
+import { planEdits } from './editPlan';
 
 vi.mock("@/lib/converter/loadSkeletonFonts", () => ({ loadSkeletonFonts: vi.fn() }));
 vi.mock("@excalidraw/excalidraw", () => ({ FONT_FAMILY: { Excalifont: 5, Helvetica: 2, Nunito: 6 },
@@ -437,4 +439,65 @@ it("deduplicates identical committed reverse references on an edited host withou
   const scene=await new NativeSceneConverter(design).render(true);
   expect(scene.find(e=>e.id==='a')?.boundElements).toEqual([{id:'a-label',type:'text'}]);
   expect(scene.find(e=>e.id==='b')?.boundElements).toEqual(nodes[1].boundElements);
+});
+
+it('deletes only the chosen node, its bound label, incident arrows and their owned captions', async()=>{
+  const a={id:'a',type:'rectangle',x:20,y:20,width:90,height:55,boundElements:[{id:'al',type:'text'},{id:'edge',type:'arrow'}]};
+  const b={...a,id:'b',x:240,boundElements:[{id:'bl',type:'text'},{id:'edge',type:'arrow'},{id:'keep',type:'arrow'}]};
+  const c={...a,id:'c',x:440,boundElements:[{id:'keep',type:'arrow'}]};
+  const al={id:'al',type:'text',x:45,y:35,text:'A',containerId:'a'};
+  const bl={...al,id:'bl',x:265,text:'B',containerId:'b'};
+  const edge={id:'edge',type:'arrow',x:110,y:45,points:[[0,0],[130,0]],startBinding:{elementId:'a'},endBinding:{elementId:'b'}};
+  const cap={id:'cap',type:'text',x:180,y:70,text:'edge caption',customData:{autoFlowConnectorCaption:{arrowId:'edge',captionId:'cap'}}};
+  const keep={...edge,id:'keep',x:330,startBinding:{elementId:'b'},endBinding:{elementId:'c'}};
+  const free={id:'note',type:'text',x:1,y:1,text:'unrelated note'};
+  const before=[a,al,b,bl,edge,cap,c,keep,free];
+  const d=new NativeDesign(before,['a']);d.accept({type:'remove',ids:['a']});d.accept({type:'finish',title:'Delete node'});
+  const elements=await new NativeSceneConverter(d,'delete selected node').render(true);
+  expect(elements.map(e=>e.id)).toEqual(['b','bl','c','keep','note']);
+  expect(elements.find(e=>e.id==='b')?.boundElements).toEqual([{id:'bl',type:'text'},{id:'keep',type:'arrow'}]);
+  expect(elements.find(e=>e.id==='bl')).toEqual(bl);
+  expect(elements.find(e=>e.id==='c')).toEqual(c);
+  expect(elements.find(e=>e.id==='keep')).toEqual(keep);
+  expect(elements.find(e=>e.id==='note')).toEqual(free);
+  const plan=planEdits(before,elements,['a']);
+  const applied=plan.select(plan.defaults).elements;
+  const action=createNativeChatEdit(before,applied,'draft');
+  const manual=applied.map(e=>e.id==='note'?{...e,text:'changed independently'}:e);
+  const undone=advanceNativeChatEdit(manual,action,'draft');
+  expect(undone.elements.filter(e=>!e.isDeleted).map(e=>e.id)).toEqual(before.map(e=>e.id));
+  expect(undone.elements.find(e=>e.id==='note')?.text).toBe('changed independently');
+  const reapplied=advanceNativeChatEdit(undone.elements,undone.action,'draft');
+  expect(reapplied.elements.filter(e=>!e.isDeleted).map(e=>e.id)).toEqual(elements.map(e=>e.id));
+});
+it('supports deletion of multiple elements and the last element without accepting an empty fresh drawing',async()=>{
+ const a={id:'a',type:'rectangle',x:0,y:0,width:80,height:50};
+ const b={...a,id:'b',x:120};
+ const d=new NativeDesign([a,b],['a','b']);d.accept({type:'remove',ids:['a','b']});d.accept({type:'finish',title:'Empty'});
+ expect(await new NativeSceneConverter(d,'remove selected nodes').render(true)).toEqual([]);
+ const last=new NativeDesign([a],['a']);last.accept({type:'remove',ids:['a']});last.accept({type:'finish',title:'Empty'});
+ expect(last.ids().size).toBe(0);
+ expect(()=>new NativeDesign().accept({type:'finish',title:'Empty'})).toThrow();
+});
+
+it('cleans frame membership but does not delete an unselected frame member',async()=>{
+  const frame={id:'frame',type:'frame',x:0,y:0,width:300,height:200,children:['box']};
+  const box={id:'box',type:'rectangle',x:20,y:20,width:100,height:60,frameId:'frame'};
+  const before=[frame,box],d=new NativeDesign(before,['frame']);
+  d.accept({type:'remove',ids:['frame']});d.accept({type:'finish',title:'Ungroup frame'});
+  const rendered=await new NativeSceneConverter(d).render(true);
+  expect(rendered).toHaveLength(1);expect(rendered[0]).toMatchObject({...box,frameId:null});
+  const plan=planEdits(before,rendered,['frame']);
+  expect(plan.select(plan.defaults).elements).toEqual(rendered);
+});
+it('cannot delete an unrelated node even in a batch with dependent arrows',()=>{
+  const a={id:'a',type:'rectangle',x:0,y:0,width:100,height:60};
+  const b={...a,id:'b',x:200};
+  const edge={id:'e',type:'arrow',x:100,y:20,points:[[0,0],[100,0]],startBinding:{elementId:'a'},endBinding:{elementId:'b'}};
+  const d=new NativeDesign([a,b,edge],['a']);
+  expect(()=>d.accept({type:'remove',ids:['e','a','b']})).toThrow();
+  expect(d.removed.size).toBe(0);
+  expect(()=>d.accept({type:'remove',ids:['e','a']})).not.toThrow();
+  d.accept({type:'finish',title:'Delete A'});
+  expect([...d.ids()]).toEqual(['b']);
 });

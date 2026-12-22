@@ -158,6 +158,13 @@ export function useExcalidrawProject(options: Options) {
               .filter((element) => !element.isDeleted)
               .map((element) => element.id)
               .filter((id): id is string => typeof id === "string"));
+            // SDK hydration exposes no visible IDs when this saved draft
+            // contains only tombstones. There is nothing to wait for.
+            if (!expectedInitialIdsRef.current.size) {
+              expectedInitialIdsRef.current=null;
+              initialSceneReadyRef.current=true;
+              setSceneReady(true);
+            }
           } else if (data.excalidrawSource === "native" || data.visualDocument || !data.diagramDocument?.semantic.nodes.length
             && !data.diagramDocument?.semantic.containers.length
             && !data.diagramDocument?.semantic.edges.length) {

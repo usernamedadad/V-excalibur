@@ -225,3 +225,23 @@ it('keeps conflicting captions and unrelated fields invalid on fresh drawings', 
     expect(() => new NativeSceneDecoder(true, new Set(), true).feed(wire, true)).toThrow();
   }
 });
+
+it.each([true,false])('decodes removal-only scene envelopes with or without explicit empty elements=%s',elementsField=>{
+  const body={action:'edit',note:'Remove A',title:'Edited',removeIds:['a','b'],...(elementsField?{elements:[]}: {})};
+  const decoder=new NativeSceneDecoder(true),records:NativeRecord[]=[];
+  for(const c of JSON.stringify(body))records.push(...decoder.feed(c));
+  records.push(...decoder.feed('',true));
+  expect(records).toEqual([{type:'action',action:'edit'},{type:'note',text:'Remove A'},
+    {type:'remove',ids:['a','b']},{type:'finish',title:'Edited'}]);
+});
+
+it('keeps omitted elements restricted to an explicit removal-only edit (not NDJSON or a blank scene)',()=>{
+ const base={note:'fixture',title:'fixture'};
+ for(const envelope of [
+   {...base,action:'create',removeIds:['a']},{...base,action:'replace',removeIds:['a']},
+   {...base,action:'edit',removeIds:[]},{...base,removeIds:['a']},{...base,action:'edit'},
+   {...base,action:'edit',removeIds:['a'],elements:null}])
+  expect(()=>new NativeSceneDecoder(true).feed(JSON.stringify(envelope),true)).toThrow();
+ expect(()=>new NativeSceneDecoder(true,new Set(),true).feed(JSON.stringify({...base,action:'edit',removeIds:['a']}),true)).toThrow();
+ expect(()=>new NativeSceneDecoder(true).feed('{"type":"action","action":"edit"}\n{"type":"remove","ids":["a"]}\n{"type":"finish","title":"Edited"}',true)).toThrow();
+});

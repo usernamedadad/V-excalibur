@@ -9,6 +9,37 @@ import {NativeSceneFailure} from './failure';
 import {effectiveNativeMotion,assertNativeMotionReferences} from '@/lib/svgMotion/native';
 
 export type SceneElement = Record<string, unknown> & { id: string; type: string };
+/** Only exact native ownership and bound endpoints count as deletion dependencies.
+ * A geometric neighbour is never a deletion dependency. */
+export function captionOwner(element: SceneElement) {
+  const link = (element.customData as {autoFlowConnectorCaption?:{arrowId?:string;captionId?:string}} | undefined)?.autoFlowConnectorCaption;
+  return link?.captionId === element.id ? link.arrowId : undefined;
+}
+export function deletionDependencies(base: ReadonlyMap<string,SceneElement>, seeds: Iterable<string>, changes: ReadonlyMap<string,NativeSkeleton> = new Map()) {
+  const deleted = new Set(seeds);
+  if (!deleted.size) return deleted;
+  // Existing labels and stock strokes belong to their owner. An unchanged
+  // connector loses its meaning if any of its bound endpoints is deleted.
+  // Explicit rewiring in the same response takes precedence over this closure.
+  let grew = true;
+  while(grew) {
+    grew = false;
+    for (const e of base.values()) {
+      if (deleted.has(e.id)) continue;
+      const change = changes.get(e.id);
+      const instance = libraryInstanceId(e);
+      const ownerDeleted = [e.containerId,captionOwner(e),instance !== e.id ? instance : undefined].some(id=>typeof id==='string' && deleted.has(id));
+      const lostEndpoint = ['arrow','line'].includes(e.type) && ['start','end'].some(side=>{
+        const key = side as 'start'|'end';
+        const specified = change?.connection ? change.connection[key].id : change?.[key] !== undefined ? change[key]?.id :
+          (e[key+'Binding'] as {elementId?:string}|null|undefined)?.elementId;
+        return !!specified && deleted.has(specified);
+      });
+      if (ownerDeleted || (lostEndpoint && !change)) { deleted.add(e.id); grew = true; }
+    }
+  }
+  return deleted;
+}
 export class NativeDesign {
   composition?:import('../composition/plan').CompositionPlan;
   readonly base = new Map<string, SceneElement>();
@@ -26,7 +57,7 @@ export class NativeDesign {
     // A selected card includes its native bound label, not unrelated neighbours.
     const selected = new Set(scope);
     // Expand only this design's permissions; never mutate the request/repair scope.
-    elements.forEach(element => { if (selected.has(String(element.containerId)) || selected.has(libraryInstanceId(element) || "")) this.scope.add(element.id); });
+    elements.forEach(element => { if (selected.has(String(element.containerId)) || selected.has(captionOwner(element) || "") || selected.has(libraryInstanceId(element) || "")) this.scope.add(element.id); });
   }
   accept(record: NativeRecord) {
     if (this.finished) throw new Error("结束标记后不允许修改场景");
@@ -43,12 +74,15 @@ export class NativeDesign {
         this.changes.set(element.id, element);
       });
     } else if (record.type === "remove") {
+      // Allow a model to explicitly list the same attached elements that our
+      // deletion closure removes anyway, but not an unrelated neighbour.
+      const permitted = deletionDependencies(this.base,
+        [...this.removed,...record.ids.filter(id=>!this.scope.size || !this.base.has(id) || this.scope.has(id))],this.changes);
       record.ids.forEach(id => {
-        this.assertScope(id);
-        if (!this.base.has(id) && !this.changes.has(id)) throw new Error("删除引用了不存在的元素");
-        this.removed.add(id);
-        this.changes.delete(id);
+        if (!permitted.has(id)) this.assertScope(id);
+        if (!this.base.has(id) && !this.changes.has(id) && !this.ids().has(id)) throw new Error("删除引用了不存在的元素");
       });
+      record.ids.forEach(id=>{this.removed.add(id);this.changes.delete(id);});
     } else if (record.type === "finish") {
       expandGroupMembership(this.changes, this.base, this.removed);
       normalizeSceneChannelScope(this.changes,this.ids());
@@ -62,13 +96,13 @@ export class NativeDesign {
     if (this.scope.size && this.base.has(id) && !this.scope.has(id)) throw new Error("模型尝试修改选区外的元素");
   }
   ids() {
-    const ids = new Set([...this.base.keys(), ...this.changes.keys()].filter(id => !this.removed.has(id)));
-    this.base.forEach(element => { if (this.removed.has(String(element.containerId))) ids.delete(element.id); });
+    const deleted = deletionDependencies(this.base,this.removed,this.changes);
+    const ids = new Set([...this.base.keys(), ...this.changes.keys()].filter(id => !deleted.has(id)));
     this.base.forEach(element => {
       const instance=libraryInstanceId(element);
-      if (instance && element.id !== instance && (this.removed.has(instance) || this.changes.get(instance)?.type === "library")) ids.delete(element.id);
+      if (instance && element.id !== instance && (deleted.has(instance) || this.changes.get(instance)?.type === "library")) ids.delete(element.id);
     });
-    this.changes.forEach(element => { if (element.label) ids.add(this.labelId(element.id)); });
+    this.changes.forEach(element => { if (element.label && ids.has(element.id) && !deleted.has(this.labelId(element.id))) ids.add(this.labelId(element.id)); });
     return ids;
   }
   /** Renderers consume immutable input while the SSE reader accepts new records. */
@@ -147,7 +181,7 @@ export class NativeDesign {
     if (!this.finished) throw new Error("模型没有完成场景");
     // A validated composition owns its cards, text and connectors. Artwork is
     // optional; an empty primitive delta is not an empty composition.
-    if (!this.ids().size && !this.composition?.subjects.length) throw new Error("模型没有生成可显示内容");
+    if (!this.ids().size && !this.composition?.subjects.length && !(this.base.size && this.removed.size)) throw new Error("模型没有生成可显示内容");
     if (!this.ids().size && this.composition) parseCompositionPlan(this.composition);
     const ids = this.ids();
     const finalElements=[...ids].flatMap(id=>{
@@ -170,7 +204,9 @@ export class NativeDesign {
       if (!retainedIds.has(element.id) || this.changes.has(element.id)) return;
       const start = element.startBinding as { elementId?: string } | null;
       const end = element.endBinding as { elementId?: string } | null;
-      if ([start?.elementId, end?.elementId, element.frameId].filter(Boolean).some(id => !this.ids().has(String(id)))) {
+      // A deleted frame is unwrapped, not an instruction to delete its members.
+      if ([start?.elementId, end?.elementId, element.frameId].filter(Boolean).some(id => !retainedIds.has(String(id)) &&
+        !(id === element.frameId && this.removed.has(String(id))))) {
         throw new Error(`删除导致保留元素 ${element.id} 的绑定失效`);
       }
     });
