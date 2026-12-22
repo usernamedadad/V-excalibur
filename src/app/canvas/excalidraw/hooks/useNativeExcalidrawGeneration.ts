@@ -35,7 +35,8 @@ import { isStyleDecoration, type StyleElement } from '@/lib/excalidraw/style/met
 import type { RectCorners } from '@/lib/excalidraw/style/corners';
 import { profiles, type SceneStyle } from '@/lib/excalidraw/style/profiles';
 import {createNativeChatEdit} from '@/lib/excalidraw/native/chatEditAction';
-import {projectDraftId} from '@/lib/projectDrafts';
+import {projectDraftId,projectDraftSession} from '@/lib/projectDrafts';
+import {clearNativePrompt,interruptedNativePrompt,nativePromptSessionStorage,rememberNativePrompt} from '@/lib/excalidraw/native/interruptedPrompt';
 import { requestsIndependentDraft } from '@/lib/excalidraw/native/draftIntent';
 import {directDelete,directDeleteEvents,deleteClarification} from '@/lib/excalidraw/native/deleteIntent';
 import { planEdits } from '@/lib/excalidraw/native/editPlan';
@@ -46,6 +47,8 @@ interface Options {
   rectCorners?: RectCorners;
   adoptGeneratedAppearance: (style: SceneStyle, corners: RectCorners, paper: string) => void;
   projectId: string;
+  recoveryProject?: ProjectRecord | null;
+  recoveryReady: boolean;
   flowBuild: FlowBuildController;
   abortControllerRef: React.MutableRefObject<AbortController | null>;
   interactionLockRef: React.MutableRefObject<boolean>;
@@ -96,6 +99,30 @@ export function useNativeExcalidrawGeneration(options: Options) {
     return () => { mounted.current = false; latest.current.abortControllerRef.current?.abort(); };
   }, [options.projectId]);
 
+  const recoveredScope = useRef<string | null>(null);
+  // Recover only the submitted text after an interrupted page, never a preview
+  // or an automatic provider retry. A durable reply already in the project wins.
+  useEffect(() => {
+    const current = latest.current, project = current.recoveryProject;
+    if (!current.recoveryReady || !project || current.abortControllerRef.current || current.isChatLoading) return;
+    const scope = JSON.stringify([project.id, projectDraftSession(project)]);
+    if (recoveredScope.current === scope) return;
+    recoveredScope.current = scope;
+    const interrupted = interruptedNativePrompt(nativePromptSessionStorage(), project);
+    if (!interrupted) return;
+    if (!current.inputValue.trim()) current.setInputValue(interrupted.prompt);
+    const userId=interrupted.runId+':user',replyId=interrupted.runId+':assistant';
+    current.setMessages(previous => {
+      if (previous.some(message=>message.id===replyId&&!message.pending)) return previous;
+      const next=previous.filter(message=>!message.pending);
+      if (!next.some(message=>message.id===userId)) next.push({id:userId,role:'user',content:interrupted.prompt});
+      next.push({id:replyId,role:'assistant',content:current.en
+        ? 'The previous request was interrupted before completion. Your drawing is unchanged. You can retry the same prompt.'
+        : '上次请求在完成前中断，原画布未更改。可以重新发送之前的提示词。'});
+      return next;
+    });
+  }, [options.recoveryProject, options.recoveryReady, options.isChatLoading]);
+
   const run = useCallback(async (prompt: string, mode: "generate" | "edit") => {
     const current = latest.current;
     const api = current.excalidrawAPI;
@@ -106,6 +133,9 @@ export function useNativeExcalidrawGeneration(options: Options) {
     setIsCommitting(false);
     setReasoning({text: "", streaming: true});
     const runId = crypto.randomUUID();
+    // Session storage survives reload of this tab but cannot leak a request
+    // into a new independent draft or another project. No scene is stored here.
+    if (current.recoveryProject) rememberNativePrompt(nativePromptSessionStorage(), current.recoveryProject, runId, prompt);
     const ticket = current.flowBuild.reserve();
     current.flowBuild.beginLive(ticket);
     const timing: NativeTiming = { requestedAt: Date.now() };
@@ -390,6 +420,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
             expectedSceneRevision: storedSceneRevision(snapshot),
             prompt, generatedTitle: action !== "edit" ? design.title : undefined, startNewDraft: action !== 'edit',
             excalidrawData: { elements, appState: { viewBackgroundColor: paper, gridSize: originalState.gridSize }, files: api.getFiles() } }, true);
+          clearNativePrompt(nativePromptSessionStorage(),current.projectId,runId);
           if (!live()) return;
           // Only the validated and saved scene enters the editor's undo history.
           if (previewVisible) {
@@ -432,7 +463,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
           ? "本次生成已超时，原画布已保留，可以重试"
           : (current.en ? "Generation stopped; the drawing was kept." : "本次生成已停止，原画布已保留")
           : nativeFailureMessage(failureContext || nativeFailure(failure)) || (failure instanceof Error ? failure.message : "生成失败");
-      current.setMessages(previous => [...previous.filter(item => !item.pending), { role: "assistant",
+      current.setMessages(previous => [...previous.filter(item => !item.pending), { id:runId+':assistant',role: "assistant",
         content: message, libraryActivity:{calls:libraryCalls.map(call=>call.state==='running'?{...call,state:'cancelled' as const}:call),used:[]},
         code: JSON.stringify({ runId, context:generationContext,
           outcome:controller.signal.aborted&&!previewFailure?(deadline.timedOut?'timed-out':'cancelled'):`${outcomeStage}-failed`,

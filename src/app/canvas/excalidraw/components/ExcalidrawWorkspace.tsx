@@ -91,6 +91,8 @@ export default function ExcalidrawWorkspace() {
     rectCorners: sceneStyle.corners,
     adoptGeneratedAppearance: sceneStyle.adoptGeneratedAppearance,
     projectId: projectState.project?.id || projectId,
+    recoveryProject: projectState.project,
+    recoveryReady: projectState.projectLoaded && projectState.sceneReady && Boolean(excalidrawAPI),
     flowBuild: flowBuild.controller,
     interactionLockRef: attachmentLockRef,
     flushSnapshot: projectState.flushAttachmentSnapshot,
@@ -139,7 +141,7 @@ export default function ExcalidrawWorkspace() {
   };
 
   useInitialDrawing({ project: projectState.project, mode: 'excalidraw', generate: handleGenerateFromPrompt,
-    ready: projectState.projectLoaded && projectState.sceneReady && Boolean(excalidrawAPI), restorePrompt: setInputValue });
+    ready: projectState.projectLoaded && projectState.sceneReady && Boolean(excalidrawAPI), restorePrompt: prompt=>setInputValue(current=>current.trim()?current:prompt) });
 
   const scheduleSaveRef = useRef(projectState.scheduleProjectSceneSave);
   const sequencePositionsRef = useRef<ParticipantPositions>(new Map());
