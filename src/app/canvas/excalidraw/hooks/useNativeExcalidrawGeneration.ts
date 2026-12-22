@@ -428,8 +428,8 @@ export function useNativeExcalidrawGeneration(options: Options) {
             if (impact.requiresConfirmation) {
               const proposal=createNativeChatProposal(original,allowed.elements,snapshot,impact.count);
               const message = current.en
-                ? 'Some existing content would be lost. Review the proposed change below. Your drawing has not changed.'
-                : '这次修改会影响现有内容。请核对下方的变更范围，画布尚未改动。';
+                ? 'This proposal affects existing drawing objects; it requires your confirmation before it can be applied.'
+                : '这项提议会影响现有图元，需要你确认后才会应用。';
               await saveReply(message,proposal);
               break;
             }
