@@ -37,9 +37,10 @@ import {svgMotionGuidance} from './svgMotionGuidance';
 import {nativeMotionTargets} from '@/lib/svgMotion/native';
 import {nativeFileIconPatches} from './nativeFileIconRepair';
 import {nativeOptionalCardIcons} from './nativeOptionalCardIcons';
+import {NativeOutcomeGate,parseNativeReply,nativeConversationContract} from './nativeConversation';
 
 type Input = { prompt: string; intentPrompt?: string; mode: 'generate' | 'edit'; reasoningEffort: ReasoningEffort; libraryCatalogue?:boolean;materialContract?:'subjects'|'composition';nativeComposition?:NativeCompositionDocument|null;
-  elements: Record<string, unknown>[]; selectedIds: string[]; conversation?: { role: 'user' | 'assistant'; content: string }[] };
+  replySupported?:boolean; elements: Record<string, unknown>[]; selectedIds: string[]; conversation?: { role: 'user' | 'assistant'; content: string }[] };
 class SceneFormatError extends Error {}
 class SceneRequirementsError extends Error {}
 function checked<T>(work: () => T): T {
@@ -99,12 +100,13 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       +'\n'+svgMotionGuidance(input.intentPrompt||input.prompt,nativeMotionTargets(base).length>0)
       +(input.libraryCatalogue&&chosen.length?'\n'+nativeSceneLookupInstructions:'');
   const systemPrompt=drawingPrompt
+    +(input.replySupported?'\n'+nativeConversationContract:'')
     +(chosen.length?'':'\n没有可引用的素材条目。用原生图形直接自绘，不要输出 type:library 或猜测素材 ID。');
   const initialLibrary=input.libraryCatalogue?nativeSceneLibraryContext(chosen,materialIntent.text,retainedIds)
     :input.mode==='generate'?nativeLibraryContext(chosen):chosen;
   const initiallyOffered=Array.isArray(initialLibrary)?initialLibrary.map(item=>item.libraryItemId):initialLibrary.rows.map(row=>String(row[0]));
   const messages:LLMMessage[] = [{ role: 'system', content: systemPrompt }, { role: 'user', content: JSON.stringify({
-    mode: input.mode, request: subjectInstructions?`${input.prompt}\n\n${subjectInstructions}`:input.prompt, selectedIds: repair.scope, conversation: input.conversation,
+    mode: input.mode, ...(input.replySupported?{currentUserRequest:input.intentPrompt??input.prompt}:{}), request: subjectInstructions?`${input.prompt}\n\n${subjectInstructions}`:input.prompt, selectedIds: repair.scope, conversation: input.conversation,
     readabilityIssues: repair.issues, availableLibraryItems:initialLibrary,
     libraryItemsAvailable:chosen.length,
     ...(input.libraryCatalogue?{libraryDirectory:nativeLibraryDirectory(chosen)}:{}),
@@ -121,6 +123,12 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
     if (signal.aborted) abort();
     let content = '', finished = false, receivedFinish = false, correctionPreviewAt = 0;
     let assistantMessage:LLMMessage|undefined,lastTitle='';
+    const allowReply=input.replySupported&&!attempt;
+    const gate=allowReply?new NativeOutcomeGate():undefined;
+    // A no-op edit must not publish operation records. Defer metadata until
+    // the first real mutation; drawing previews still stream immediately.
+    let committedRecords=false;
+    const deferredRecords:import('@/lib/excalidraw/native/protocol').NativeRecord[]=[];
     const scope = [...repair.scope, ...(draft && repair.scope.length ? draft.scene.filter(element => !base.some(old => old.id === element.id)).map(element => element.id) : [])];
     let design = new NativeDesign(draft?.scene ?? base, scope, allowedLibraryIds);
     let action: NativeAction = input.mode === 'edit' ? 'edit' : 'create', note = '';
@@ -132,6 +140,11 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
     // A forward-referenced connection waits for its endpoints, not for EOF.
     // Actual measured endpoint geometry is gated again by the shared converter.
     const publish = (record: import('@/lib/excalidraw/native/protocol').NativeRecord) => {
+      if(allowReply&&!committedRecords){
+        if(record.type!=='upsert'&&record.type!=='remove'){deferredRecords.push(record);return;}
+        committedRecords=true;deferredRecords.splice(0).forEach(record=>send({type:'record',record}));
+        if(!lastTitle&&decoder.title){lastTitle=decoder.title;send({type:'title',title:lastTitle});}
+      }
       if(record.type==='upsert'){
         const elements=record.elements.filter(element=>{
           // Quarantine the complete offending element, without editing its text.
@@ -196,7 +209,7 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       });
       if(decoder.title){
         design.title=decoder.title;
-        if(!attempt&&decoder.title!==lastTitle){lastTitle=decoder.title;send({type:'title',title:decoder.title});}
+        if(!attempt&&(!allowReply||committedRecords)&&decoder.title!==lastTitle){lastTitle=decoder.title;send({type:'title',title:decoder.title});}
       }
       if (decodeError) throw decodeError;
     });
@@ -204,7 +217,7 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       const stream = streamNativeLibraryScene(messages, config, input.libraryCatalogue?chosen:[], { signal: current.signal,
         maxTokens: outputTokenBudget({ modelId: config.modelId, ceiling: config.maxTokens, inputChars: 0, requested: experienceOutputLimit() ?? 16000 }),
         timeoutMs: nativeGenerationTimeoutMs(input.reasoningEffort), reasoningEffort: input.reasoningEffort,
-        useProviderOutputLimit: true, responseFormat: nativeResponseFormat(config, draft ? 'edit' : input.mode), includeUsage: true },send,{
+        useProviderOutputLimit: true, responseFormat: nativeResponseFormat(config, draft ? 'edit' : input.mode,!!allowReply), includeUsage: true },send,{
           intent:materialIntent.text,
           allowLookups:attempt===0,
           onSceneMessage:message=>{assistantMessage=message;},
@@ -230,10 +243,21 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
         content += text; observeNativeGeneration({ type: 'content', at: Date.now(), text });
         send({ type: 'source-delta', text });
         if (!timing.firstTokenAt) { timing.firstTokenAt = Date.now(); send({ type: 'first-token', at: timing.firstTokenAt }); }
-        accept(text);
+        const drawing=gate?gate.feed(text):text;
+        if(drawing)accept(drawing);
       }
       if (!finished) throw new Error('模型连接提前结束，原图未更改');
+      const remaining=gate?.feed('',true);
+      if(gate?.kind==='reply'||gate?.kind==='prose'){
+        const text=checked(()=>parseNativeReply(content,gate.kind as 'reply'|'prose'));
+        send({type:'reply',text});return;
+      }
+      if(remaining)accept(remaining);
       accept('', true); checked(() => design.assertComplete());
+      if (allowReply && base.length && action==='edit' && !design.changes.size && !design.removed.size){
+        send({type:'reply',text:/[\u3400-\u9fff]/.test(input.intentPrompt||input.prompt)
+          ?'画布未发生变化。':'The drawing was not changed.'});return;
+      }
       if (base.length && !design.changes.size && !design.removed.size)
         throw new Error('模型没有返回可执行的修改，原画布已保留。请明确要修改的文字、节点或关系后重试。');
       const composed = draft ? checked(() => draft!.compose(design, base, repair.scope, allowedLibraryIds, note)) : undefined;

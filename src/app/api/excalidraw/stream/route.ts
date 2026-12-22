@@ -22,6 +22,7 @@ const schema = z.object({
   baseRevision: z.string().max(250_000),
   elements: z.array(z.record(z.string(), z.unknown())).max(2000).default([]),
   selectedIds: z.array(z.string().max(120)).max(2000).default([]),
+  replySupported: z.boolean().optional(),
   conversation: z.array(z.object({role:z.enum(['user','assistant']),content:z.string().max(2000)})).max(6).optional(),
   libraryItemIds: z.array(z.string().max(120)).max(MAX_DESIGN_LIBRARY_ITEMS).optional(),
   availableLibraryItems: z.array(designLibraryItemSchema).max(MAX_DESIGN_LIBRARY_ITEMS).optional(),

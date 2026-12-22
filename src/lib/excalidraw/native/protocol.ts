@@ -152,5 +152,6 @@ export type NativeEvent =
   | { type: 'validation-status'; stage: 'content' | 'presentation' | 'expression'; state?: 'ready' | 'fallback' }
   | { type: 'repair-preview'; records: NativeRecord[] }
   | { type: "record"; record: NativeRecord }
+  | { type: "reply"; text: string }
   | { type: "complete"; title: string; timing: NativeTiming; warnings?: string[]; diagnostics?:Array<{subject?:string;message:string}>; presentation?: { aggregated: number; omitted: number; simplified?: number } }
   | { type: "error"; message: string; diagnostic?:import('./failure').NativeFailure };
