@@ -55,7 +55,7 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 <tr><td align="center" width="50%"><a href="public/gallery/studio/cloud-delivery.png"><img src="public/gallery/studio/cloud-delivery.png" alt="AWS 生产环境部署架构" width="100%"/></a><br/><a href="public/gallery/studio/cloud-delivery.png">AWS 生产环境部署架构</a></td><td align="center" width="50%"><a href="public/gallery/studio/mcp-renderer.png"><img src="public/gallery/studio/mcp-renderer.png" alt="网页画布 × 编程助手：共用原生渲染器" width="100%"/></a><br/><a href="public/gallery/studio/mcp-renderer.png">网页画布 × 编程助手：共用原生渲染器</a></td></tr>
 <tr><td align="center" width="50%"><a href="public/readme/gallery-registration-login.png"><img src="public/readme/gallery-registration-login.png" alt="用户注册与登录流程" width="100%"/></a><br/><a href="public/readme/gallery-registration-login.png">用户注册与登录流程</a></td><td align="center" width="50%"><a href="public/readme/gallery-installation-journey.png"><img src="public/readme/gallery-installation-journey.png" alt="文档安装、配置与使用旅程" width="100%"/></a><br/><a href="public/readme/gallery-installation-journey.png">文档安装、配置与使用旅程</a></td></tr>
 <tr><td align="center" width="50%"><a href="public/readme/mcp-optim.png"><img src="public/readme/mcp-optim.png" alt="优化算法：失败案例与算法选择" width="100%"/></a><br/><a href="public/readme/mcp-optim.excalidraw">优化算法：失败案例与算法选择</a></td><td align="center" width="50%"><a href="public/readme/gallery-lightbulb-laser-staged.svg"><img src="public/readme/gallery-lightbulb-laser-staged.svg" alt="灯泡与激光 · 动画" width="100%"/></a><br/>灯泡与激光 · 动画 · <a href="public/readme/gallery-lightbulb-laser-original.png">原图</a></td></tr>
-<tr><td align="center" width="50%"><a href="public/readme/gallery-receipt-ocr-platform.png"><img src="public/readme/gallery-receipt-ocr-platform.png" alt="收据 OCR 平台架构总览" width="100%"/></a><br/><a href="public/readme/gallery-receipt-ocr-platform.png">收据 OCR 平台架构总览</a></td><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png"><img src="public/readme/preview-sponge-character.png" alt="海绵宝宝 · 自由绘图" width="100%"/></a><br/><a href="public/templates/cases/sponge-character.png">海绵宝宝 · 自由绘图</a></td></tr>
+<tr><td align="center" width="50%"><a href="public/readme/gallery-receipt-ocr-platform.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="public/readme/gallery-receipt-ocr-platform.png"/><img src="public/readme/gallery-receipt-ocr-flow.svg" alt="收据 OCR 平台架构总览" width="100%"/></picture></a><br/><a href="public/readme/gallery-receipt-ocr-platform.png">收据 OCR 平台架构总览</a></td><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png"><img src="public/readme/preview-sponge-character.png" alt="海绵宝宝 · 自由绘图" width="100%"/></a><br/><a href="public/templates/cases/sponge-character.png">海绵宝宝 · 自由绘图</a></td></tr>
 </table>
 
 **动画示例**　[Kubernetes 网店流向动画](public/gallery/studio/kubernetes-shop.svg) · [可编辑原稿](public/gallery/studio/kubernetes-shop.excalidraw) · [DDoS 对象动画](public/gallery/studio/ddos-objects.svg)
@@ -81,6 +81,8 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 
 在编程工具里打开一张共享的 Excalidraw 画布。你可以直接修改图形，让 Agent 读取改动，在原图上接着画。关闭本地会话前可以下载可编辑原稿。
 
+https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
+
 ### 让 Agent 帮你安装
 
 本机需要 Node.js 22 或 24 和 npm。把下面这段话发给能修改项目配置的 Agent。绘图服务在本机运行，无需另配模型密钥。
@@ -93,8 +95,6 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 ```
 
 [查看各客户端配置与手动安装步骤](https://v-excalibur.top/mcp#install)
-
-https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 
 ## 快速开始
 

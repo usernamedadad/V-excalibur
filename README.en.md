@@ -55,7 +55,7 @@ Follow a receipt from upload to recognition. Watch the fallback service change c
 <tr><td align="center" width="50%"><a href="public/gallery/studio/cloud-delivery.png"><img src="public/gallery/studio/cloud-delivery.png" alt="AWS Production Deployment Architecture" width="100%"/></a><br/><a href="public/gallery/studio/cloud-delivery.png">AWS Production Deployment Architecture</a></td><td align="center" width="50%"><a href="public/gallery/studio/mcp-renderer.png"><img src="public/gallery/studio/mcp-renderer.png" alt="Web Canvas × Coding Agent: Shared Native Renderer" width="100%"/></a><br/><a href="public/gallery/studio/mcp-renderer.png">Web Canvas × Coding Agent: Shared Native Renderer</a></td></tr>
 <tr><td align="center" width="50%"><a href="public/readme/gallery-registration-login.png"><img src="public/readme/gallery-registration-login.png" alt="User Registration &amp; Login Flow" width="100%"/></a><br/><a href="public/readme/gallery-registration-login.png">User Registration &amp; Login Flow</a></td><td align="center" width="50%"><a href="public/readme/gallery-installation-journey.png"><img src="public/readme/gallery-installation-journey.png" alt="Document Installation, Setup &amp; Usage" width="100%"/></a><br/><a href="public/readme/gallery-installation-journey.png">Document Installation, Setup &amp; Usage</a></td></tr>
 <tr><td align="center" width="50%"><a href="public/readme/mcp-optim.png"><img src="public/readme/mcp-optim.png" alt="Optimization: Failure Modes &amp; Algorithm Selection" width="100%"/></a><br/><a href="public/readme/mcp-optim.excalidraw">Optimization: Failure Modes &amp; Algorithm Selection</a></td><td align="center" width="50%"><a href="public/readme/gallery-lightbulb-laser-staged.svg"><img src="public/readme/gallery-lightbulb-laser-staged.svg" alt="Lightbulbs vs. Laser · Animated" width="100%"/></a><br/>Lightbulbs vs. Laser · Animated · <a href="public/readme/gallery-lightbulb-laser-original.png">Original image</a></td></tr>
-<tr><td align="center" width="50%"><a href="public/readme/gallery-receipt-ocr-platform.png"><img src="public/readme/gallery-receipt-ocr-platform.png" alt="Receipt OCR Platform — Architecture Overview" width="100%"/></a><br/><a href="public/readme/gallery-receipt-ocr-platform.png">Receipt OCR Platform — Architecture Overview</a></td><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png"><img src="public/readme/preview-sponge-character.png" alt="SpongeBob · Freehand drawing" width="100%"/></a><br/><a href="public/templates/cases/sponge-character.png">SpongeBob · Freehand drawing</a></td></tr>
+<tr><td align="center" width="50%"><a href="public/readme/gallery-receipt-ocr-platform.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="public/readme/gallery-receipt-ocr-platform.png"/><img src="public/readme/gallery-receipt-ocr-flow.svg" alt="Receipt OCR Platform — Architecture Overview" width="100%"/></picture></a><br/><a href="public/readme/gallery-receipt-ocr-platform.png">Receipt OCR Platform — Architecture Overview</a></td><td align="center" width="50%"><a href="public/templates/cases/sponge-character.png"><img src="public/readme/preview-sponge-character.png" alt="SpongeBob · Freehand drawing" width="100%"/></a><br/><a href="public/templates/cases/sponge-character.png">SpongeBob · Freehand drawing</a></td></tr>
 </table>
 
 **Animations**　[Kubernetes traffic flow](public/gallery/studio/kubernetes-shop.svg) · [Editable file](public/gallery/studio/kubernetes-shop.excalidraw) · [DDoS object animation](public/gallery/studio/ddos-objects.svg)
@@ -81,6 +81,8 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 
 Use your coding agent to draw on a shared Excalidraw canvas. You can edit shapes by hand and ask the agent to continue from your changes. Download the editable drawing before closing your local session.
 
+https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
+
 ### Connect your agent
 
 With Node.js 22 or 24 and npm installed, send this to an agent that can edit project settings. The local drawing server needs no additional model key.
@@ -93,8 +95,6 @@ Verify the drawing tools are available and open a live canvas. Tell me if I need
 ```
 
 [Client setup and manual installation](https://v-excalibur.top/mcp#install)
-
-https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 
 ## Quick start
 
