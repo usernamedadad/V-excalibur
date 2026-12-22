@@ -112,3 +112,24 @@ it('retries after a cancelled read, respects removed versions and never revives 
   await workspace.versions.where('projectId').equals(p.id).delete();
   expect((await listProjectDrafts(third)).map(row => row.id)).toEqual([third.draftId]);
 });
+
+it('commits the native scene, both chat messages and draft checkpoints together, including on write failure',async()=>{
+  const p=await createProject({lastMode:'excalidraw'});
+  const submit=async(key:string,prior:typeof p.messages,session:string|null,revision?:string)=>
+    updateProject(p.id,{lastMode:'excalidraw',startNewDraft:true,expectedDraftSessionId:session,expectedSceneRevision:revision,
+      generatedTitle:key,excalidrawSource:'native',excalidrawData:{elements:[{id:key,type:'rectangle'}]},
+      messages:[...(prior||[]),{id:key+'u',role:'user',content:'Draw '+key},{id:key+'a',role:'assistant',content:'Saved '+key}]});
+  const first=await submit('A',[],null),versionsBefore=await getProjectHistory(p.id);
+  const add=workspace.versions.add.bind(workspace.versions);
+  vi.spyOn(workspace.versions,'add').mockImplementationOnce(v=>add(v)).mockRejectedValueOnce(new Error('storage full'));
+  await expect(submit('B',first.messages,first.draftSessionId!)).rejects.toThrow('storage full');
+  expect(await getProject(p.id)).toEqual(first);expect(await getProjectHistory(p.id)).toEqual(versionsBefore);
+  vi.restoreAllMocks();
+  const second=await submit('B',first.messages,first.draftSessionId!);
+  await expect(submit('stale',first.messages,first.draftSessionId!)).rejects.toThrow('图稿已切换');
+  await expect(submit('conflict',second.messages,second.draftSessionId!,'wrong')).rejects.toThrow();
+  expect((await getProject(p.id)).messages).toEqual(second.messages);
+  expect((await getProject(p.id)).excalidrawData?.elements?.map(e=>e.id)).toEqual(['B']);
+  expect((await select(p.id,first.draftId!)).messages).toEqual(first.messages);
+  expect((await select(p.id,second.draftId!)).messages?.map(m=>m.id)).toEqual(['Au','Aa','Bu','Ba']);
+});

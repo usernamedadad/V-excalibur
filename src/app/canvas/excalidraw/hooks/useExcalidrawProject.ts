@@ -237,7 +237,7 @@ export function useExcalidrawProject(options: Options) {
   }, []);
 
   useEffect(() => {
-    if (!options.projectId || options.messages.length === 0) return;
+    if (!options.projectId || options.messages.length === 0 || options.messages.some(message => message.pending)) return;
     const timer = window.setTimeout(() => {
       if (!options.interactionLockRef?.current) void persistProject({ messages: options.messages });
     }, 800);

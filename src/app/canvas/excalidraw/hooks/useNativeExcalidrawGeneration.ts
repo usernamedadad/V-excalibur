@@ -35,6 +35,7 @@ import { isStyleDecoration, type StyleElement } from '@/lib/excalidraw/style/met
 import type { RectCorners } from '@/lib/excalidraw/style/corners';
 import { profiles, type SceneStyle } from '@/lib/excalidraw/style/profiles';
 import { waitForEditReview, type EditReview } from "./editReview";
+import { requestsIndependentDraft } from '@/lib/excalidraw/native/draftIntent';
 import { planEdits } from '@/lib/excalidraw/native/editPlan';
 
 interface Options {
@@ -55,6 +56,7 @@ interface Options {
   excalidrawAPI: ExcalidrawApi;
   ignoreSceneSaveRef: React.MutableRefObject<boolean>;
   inputValue: string;
+  messages: Message[];
   reasoningEffort: ReasoningEffort;
   isChatLoading: boolean;
   persistProject: (updates: Record<string, any>, strict?: boolean, signal?: AbortSignal) => Promise<void>;
@@ -113,6 +115,9 @@ export function useNativeExcalidrawGeneration(options: Options) {
     const originalSource = current.sourceRef.current;
     let signature = sceneEditSignature(api.getSceneElements());
     let previewVisible = false;
+    let clearedSelection = false;
+    const clearSelection = {selectedElementIds:{},selectedGroupIds:{},editingGroupId:null};
+    const restoreSelection = {selectedElementIds: originalState.selectedElementIds, selectedGroupIds: originalState.selectedGroupIds, editingGroupId: originalState.editingGroupId};
     let reviewing = false;
     let previewFailure: unknown;
     let failureContext:NativeFailure|undefined, generationContext:NativeGenerationContext|undefined;
@@ -143,9 +148,13 @@ export function useNativeExcalidrawGeneration(options: Options) {
           ...(libraryCalls.length?{libraryActivity:{calls:libraryCalls,used:[]}}:{}),
           ...(sourceText ? { code: sourceText, codeLanguage: 'Excalidraw stream' } : {}) }]);
     };
+    // Freeze the transcript at submission; pending stream messages must never
+    // replace this durable user/result pair after a refresh or a draft switch.
+    const beforeTurn = current.messages.filter(m => !m.pending);
+    const userTurn: Message = {id: runId+':user', role: 'user', content: prompt};
     current.setIsChatLoading(true);
     current.setInputValue("");
-    current.setMessages(previous => [...previous, { role: "user", content: prompt }]);
+    current.setMessages([...beforeTurn, userTurn]);
     const deadline = createGenerationDeadline(controller, nativeGenerationTimeoutMs(current.reasoningEffort));
     try {
       status(current.en ? "Preparing the drawing" : "正在保存当前画布并准备请求");
@@ -154,7 +163,8 @@ export function useNativeExcalidrawGeneration(options: Options) {
       current.interactionLockRef.current = true;
       current.ignoreSceneSaveRef.current = true;
       current.cancelPendingSceneSave(original);
-      api.updateScene({ appState: { viewModeEnabled: true }, captureUpdate: "NEVER" });
+      clearedSelection = mode === 'generate';
+      api.updateScene({ appState: { viewModeEnabled: true, ...(clearedSelection ? clearSelection : {}) }, captureUpdate: "NEVER" });
       const selected = originalState.selectedElementIds || {};
       const explicitIds = mode === "edit" ? Object.keys(selected).filter(id => selected[id]
         && !original.some((element: SceneElement) => element.id === id && isStyleDecoration(element))) : [];
@@ -195,7 +205,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
         if (!draft || (!draft.length && !edit)) return;
         const elements = preview.accept(present(draft, edit), edit ? original : []);
         if (!elements) return;
-        api.updateScene({ elements, appState: {viewBackgroundColor:paperFor(edit)}, captureUpdate: 'NEVER' });
+        api.updateScene({ elements, appState: {viewBackgroundColor:paperFor(edit), ...(!edit ? clearSelection : {})}, captureUpdate: 'NEVER' });
         timing.firstPreviewAt ??= Date.now();
         timing.previewFrames=(timing.previewFrames||0)+1;
         signature = sceneEditSignature(api.getSceneElements());
@@ -211,7 +221,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
       };
       const schedulePreview = (render = () => converter.render(), edit = action === 'edit') => {
         // Only the completed edit plan knows which changes are safe to preview.
-        if (mode === "edit" || hasLocks) return;
+        if (edit || hasLocks) return;
         previewQueue.schedule(isCurrent=>publishPreview(render,edit,isCurrent));
       };
       const response = await modelFetch("/api/excalidraw/stream", {
@@ -286,10 +296,12 @@ export function useNativeExcalidrawGeneration(options: Options) {
           const record = recordSchema.parse(event.record);
           records.push(record);
           if (record.type === "action") {
-            action = record.action;
+            // An edit record may correct a partial, unsaved fresh drawing. It
+            // must never turn a fresh run into an edit of the previous document.
+            action = mode === 'generate' ? 'create' : record.action;
             if (action !== "edit" && explicitIds.length) throw new Error("选区修改不能替换整个画布");
             if (action !== "edit" && hasLocks) throw new Error("画布含锁定图形，已阻止整图替换");
-            if (action === "replace") {
+            if (record.action === "replace") {
               previewQueue.invalidate();
               design = new NativeDesign([], [], libraryItems.map(item => item.libraryItemId));
               converter = createConverter(design);
@@ -327,8 +339,8 @@ export function useNativeExcalidrawGeneration(options: Options) {
           deadline.dispose();
           let reviewDuration = 0;
           let partial = false;
-          if (mode === "edit") {
-            const plan = planEdits(original, elements, selectedIds, action !== 'edit');
+          if (action === 'edit') {
+            const plan = planEdits(original, elements, selectedIds);
             if (!plan.groups.length) throw new Error("没有检测到图形变化，原画布已保留");
             if (plan.groups.every(group => group.locked)) throw new Error("修改涉及锁定图形，原画布已保留");
             reviewing = true;
@@ -363,7 +375,18 @@ export function useNativeExcalidrawGeneration(options: Options) {
           current.sourceRef.current = "native";
           current.diagramDocumentRef.current = undefined;
           current.visualDocumentRef.current = undefined;
-          await current.persistProject({ nativeComposition:currentComposition(rawElements,mode==='edit'?snapshot.nativeComposition:null),lastMode: "excalidraw", activeProjection: "excalidraw", excalidrawSource: "native",
+          const completedAt = Date.now();
+          timing.completedAt = completedAt;
+          const completedTurn: Message[] = [...beforeTurn, userTurn, {
+            id: runId+':assistant', role: "assistant", content: partial ? (current.en ? "Saved the selected changes." : "已保存勾选的修改。") : [...notes, ...(event.warnings || [])].filter(Boolean).join("\n\n")
+              || (action === "edit" ? (current.en ? "Edits applied and saved" : "修改已完成并保存") : "图表已生成并保存"),
+            code: JSON.stringify({ runId, context:generationContext,outcome:'saved',
+              appearance:{style, lineStyle:action === 'edit' ? 'inherit' : drawingStyle.lineStyle}, records, previousAttempts,correctedNote,libraryCalls, presentation: event.presentation, warnings: event.warnings, diagnostics:event.diagnostics,
+              omittedConnections: [...converter.omittedConnections], timing, elements }), codeLanguage: "Excalidraw generation record",
+            durationMs: completedAt - timing.requestedAt - reviewDuration,
+            libraryActivity:{calls:libraryCalls,used:usedLibraryItems(records,elements,libraryItems)},
+          }];
+          await current.persistProject({ messages: completedTurn, nativeComposition:currentComposition(rawElements,action==='edit'?snapshot.nativeComposition:null),lastMode: "excalidraw", activeProjection: "excalidraw", excalidrawSource: "native",
             excalidrawStyle: style,
             excalidrawCorners: corners,
             ...(adoptAppearance && (style !== 'original' || corners !== 'original') ? { excalidrawOriginalBackground: originalPaper } : {}),
@@ -381,23 +404,14 @@ export function useNativeExcalidrawGeneration(options: Options) {
           if (adoptAppearance) current.adoptGeneratedAppearance(style, corners, originalPaper);
           // Commit in a separate synchronous update so undo has its baseline,
           // but the browser cannot paint that baseline between the two updates.
-          const commitScene = () => api.updateScene({ elements, appState: { viewModeEnabled: false, viewBackgroundColor: paper }, captureUpdate: "IMMEDIATELY" });
+          const commitScene = () => api.updateScene({ elements, appState: { viewModeEnabled: false, viewBackgroundColor: paper,
+            ...(action !== 'edit' ? clearSelection : {}) }, captureUpdate: "IMMEDIATELY" });
           if (previewVisible) flushSync(commitScene);
           else commitScene();
           if (action !== "edit") api.scrollToContent(elements, { fitToContent: true, viewportZoomFactor: 0.85, animate: false });
           current.cancelPendingSceneSave(api.getSceneElementsIncludingDeleted());
-          const completedAt = Date.now();
-          timing.completedAt = completedAt;
           finishInstruction(current.projectId, instruction);
-          current.setMessages(previous => [...previous.filter(message => !message.pending), {
-            role: "assistant", content: partial ? (current.en ? "Saved the selected changes." : "已保存勾选的修改。") : [...notes, ...(event.warnings || [])].filter(Boolean).join("\n\n")
-              || (action === "edit" ? (current.en ? "Edits applied and saved" : "修改已完成并保存") : "图表已生成并保存"),
-            code: JSON.stringify({ runId, context:generationContext,outcome:'saved',
-              appearance:{style, lineStyle:action === 'edit' ? 'inherit' : drawingStyle.lineStyle}, records, previousAttempts,correctedNote,libraryCalls, presentation: event.presentation, warnings: event.warnings, diagnostics:event.diagnostics,
-              omittedConnections: [...converter.omittedConnections], timing, elements }), codeLanguage: "Excalidraw generation record",
-            durationMs: completedAt - timing.requestedAt - reviewDuration,
-            libraryActivity:{calls:libraryCalls,used:usedLibraryItems(records,elements,libraryItems)},
-          }]);
+          current.setMessages(completedTurn);
           break;
         }
       }
@@ -407,8 +421,11 @@ export function useNativeExcalidrawGeneration(options: Options) {
       if (!live()) return;
       if (previewVisible && sceneEditSignature(api.getSceneElements()) === signature) {
         api.updateScene({ elements: original, appState: { viewBackgroundColor: originalState.viewBackgroundColor,
+          ...restoreSelection,
           scrollX: originalState.scrollX, scrollY: originalState.scrollY, zoom: originalState.zoom }, captureUpdate: 'NEVER' });
         current.cancelPendingSceneSave(original);
+      } else if (clearedSelection && !previewVisible && sceneEditSignature(api.getSceneElements()) === signature) {
+        api.updateScene({appState:restoreSelection,captureUpdate:"NEVER"});
       }
       current.diagramDocumentRef.current = originalDocument;
       current.visualDocumentRef.current = originalVisualDocument;
@@ -449,7 +466,10 @@ export function useNativeExcalidrawGeneration(options: Options) {
     const current = latest.current;
     const prompt = current.inputValue.trim();
     if (!prompt || current.isChatLoading) return;
-    await run(prompt, current.excalidrawAPI?.getSceneElements().length ? "edit" : "generate");
+    const existing = current.excalidrawAPI?.getSceneElements().some((e: SceneElement) => !e.isDeleted);
+    // A new draft archives the previous document. Do not send its selection or
+    // scene as editable content, even if the user left everything highlighted.
+    await run(prompt, existing && !requestsIndependentDraft(prompt) ? 'edit' : 'generate');
   }, [run]);
   const cancelGeneration = useCallback(() => {
     const controller = latest.current.abortControllerRef.current;

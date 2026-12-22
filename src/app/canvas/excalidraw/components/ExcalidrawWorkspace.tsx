@@ -102,6 +102,7 @@ export default function ExcalidrawWorkspace() {
     excalidrawAPI,
     ignoreSceneSaveRef: projectState.ignoreSceneSaveRef,
     inputValue,
+    messages,
     reasoningEffort,
     isChatLoading,
     persistProject: projectState.persistProject,
