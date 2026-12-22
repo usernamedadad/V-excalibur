@@ -10,7 +10,7 @@ import { useInitialDrawing } from '@/lib/hooks/useInitialDrawing';
 import { useGenerationDetail } from "@/lib/hooks/useGenerationDetail";
 import type { ExcalidrawApi, Message } from "../types";
 import { useNativeExcalidrawGeneration } from "../hooks/useNativeExcalidrawGeneration";
-import { IGNORE_SAVE_DELAY, useExcalidrawProject } from "../hooks/useExcalidrawProject";
+import { useExcalidrawProject } from "../hooks/useExcalidrawProject";
 import { alignSequenceElements, sequenceParticipantPositions, type ParticipantPositions } from "@/lib/diagram/renderers/excalidraw/sequenceEditing";
 import ExcalidrawWorkspaceView from "./ExcalidrawWorkspaceView";
 import { syncVisualExcalidrawScene } from "@/lib/visual/syncExcalidraw";
@@ -159,25 +159,40 @@ export default function ExcalidrawWorkspace() {
     scheduleSaveRef.current(styled.elements, state, files, sceneStyleValue.current, sceneCornersValue.current);
   }, [excalidrawAPI, projectState.diagramDocumentRef, projectState.ignoreSceneSaveRef, reconcileStyle, sceneStyleValue, sceneCornersValue]);
 
-  const handleReset = useCallback(() => {
-    if (visualMode || isChatLoading || attachmentLockRef.current) return;
-    generation.cancelGeneration();
-    projectState.cancelPendingSceneSave([]);
-    if (excalidrawAPI) {
-      projectState.ignoreSceneSaveRef.current = true;
-      excalidrawAPI.updateScene({ elements: [] });
-      window.setTimeout(() => { projectState.ignoreSceneSaveRef.current = false; }, IGNORE_SAVE_DELAY);
+  const handleReset = useCallback(async () => {
+    const api=excalidrawAPI;
+    if (!api || visualMode || isChatLoading || attachmentLockRef.current || abortControllerRef.current) return;
+    const original=api.getSceneElementsIncludingDeleted();
+    const viewModeEnabled=Boolean(api.getAppState().viewModeEnabled);
+    attachmentLockRef.current=true;
+    projectState.ignoreSceneSaveRef.current=true;
+    setNativeEditBusy(true);
+    projectState.cancelPendingSceneSave(original);
+    api.updateScene({appState:{viewModeEnabled:true},captureUpdate:'NEVER'});
+    let committed=false;
+    try {
+      // Reset is destructive. Preserve the visible scene until IndexedDB has
+      // actually committed the clear; a quota/session error must not blank it.
+      await projectState.persistProject({
+        lastMode:"excalidraw",excalidrawSource:"native",direction:projectState.direction,prompt:inputValue,
+        excalidrawData:{elements:[],appState:{viewBackgroundColor:api.getAppState().viewBackgroundColor||'#ffffff'}},
+      },true);
+      api.updateScene({elements:[],appState:{selectedElementIds:{},selectedGroupIds:{},editingGroupId:null},captureUpdate:'IMMEDIATELY'});
+      projectState.cancelPendingSceneSave(api.getSceneElementsIncludingDeleted());
+      projectState.diagramDocumentRef.current=undefined;
+      projectState.sourceRef.current="native";
+      committed=true;
+    } catch {
+      // useProjectPersistence already reports the failure. No rollback of
+      // user data is necessary because the canvas hasn't been cleared.
+    } finally {
+      api.updateScene({appState:{viewModeEnabled},captureUpdate:'NEVER'});
+      projectState.ignoreSceneSaveRef.current=false;
+      attachmentLockRef.current=false;
+      setNativeEditBusy(false);
+      if(!committed)projectState.resumeSceneSave();
     }
-    void projectState.persistProject({
-      lastMode: "excalidraw",
-      excalidrawSource: "native",
-      direction: projectState.direction,
-      prompt: inputValue,
-      excalidrawData: { elements: [], appState: { viewBackgroundColor: excalidrawAPI?.getAppState().viewBackgroundColor || '#ffffff' } },
-    });
-    projectState.diagramDocumentRef.current = undefined;
-    projectState.sourceRef.current = "native";
-  }, [excalidrawAPI, generation, inputValue, isChatLoading, projectState, visualMode]);
+  }, [excalidrawAPI, inputValue, isChatLoading, projectState, visualMode]);
 
   const handleExportPNG = useCallback(async (selectedOnly = false) => {
     if (!excalidrawAPI) return;
