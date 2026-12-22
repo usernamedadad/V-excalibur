@@ -80,12 +80,15 @@ it('keeps the request unchanged unless selected and does not silently drop an ov
   expect(() => appendSelectedInstruction('User request', custom, 20)).toThrow();
 });
 
-it('offers the OCR-inspired style as an opt-in native instruction, not another template', () => {
+it('offers the grouped data flow style as an opt-in native instruction, not another template', () => {
   const zh = builtinInstructions(), en = builtinInstructions(true);
   expect(zh.map(i => i.id)).toEqual(['builtin:layered-architecture', 'builtin:grouped-data-flow']);
   expect(en.map(i => i.id)).toEqual(zh.map(i => i.id));
   const [style, english] = [zh[1], en[1]];
   expect(english.name).not.toBe(style.name);
+  expect(style.description).toBe('适合跨系统架构、数据处理流程等。按系统分区，突出主链路，区分支路与回退路径。');
+  expect(english.description).toContain('cross-system architectures');
+  expect(english.description).not.toMatch(/OCR|receipt/i);
   for (const item of [style, english]) {
     expect(item.mode).toBe('excalidraw');
     expect(item.text).not.toMatch(/Supabase|S3|Gemini|OpenAI|Lambda/i);

@@ -25,13 +25,12 @@ function layeredArchitectureInstruction(en: boolean): SavedInstruction {
   };
 }
 
-// A reusable visual treatment taken from the receipt OCR example, not its component list.
 export function builtinInstructions(en = false): SavedInstruction[] {
   return [layeredArchitectureInstruction(en), {
     id: 'builtin:grouped-data-flow', mode: 'excalidraw',
     name: en ? 'Grouped data flow' : '分区数据流架构',
-    description: en ? 'Inspired by the receipt OCR diagram: follow a request across system boundaries, with a distinct fallback path.'
-      : '参考收据 OCR 架构图：沿主链路读懂跨系统的数据流，回退路径单独呈现。',
+    description: en ? 'For cross-system architectures and data processing flows. Group by system, highlight the main path, and distinguish branches and fallbacks.'
+      : '适合跨系统架构、数据处理流程等。按系统分区，突出主链路，区分支路与回退路径。',
     text: en ? 'Draw the requested architecture around its main data flow. Group related services in lightly tinted regions labelled by platform or ownership. Leave external clients and providers outside those regions. Use compact cards with a small matching icon, short name and only a necessary role label. Emphasize the main path with one accent and short action labels. If the request includes a fallback or status update, distinguish that path with a dashed line. Keep the requested components and link directions; do not introduce services just to fit this style.'
       : '围绕本次需求的主数据流布局，按实际平台或职责边界用浅色分区收拢相关服务，将外部客户端和服务商放在分区之外。节点采用紧凑卡片，配上匹配的小图标、短名称，必要时补一行职责。用一种强调色突出主链路，箭头旁用动词标明数据如何传递。若需求包含回退或状态通知，用虚线与主路区分。保留用户指定的组件和连接方向，不为套用风格额外引入服务。',
   }];
