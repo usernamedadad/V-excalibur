@@ -56,6 +56,11 @@ const active = (elements:SceneElement[]) => elements.filter(e=>!e.isDeleted);
 /** Entire live scene must still match the persisted authored scene before
  * applying an unapproved destructive proposal. SDK hydration-only changes
  * do not count as a new user drawing. Order remains semantically significant. */
+export function nativeSceneContentSignature(elements:SceneElement[]):string {
+  // Exact authored value, not a probabilistic hash. The temporary signature
+  // is discarded as soon as a pending destructive operation is resolved.
+  return JSON.stringify(active(elements).map(content));
+}
 export function equalNativeSceneContent(a:SceneElement[],b:SceneElement[]):boolean {
   const left=active(a),right=active(b);
   return left.length===right.length&&left.every((e,i)=>e.id===right[i].id&&content(e)===content(right[i]));

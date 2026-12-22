@@ -75,3 +75,42 @@ it('commits scene and action atomically; failed storage does not authorize delet
   expect(saved.messages?.[0].nativeEditProposal?.state).toBe('pending');
   expect(visible(await decide(saved,'confirm'))).toEqual(['c']);
 });
+it('accepts native imported/hand-drawn content without a recorded source; converts only upon confirmation',async()=>{
+  const p=await createProject({lastMode:'excalidraw'});
+  const hand=await updateProject(p.id,{excalidrawData:{elements:before,appState:{viewBackgroundColor:'#fff'}}});
+  expect(hand.excalidrawSource).toBeUndefined();
+  const prop=createNativeChatProposal(before,after,hand,2);
+  const saved=await updateProject(p.id,{messages:[{id:'proposal',role:'assistant',content:'Proposed',nativeEditProposal:prop}]});
+  expect(saved.excalidrawSource).toBeUndefined();
+  const confirmed=await decide(saved,'confirm');expect(confirmed.excalidrawSource).toBe('native');
+  expect(visible(confirmed)).toEqual(['c']);
+  const undo=await updateProject(p.id,{toggleChatEdit:{messageId:'proposal',state:'applied'},excalidrawData:confirmed.excalidrawData});
+  expect(visible(undo)).toEqual(['a','b','c']);
+});
+it.each(['diagram','visual'] as const)('never gives a confirmation button to incompatible %s projections',async source=>{
+  const {draft}=await setup();
+  const other={...draft,excalidrawSource:source};
+  expect(()=>createNativeChatProposal(before,after,other,2)).toThrow('not an editable native scene');
+});
+it('confirms hiding every visible item, not just deletion; the action can be undone',async()=>{
+  const p=await createProject({lastMode:'excalidraw'});
+  const hand=await updateProject(p.id,{excalidrawSource:'native',excalidrawData:{elements:before,appState:{viewBackgroundColor:'#fff'}}});
+  const hidden=before.map(e=>({...e,opacity:0}));
+  const proposal=createNativeChatProposal(before,hidden,hand,3);
+  expect(proposal.lossKind).toBe('hide');
+  const saved=await updateProject(p.id,{messages:[{id:'proposal',role:'assistant',content:'Proposed',nativeEditProposal:proposal}]});
+  expect(saved.excalidrawData?.elements?.every(e=>e.opacity!==0)).toBe(true);
+  const applied=await decide(saved,'confirm');
+  expect(applied.excalidrawData?.elements?.every(e=>e.opacity===0)).toBe(true);
+  const undo=await updateProject(p.id,{toggleChatEdit:{messageId:'proposal',state:'applied'},excalidrawData:applied.excalidrawData});
+  expect(undo.excalidrawData?.elements?.every(e=>e.opacity!==0)).toBe(true);
+});
+
+it('expires an unrelated persisted authored change even if its version number was not incremented',async()=>{
+  const {draft}=await setup();
+  const edited=await updateProject(draft.id,{excalidrawData:{...draft.excalidrawData,elements:before.map(e=>e.id==='c'?{...e,x:777}:e)}});
+  expect(storedSceneRevision(edited)).toBe(storedSceneRevision(draft));
+  const expired=await decide(edited,'confirm');expect(expired.messages?.[0].nativeEditProposal?.state).toBe('expired');
+  expect(visible(expired)).toEqual(['a','b','c']);
+  expect(expired.excalidrawData?.elements?.find(e=>e.id==='c')?.x).toBe(777);
+});

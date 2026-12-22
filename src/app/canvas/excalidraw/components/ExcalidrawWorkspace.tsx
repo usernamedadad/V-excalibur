@@ -156,7 +156,7 @@ export default function ExcalidrawWorkspace() {
         projectState.cancelPendingSceneSave(api.getSceneElementsIncludingDeleted());applied=true;
       }
       setMessages(next.messages||[]);
-    }catch(error){
+    }catch{
       setNativeEditError({id,text:locale==='en'
         ?'This proposal could not be safely applied. The drawing was not changed. Please reload or send the request again.'
         :'这份修改无法安全应用，画布未更改。请刷新或重新发送请求。'});

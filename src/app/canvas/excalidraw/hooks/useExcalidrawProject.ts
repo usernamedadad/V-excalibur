@@ -422,6 +422,7 @@ export function useExcalidrawProject(options: Options) {
       excalidrawData:{elements:live,appState:persistedAppState(api.getAppState()),files:api.getFiles()}},{strict:true});
     if(!result)throw Error('Canvas changed; try again');
     if(result.messages?.find(m=>m.id===id)?.nativeEdit){
+      sourceRef.current=result.excalidrawSource;
       manualDurableRef.current=manualObservedRef.current;
     }
     return result;

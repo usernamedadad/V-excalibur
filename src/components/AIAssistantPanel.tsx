@@ -196,6 +196,16 @@ export default function AIAssistantPanel(props: AIAssistantPanelProps) {
                           onAction={() => props.onNativeEditAction?.(message.id!)}
                         />
                       )}
+                      {message.id && message.nativeEditProposal && message.nativeEditProposal.draftId === props.nativeEditDraftId && props.onNativeProposalAction && (
+                        <NativeProposalControl
+                          proposal={message.nativeEditProposal}
+                          expired={message.nativeEditProposal.draftSession!==props.nativeEditDraftSession}
+                          en={locale === "en"}
+                          disabled={composerBusy}
+                          error={props.nativeEditError?.id === message.id ? props.nativeEditError.text : undefined}
+                          onAction={decision=>props.onNativeProposalAction?.(message.id!,decision)}
+                        />
+                      )}
                       <div className="assistant-response-meta">
                         {message.code && message.codeLanguage !== "Mermaid" && <button type="button" onClick={() => setCodeDialog({ code: message.code, codeLanguage: message.codeLanguage, durationMs: message.durationMs })} className="editor-record-button assistant-record-action">
                           <Code2 aria-hidden="true"/>{t("editor.viewCode")}
@@ -274,17 +284,20 @@ function NativeProposalControl({proposal,expired,en,disabled,error,onAction}:{
   proposal:NonNullable<ChatMessage['nativeEditProposal']>;expired:boolean;en:boolean;disabled:boolean;error?:string;
   onAction:(decision:'confirm'|'cancel')=>void;
 }){
-  const state=proposal.state==='pending'&&expired?'expired':proposal.state;
+  const invalid=proposal.version!==1||(proposal.state==='pending'&&(!proposal.edit||typeof proposal.expectedSceneContent!=='string'));
+  const state=proposal.state==='pending'&&(expired||invalid)?'expired':proposal.state;
   const label=state==='pending'?(en?'Awaiting confirmation · canvas unchanged':'待确认：尚未更改画布')
     :state==='expired'?(en?'This proposal has expired. The drawing was not changed. Please send the request again.':'这份修改已过期，画布未更改。请重新发送请求。')
       :(en?'Proposal cancelled · canvas unchanged':'已取消建议，画布未更改');
-  const confirm=en?`Confirm edit (will delete ${proposal.removedCount} items)`:`确认这次修改（将删除 ${proposal.removedCount} 项）`;
+  const verb=proposal.lossKind==='hide'?(en?'hide':'隐藏'):proposal.lossKind==='mixed'?(en?'delete or hide':'删除或隐藏'):(en?'delete':'删除');
+  const confirm=en?`Confirm edit (will ${verb} ${proposal.removedCount} items)`:`确认这次修改（将${verb} ${proposal.removedCount} 项）`;
+  if(state!=='pending')return <p className="assistant-proposal-closed" aria-live="polite">{label}</p>;
   return <div className="assistant-edit-control assistant-proposal-control" data-state={state} role="group" aria-label={en?'Proposed canvas edit':'拟议画布修改'}>
     <div className="assistant-edit-status" aria-live="polite"><AlertTriangle aria-hidden="true"/><span>{label}</span></div>
-    {state==='pending'&&<div className="assistant-proposal-actions">
+    <div className="assistant-proposal-actions">
       <button className="assistant-edit-action assistant-proposal-confirm" type="button" disabled={disabled} onClick={()=>onAction('confirm')}>{confirm}</button>
       <button className="assistant-edit-action" type="button" disabled={disabled} onClick={()=>onAction('cancel')}>{en?'Cancel':'取消'}</button>
-    </div>}
+    </div>
     {error&&<p className="assistant-edit-error" role="alert">{error}</p>}
   </div>;
 }

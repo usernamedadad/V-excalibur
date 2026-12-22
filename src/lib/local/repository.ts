@@ -78,9 +78,10 @@ export async function writeProject(id:string,input:Partial<ProjectRecord>&{gener
           if(!(error instanceof NativeChatEditError))throw error;
         }
         if(next){
-          const {nativeEditProposal:_,...rest}=msg;
-          nextMessage={...rest,nativeEdit:next.action};
+          nextMessage={...msg,nativeEdit:next.action};
+          delete nextMessage.nativeEditProposal;
           payload.excalidrawData={...live,elements:next.elements};
+          payload.excalidrawSource='native';
           payload.nativeComposition=currentComposition(next.elements,null)
             ?? currentComposition(next.elements,current.nativeComposition);
         }else nextMessage={...msg,nativeEditProposal:closeNativeChatProposal(proposal,'expired')};

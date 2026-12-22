@@ -175,3 +175,5 @@
 .editor-shell .assistant-proposal-actions .assistant-edit-action { margin-inline-start: 0; white-space: normal; max-width: 100%; }
 .editor-shell .assistant-proposal-actions .assistant-proposal-confirm { color: var(--conversation-fail); }
 .editor-shell .assistant-proposal-actions .assistant-proposal-confirm:hover:not(:disabled) { border-color: var(--conversation-fail); }
+
+.editor-shell .assistant-proposal-closed { font-size: 12px; line-height: 1.5; color: var(--conversation-muted); margin: 3px 0; }
