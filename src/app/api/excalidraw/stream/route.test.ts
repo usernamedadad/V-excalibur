@@ -348,3 +348,21 @@ it('streams a forward link to a named frame after resolving its members, without
   expect(design.changes.get('desk')?.frameId).toBeNull();
   expect(design.changes.get('edge')?.connection).toMatchObject(elements[0].connection!);
 });
+
+it.each([
+  ['Draw a swimlane diagram of a hiring process across the candidate, the recruiter, the hiring manager and the interview panel, from application to offer.', 'participant responsible', true],
+  ['Draw a swimlane diagram including parallel interviews, salary approval and a rejection loop.', 'participant responsible', true],
+  ['Draw an order approval flowchart.', 'Process or data flow', true],
+  ['Draw a cartoon pineapple character.', 'Choose the composition freely', false],
+] as const)('sends scope guidance through the real generate route without rewriting the request: %s',async(prompt,hint,structured)=>{
+  vi.stubEnv('NATIVE_CONTENT_REVIEW','');
+  vi.mocked(callLLMStream).mockResolvedValueOnce(upstream(scene));
+  const req=new Request('http://localhost/api/excalidraw/stream',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({projectId:'p1',runId:'run1',prompt,mode:'generate',baseRevision:'',reasoningEffort:'none'})});
+  const output=await events(await POST(req));
+  expect(output.at(-1)?.type).toBe('complete');expect(callLLMStream).toHaveBeenCalledOnce();
+  const messages=vi.mocked(callLLMStream).mock.calls[0][0];
+  const system=String(messages.find(m=>m.role==='system')?.content);
+  expect(system).toContain(hint);expect(system.includes('Preserve every requested participant')).toBe(structured);
+  expect(JSON.stringify(messages.filter(m=>m.role==='user'))).toContain(prompt);
+});

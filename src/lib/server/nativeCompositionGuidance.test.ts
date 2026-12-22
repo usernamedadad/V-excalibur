@@ -51,3 +51,14 @@ it('leaves mixed visual compositions open without changing structured diagrams o
   expect(compositionAdvice('画一个采购流程图', 'generate').freeform).toBe(false);
   expect(compositionAdvice('Draw wireframes', 'edit').freeform).toBe(false);
 });
+
+it('distinguishes responsibility lanes from formal BPMN notation', () => {
+  const hiring = compositionAdvice('Draw a swimlane diagram of a hiring process across the candidate, the recruiter, the hiring manager and the interview panel, from application to offer.', 'generate');
+  const handoff = compositionAdvice('画一张客服和运营处理退货的泳道图', 'generate');
+  for (const value of [hiring, handoff]) {
+    expect(value.freeform).toBe(false);
+    expect(value.hint).toContain('participant responsible');
+    expect(value.hint).not.toMatch(/gateway|BPMN/);
+  }
+  expect(compositionAdvice('Draw a BPMN process with swimlanes and parallel gateways', 'generate').hint).toContain('gateway');
+});

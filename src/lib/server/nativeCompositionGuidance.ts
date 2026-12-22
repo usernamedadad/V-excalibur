@@ -27,11 +27,12 @@ const guidance = {
   state: `State diagram: show states and event/condition-labelled transitions. Initial and final pseudostates are not business actions. Keep loops, alternative transitions and composite states explicit; do not replace a state machine with a chronological task list.`,
   gantt: `Gantt: establish the time scale and date range, then position each task by its start and finish. Duration is visible length on that common scale, not an arbitrary card width. Keep parallel tasks aligned to time, milestones distinct and requested dependencies intact. Do not fabricate dates when none were provided; label an illustrative schedule as illustrative.`,
   network: `Network topology: distinguish devices, subnets, trust boundaries and communication links. Containment expresses actual network membership, not execution order. Keep named products and interfaces exact; link actual endpoints and show directions only when meaningful or requested.`,
-  bpmn: `BPMN or swimlane process: use lanes for responsible actors, preserve handoffs and distinguish tasks, events and gateways. A gateway's alternative paths and a parallel split/join have different meanings. Keep the notation consistent with the user's requested level; do not turn every department into a sequential step.`,
+  swimlane: `Swimlane: put each activity in the lane of the participant responsible for it. Make handoffs easy to follow. Adjacent lanes can share a stage; give an action its own column or row only when its order needs to be distinct.`,
+  bpmn: `BPMN process: use lanes for responsible actors, preserve handoffs and distinguish tasks, events and gateways. A gateway's alternative paths and a parallel split/join have different meanings. Keep the notation consistent with the user's requested level; do not turn every department into a sequential step.`,
 } as const;
 
 const familyByKind:Partial<Record<DiagramKind,keyof typeof guidance>>={
- architecture:'architecture',network:'network',flowchart:'process',activity:'process',swimlane:'bpmn',bpmn:'bpmn',
+ architecture:'architecture',network:'network',flowchart:'process',activity:'process',swimlane:'swimlane',bpmn:'bpmn',
  'data-flow':'process','data-pipeline':'process',state:'state',sequence:'sequence',mindmap:'hierarchy',
  organization:'hierarchy',roadmap:'stages',er:'er',class:'class',
 };
