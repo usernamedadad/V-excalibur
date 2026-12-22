@@ -10,7 +10,7 @@ export type ComposerExample = Pick<DrawingTemplate, 'id' | 'title' | 'prompt' | 
 const imagePreview = '/templates/cases/image-to-diagram.png';
 
 export const featuredExamples: ComposerExample[] = [
-  drawingTemplates.find(item=>item.id==='redis-cluster')!,
+  drawingTemplates.find(item=>item.id==='receipt-ocr')!,
   drawingTemplates.find(item=>item.id==='debugging-penguin')!,
   {
     id: 'document-layout', mode: 'excalidraw', sample: 'document',

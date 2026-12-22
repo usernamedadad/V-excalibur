@@ -13,7 +13,7 @@ export const englishGuide: GuideContent = {
     { type: 'note', title: 'Choose how you want to edit', text: 'Excalidraw works with individual elements; Mermaid works with structured diagram source. A project can retain drafts in different modes, but switching modes does not automatically convert a drawing into the other format without loss.' },
   ],
   start: [
-    {type:'links',items:[{label:'Try an editable drawing',href:'/templates?preview=redis-cluster'},{label:'Open workspace',href:'/'}]},
+    {type:'links',items:[{label:'Try an editable drawing',href:'/templates?preview=receipt-ocr'},{label:'Open workspace',href:'/'}]},
     { type: 'list', ordered: true, items: [
       'Choose Excalidraw or Mermaid on the home page. Decide whether you want to edit shapes directly or maintain diagram source.',
       'For AI drafting, open Settings → Models. Choose an available built-in model if this deployment provides one, or connect your own API, test it, and save. Skip this for manual drawing or document layout.',

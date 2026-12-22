@@ -127,10 +127,9 @@ export default function HomePage() {
     url.searchParams.delete('template');
     window.history.replaceState(window.history.state, '', url);
     if(item.prompt[en?1:0]?.trim()) {
-      if(prompt.trim() && !window.confirm(en?'Replace your current draft with this prompt?':'用模板提示词替换当前草稿？'))return;
       void applyExample(item);
     }
-  }, [applyExample, draftReady,en,prompt]);
+  }, [applyExample, draftReady, en]);
 
   const openBlank = async () => {
     if (creating || loadingExample || !draftReady) return;

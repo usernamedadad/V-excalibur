@@ -30,50 +30,50 @@
       <g transform="translate(-14,0)">
         <rect x="547" y="275" width="280" height="56" fill="#000"/>
         <rect x="827" y="275" width="14" height="56" fill="url(#soft-reveal-edge)"/>
-        <animateTransform attributeName="transform" type="translate" dur="8.8s" repeatCount="indefinite" values="-14 0;-14 0;68 0;246 0;246 0;246 0;-14 0" keyTimes="0;.28;.365;.48;.84;.96;1" calcMode="spline" keySplines=".0 .0 1 1;.25 .4 .65 1;.22 .6 .35 1;0 0 1 1;0 0 1 1;0 0 1 1"/>
+        <animateTransform attributeName="transform" type="translate" dur="5.6s" repeatCount="indefinite" values="-14 0;-14 0;68 0;246 0;246 0;246 0;-14 0" keyTimes="0;.28;.365;.48;.84;.96;1" calcMode="spline" keySplines=".0 .0 1 1;.25 .4 .65 1;.22 .6 .35 1;0 0 1 1;0 0 1 1;0 0 1 1"/>
       </g>
     </mask>
-    <clipPath id="north-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(304 243) rotate(-90.0000)"><animate attributeName="width" values="0;0;51.0000;51.0000" keyTimes="0;0.065;0.184;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="8.8s" repeatCount="indefinite"/></rect></clipPath>
+    <clipPath id="north-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(304 243) rotate(-90.0000)"><animate attributeName="width" values="0;0;51.0000;51.0000" keyTimes="0;0.065;0.184;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="5.6s" repeatCount="indefinite"/></rect></clipPath>
     <clipPath id="north-asset-region" clipPathUnits="userSpaceOnUse"><polygon points="311.000,243.000 297.000,243.000 291.000,195.000 317.000,195.000"/></clipPath>
-    <clipPath id="north-east-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(344 269) rotate(-36.2926)"><animate attributeName="width" values="0;0;89.4040;89.4040" keyTimes="0;0.091;0.225;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="8.8s" repeatCount="indefinite"/></rect></clipPath>
+    <clipPath id="north-east-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(344 269) rotate(-36.2926)"><animate attributeName="width" values="0;0;89.4040;89.4040" keyTimes="0;0.091;0.225;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="5.6s" repeatCount="indefinite"/></rect></clipPath>
     <clipPath id="north-east-asset-region" clipPathUnits="userSpaceOnUse"><polygon points="348.143,274.642 339.857,263.358 405.947,207.379 421.337,228.335"/></clipPath>
-    <clipPath id="east-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(354 302) rotate(4.8793)"><animate attributeName="width" values="0;0;92.2982;92.2982" keyTimes="0;0.118;0.259;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="8.8s" repeatCount="indefinite"/></rect></clipPath>
+    <clipPath id="east-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(354 302) rotate(4.8793)"><animate attributeName="width" values="0;0;92.2982;92.2982" keyTimes="0;0.118;0.259;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="5.6s" repeatCount="indefinite"/></rect></clipPath>
     <clipPath id="east-asset-region" clipPathUnits="userSpaceOnUse"><polygon points="353.405,308.975 354.595,295.025 444.080,296.643 441.869,322.548"/></clipPath>
-    <clipPath id="south-east-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(344 333) rotate(38.6598)"><animate attributeName="width" values="0;0;93.2406;93.2406" keyTimes="0;0.158;0.284;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="8.8s" repeatCount="indefinite"/></rect></clipPath>
+    <clipPath id="south-east-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(344 333) rotate(38.6598)"><animate attributeName="width" values="0;0;93.2406;93.2406" keyTimes="0;0.158;0.284;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="5.6s" repeatCount="indefinite"/></rect></clipPath>
     <clipPath id="south-east-asset-region" clipPathUnits="userSpaceOnUse"><polygon points="339.627,338.466 348.373,327.534 423.212,378.441 405.720,400.305"/></clipPath>
-    <clipPath id="south-west-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(263 333) rotate(141.8817)"><animate attributeName="width" values="0;0;92.6196;92.6196" keyTimes="0;0.149;0.281;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="8.8s" repeatCount="indefinite"/></rect></clipPath>
+    <clipPath id="south-west-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(263 333) rotate(141.8817)"><animate attributeName="width" values="0;0;92.6196;92.6196" keyTimes="0;0.149;0.281;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="5.6s" repeatCount="indefinite"/></rect></clipPath>
     <clipPath id="south-west-asset-region" clipPathUnits="userSpaceOnUse"><polygon points="258.679,327.493 267.321,338.507 200.518,398.549 184.468,378.093"/></clipPath>
-    <clipPath id="west-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(254 302) rotate(-175.0608)"><animate attributeName="width" values="0;0;91.3019;91.3019" keyTimes="0;0.106;0.239;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="8.8s" repeatCount="indefinite"/></rect></clipPath>
+    <clipPath id="west-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(254 302) rotate(-175.0608)"><animate attributeName="width" values="0;0;91.3019;91.3019" keyTimes="0;0.106;0.239;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="5.6s" repeatCount="indefinite"/></rect></clipPath>
     <clipPath id="west-asset-region" clipPathUnits="userSpaceOnUse"><polygon points="254.603,295.026 253.397,308.974 164.907,307.349 167.145,281.446"/></clipPath>
-    <clipPath id="north-west-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(264 270) rotate(-143.9726)"><animate attributeName="width" values="0;0;91.6088;91.6088" keyTimes="0;0.082;0.21;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="8.8s" repeatCount="indefinite"/></rect></clipPath>
+    <clipPath id="north-west-draw-on" clipPathUnits="userSpaceOnUse"><rect y="-20" width="0" height="40" transform="translate(264 270) rotate(-143.9726)"><animate attributeName="width" values="0;0;91.6088;91.6088" keyTimes="0;0.082;0.21;1" calcMode="spline" keySplines="0 0 1 1;.18 .40 .28 .98;0 0 1 1" dur="5.6s" repeatCount="indefinite"/></rect></clipPath>
     <clipPath id="north-west-asset-region" clipPathUnits="userSpaceOnUse"><polygon points="268.117,264.339 259.883,275.661 184.693,228.396 199.985,207.369"/></clipPath>
   </defs>
   <use xlink:href="#art"/>
   <!-- Original graphic pixels stay in place. Only light emphasis and the existing beam are staged. -->
   <g class="stage" aria-hidden="true">
     <!-- Original dashed shafts and arrowheads. The reveal masks never render as new art. -->
-    <g clip-path="url(#north-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#north-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="8.8s" repeatCount="indefinite"/></use></g></g>
-    <g clip-path="url(#north-east-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#north-east-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="8.8s" repeatCount="indefinite"/></use></g></g>
-    <g clip-path="url(#east-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#east-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="8.8s" repeatCount="indefinite"/></use></g></g>
-    <g clip-path="url(#south-east-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#south-east-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="8.8s" repeatCount="indefinite"/></use></g></g>
-    <g clip-path="url(#south-west-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#south-west-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="8.8s" repeatCount="indefinite"/></use></g></g>
-    <g clip-path="url(#west-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#west-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="8.8s" repeatCount="indefinite"/></use></g></g>
-    <g clip-path="url(#north-west-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#north-west-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="8.8s" repeatCount="indefinite"/></use></g></g>
+    <g clip-path="url(#north-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#north-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="5.6s" repeatCount="indefinite"/></use></g></g>
+    <g clip-path="url(#north-east-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#north-east-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="5.6s" repeatCount="indefinite"/></use></g></g>
+    <g clip-path="url(#east-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#east-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="5.6s" repeatCount="indefinite"/></use></g></g>
+    <g clip-path="url(#south-east-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#south-east-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="5.6s" repeatCount="indefinite"/></use></g></g>
+    <g clip-path="url(#south-west-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#south-west-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="5.6s" repeatCount="indefinite"/></use></g></g>
+    <g clip-path="url(#west-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#west-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="5.6s" repeatCount="indefinite"/></use></g></g>
+    <g clip-path="url(#north-west-asset-region)"><rect x="165" y="193" width="283" height="201" fill="#fff9e6"/><g clip-path="url(#north-west-draw-on)"><use xlink:href="#art"><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.876;.986;1" dur="5.6s" repeatCount="indefinite"/></use></g></g>
     <ellipse cx="304" cy="299" rx="35" ry="30" fill="url(#warm-bloom)" opacity="0" style="mix-blend-mode:multiply">
-      <animate attributeName="rx" dur="8.8s" repeatCount="indefinite" values="35;35;63;134;143;143;35" keyTimes="0;.05;.145;.35;.62;.90;1"/>
-      <animate attributeName="ry" dur="8.8s" repeatCount="indefinite" values="30;30;56;103;109;109;30" keyTimes="0;.05;.145;.35;.62;.90;1"/>
-      <animate attributeName="opacity" dur="8.8s" repeatCount="indefinite" values="0;0;.62;.83;.49;.27;0" keyTimes="0;.05;.145;.35;.62;.90;1"/>
+      <animate attributeName="rx" dur="5.6s" repeatCount="indefinite" values="35;35;63;134;143;143;35" keyTimes="0;.05;.145;.35;.62;.90;1"/>
+      <animate attributeName="ry" dur="5.6s" repeatCount="indefinite" values="30;30;56;103;109;109;30" keyTimes="0;.05;.145;.35;.62;.90;1"/>
+      <animate attributeName="opacity" dur="5.6s" repeatCount="indefinite" values="0;0;.62;.83;.49;.27;0" keyTimes="0;.05;.145;.35;.62;.90;1"/>
     </ellipse>
     <ellipse cx="304" cy="296" rx="39" ry="42" fill="url(#filament)" opacity="0">
-      <animate attributeName="opacity" dur="8.8s" repeatCount="indefinite" values="0;0;.8;.57;.40;.26;0" keyTimes="0;.055;.15;.29;.65;.88;1"/>
+      <animate attributeName="opacity" dur="5.6s" repeatCount="indefinite" values="0;0;.8;.57;.40;.26;0" keyTimes="0;.055;.15;.29;.65;.88;1"/>
     </ellipse>
     <path d="M827 276 H1057 L1067 286 L1062 295 L1062 310 L1067 317 L1057 328 H827Z" fill="#eef6ff" opacity=".98" mask="url(#beam-cover)">
-      <animate attributeName="opacity" dur="8.8s" repeatCount="indefinite" values=".98;.98;.98;.98;0;0;.98" keyTimes="0;.28;.48;.81;.84;.90;1"/>
+      <animate attributeName="opacity" dur="5.6s" repeatCount="indefinite" values=".98;.98;.98;.98;0;0;.98" keyTimes="0;.28;.48;.81;.84;.90;1"/>
     </path>
     <ellipse cx="1076" cy="303" rx="28" ry="30" fill="url(#contact-bloom)" opacity="0">
-      <animate attributeName="opacity" dur="8.8s" repeatCount="indefinite" values="0;0;.9;.60;.44;.18;0" keyTimes="0;.462;.529;.62;.83;.94;1"/>
-      <animate attributeName="rx" dur="8.8s" repeatCount="indefinite" values="19;19;35;49;51;34;19" keyTimes="0;.462;.529;.62;.83;.94;1"/>
-      <animate attributeName="ry" dur="8.8s" repeatCount="indefinite" values="22;22;36;44;44;35;22" keyTimes="0;.462;.529;.62;.83;.94;1"/>
+      <animate attributeName="opacity" dur="5.6s" repeatCount="indefinite" values="0;0;.9;.60;.44;.18;0" keyTimes="0;.462;.529;.62;.83;.94;1"/>
+      <animate attributeName="rx" dur="5.6s" repeatCount="indefinite" values="19;19;35;49;51;34;19" keyTimes="0;.462;.529;.62;.83;.94;1"/>
+      <animate attributeName="ry" dur="5.6s" repeatCount="indefinite" values="22;22;36;44;44;35;22" keyTimes="0;.462;.529;.62;.83;.94;1"/>
     </ellipse>
   </g>
 </svg>

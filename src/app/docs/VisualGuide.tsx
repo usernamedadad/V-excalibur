@@ -6,7 +6,7 @@ import { useTemplateProject } from '@/components/workbench/useTemplateProject';
 import { workbenchTemplates } from '@/components/workbench/templates';
 
 const tasks = [
-  ['#start', '/gallery/studio/debugging-penguin.png', '画第一张图', 'First drawing'],
+  ['#start', '/readme/penguin-bug-hunt.png', '画第一张图', 'First drawing'],
   ['#materials', '/gallery/studio/cloud-delivery.png', '复用素材', 'Reuse assets'],
   ['#documents', '/docs/document-canvas.png', '排版文档', 'Lay out notes'],
   ['/mcp', '/gallery/studio/agent-thumbnails.png', '接入 MCP', 'Set up MCP'],
@@ -21,7 +21,7 @@ export function TaskLinks({en}:{en:boolean}) {
   </nav>;
 }
 
-const samples = workbenchTemplates.filter(t=>['debugging-penguin','redis-cluster','meal-map'].includes(t.id));
+const samples = workbenchTemplates.filter(t=>['debugging-penguin','receipt-ocr','mcp-optim'].includes(t.id));
 
 export function FirstDrawing({en}:{en:boolean}) {
   const { opening, open } = useTemplateProject(en);
