@@ -1,0 +1,209 @@
+{
+  "title": "Picker Robot — Cube Pickup & Delivery Workflow",
+  "direction": "down",
+  "style": "sketch",
+  "nodes": [
+    {
+      "id": "start",
+      "label": "Pickup task received",
+      "detail": "Inputs: cube ID + coordinates, drop-zone pose, task ID",
+      "role": "Task queue",
+      "drawing": "queue",
+      "emphasis": "focus"
+    },
+    {
+      "id": "validate",
+      "label": "Inputs valid & workspace reachable?",
+      "detail": "Coordinates in bounds, drop zone known, robot idle & homed",
+      "drawing": "decision",
+      "emphasis": "peer"
+    },
+    {
+      "id": "plan",
+      "label": "Plan route to cube",
+      "detail": "Compute collision-free path to pre-grasp approach pose",
+      "drawing": "gear",
+      "emphasis": "focus"
+    },
+    {
+      "id": "approach",
+      "label": "Navigate to approach pose",
+      "detail": "Drive to standoff ~10 cm from cube, gripper open",
+      "drawing": "gear",
+      "emphasis": "focus"
+    },
+    {
+      "id": "detect",
+      "label": "Cube detected at expected pose?",
+      "detail": "Vision / proximity check against requested coordinates",
+      "drawing": "decision",
+      "emphasis": "peer"
+    },
+    {
+      "id": "align",
+      "label": "Align gripper with cube",
+      "detail": "Center jaws, match cube yaw, descend to grasp height",
+      "drawing": "gear",
+      "emphasis": "focus"
+    },
+    {
+      "id": "aligned",
+      "label": "Alignment within tolerance?",
+      "detail": "Offset and yaw error under configured thresholds",
+      "drawing": "decision",
+      "emphasis": "peer"
+    },
+    {
+      "id": "grip",
+      "label": "Close gripper and lift",
+      "detail": "Ramp grip force, verify contact, lift cube ~5 cm and hold",
+      "drawing": "download",
+      "emphasis": "focus"
+    },
+    {
+      "id": "gripped",
+      "label": "Cube secured in gripper?",
+      "detail": "Force / jaw-width feedback confirms stable grasp",
+      "drawing": "decision",
+      "emphasis": "peer"
+    },
+    {
+      "id": "transport",
+      "label": "Transport cube to drop zone",
+      "detail": "Follow planned path, cube held at safe travel height",
+      "drawing": "gear",
+      "emphasis": "focus"
+    },
+    {
+      "id": "pathclear",
+      "label": "Path clear while moving?",
+      "detail": "Continuous obstacle and grasp-loss monitoring",
+      "drawing": "decision",
+      "emphasis": "peer"
+    },
+    {
+      "id": "wait",
+      "label": "Stop, wait and re-plan",
+      "detail": "Hold pose, wait for clearance or compute alternate route",
+      "drawing": "clock",
+      "emphasis": "support"
+    },
+    {
+      "id": "arrive",
+      "label": "Position over drop zone",
+      "detail": "Confirm drop-zone pose, descend to release height",
+      "drawing": "gear",
+      "emphasis": "focus"
+    },
+    {
+      "id": "release",
+      "label": "Open gripper and retract",
+      "detail": "Release cube, raise arm clear of placed cube",
+      "drawing": "download",
+      "emphasis": "focus"
+    },
+    {
+      "id": "released",
+      "label": "Cube placed & gripper empty?",
+      "detail": "Empty-jaw check plus cube seen inside drop zone",
+      "drawing": "decision",
+      "emphasis": "peer"
+    },
+    {
+      "id": "confirm",
+      "label": "Report task success",
+      "detail": "Outcome: cube in drop zone, gripper empty, task marked done",
+      "drawing": "check",
+      "emphasis": "focus"
+    },
+    {
+      "id": "home",
+      "label": "Return to home / idle",
+      "detail": "Robot ready to accept the next pickup task",
+      "drawing": "clock",
+      "emphasis": "support"
+    },
+    {
+      "id": "rescan",
+      "label": "Re-scan and update cube pose",
+      "detail": "Search locally; refresh coordinates or flag cube missing",
+      "drawing": "search",
+      "emphasis": "support"
+    },
+    {
+      "id": "retry",
+      "label": "Retry attempts remaining (< 3)?",
+      "detail": "Shared recovery gate for detect, align, grasp, release faults",
+      "drawing": "decision",
+      "emphasis": "exception"
+    },
+    {
+      "id": "abort",
+      "label": "Abort task and report fault",
+      "detail": "Move to safe pose, release/secure cube, log error, alert operator",
+      "drawing": "document",
+      "emphasis": "exception"
+    }
+  ],
+  "edges": [
+    { "from": "start", "to": "validate", "kind": "flow", "emphasis": "focus" },
+    { "from": "validate", "to": "plan", "label": "yes", "kind": "flow", "emphasis": "focus" },
+    { "from": "validate", "to": "abort", "label": "no — invalid input", "kind": "flow", "emphasis": "exception" },
+    { "from": "plan", "to": "approach", "kind": "flow", "emphasis": "focus" },
+    { "from": "approach", "to": "detect", "kind": "flow", "emphasis": "focus" },
+    { "from": "detect", "to": "align", "label": "yes", "kind": "flow", "emphasis": "focus" },
+    { "from": "detect", "to": "rescan", "label": "no — not found / moved", "kind": "flow", "emphasis": "exception" },
+    { "from": "rescan", "to": "retry", "label": "pose refreshed or missing", "kind": "flow", "emphasis": "support" },
+    { "from": "align", "to": "aligned", "kind": "flow", "emphasis": "focus" },
+    { "from": "aligned", "to": "grip", "label": "yes", "kind": "flow", "emphasis": "focus" },
+    { "from": "aligned", "to": "retry", "label": "no — misaligned", "kind": "flow", "emphasis": "exception" },
+    { "from": "grip", "to": "gripped", "kind": "flow", "emphasis": "focus" },
+    { "from": "gripped", "to": "transport", "label": "yes — stable grasp", "kind": "flow", "emphasis": "focus" },
+    { "from": "gripped", "to": "retry", "label": "no — slip / empty jaws", "kind": "flow", "emphasis": "exception" },
+    { "from": "transport", "to": "pathclear", "kind": "flow", "emphasis": "focus" },
+    { "from": "pathclear", "to": "arrive", "label": "clear — arrived", "kind": "flow", "emphasis": "focus" },
+    { "from": "pathclear", "to": "wait", "label": "blocked / cube dropped", "kind": "event", "emphasis": "exception" },
+    { "from": "wait", "to": "transport", "label": "re-planned route", "kind": "flow", "emphasis": "support" },
+    { "from": "wait", "to": "retry", "label": "timeout or grasp lost", "kind": "flow", "emphasis": "exception" },
+    { "from": "arrive", "to": "release", "kind": "flow", "emphasis": "focus" },
+    { "from": "release", "to": "released", "kind": "flow", "emphasis": "focus" },
+    { "from": "released", "to": "confirm", "label": "yes", "kind": "flow", "emphasis": "focus" },
+    { "from": "released", "to": "retry", "label": "no — cube still held / off target", "kind": "flow", "emphasis": "exception" },
+    { "from": "confirm", "to": "home", "kind": "flow", "emphasis": "focus" },
+    { "from": "retry", "to": "approach", "label": "yes — retry attempt", "kind": "flow", "emphasis": "support" },
+    { "from": "retry", "to": "abort", "label": "no — attempts exhausted", "kind": "flow", "emphasis": "exception" },
+    { "from": "abort", "to": "home", "label": "safe idle, awaiting operator", "kind": "flow", "emphasis": "support" }
+  ],
+  "sections": [
+    {
+      "title": "1 · Task intake & validation",
+      "note": "Inputs: cube coordinates + drop-zone pose. Outcome: accepted, planned task.",
+      "rows": [["start"], ["validate"], ["plan"]]
+    },
+    {
+      "title": "2 · Approach & alignment",
+      "note": "Outcome: gripper centered on cube at grasp height.",
+      "rows": [["approach"], ["detect"], ["align"], ["aligned"]]
+    },
+    {
+      "title": "3 · Grip & lift",
+      "note": "Outcome: cube held securely, lifted clear of the surface.",
+      "rows": [["grip"], ["gripped"]]
+    },
+    {
+      "title": "4 · Transport",
+      "note": "Outcome: robot at drop zone with cube still held.",
+      "rows": [["transport"], ["pathclear"], ["wait"]]
+    },
+    {
+      "title": "5 · Release & successful completion",
+      "note": "Success state: cube in drop zone, gripper empty, task logged, robot idle.",
+      "rows": [["arrive"], ["release"], ["released"], ["confirm"], ["home"]]
+    },
+    {
+      "title": "Recovery & failure paths",
+      "note": "Max 3 retries per task, then abort with error code for review.",
+      "rows": [["rescan"], ["retry"], ["abort"]]
+    }
+  ]
+}

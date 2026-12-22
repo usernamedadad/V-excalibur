@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core';
 const directory=await mkdtemp(join(tmpdir(),'v-excalibur-'));
 const file=join(directory,'demo.html');
 const client = new Client({name:'local-check',version:'1'});
-await client.connect(new StdioClientTransport({command: process.execPath,env:{...process.env,MCP_EXPORT_DIR:directory},args:process.argv[2] ? [process.argv[2]] : ['--import','tsx','scripts/mcp/server.ts']}));
+await client.connect(new StdioClientTransport({command: process.execPath,env:{...process.env,MCP_BENCHMARK_MODE:'1',MCP_OPEN_BROWSER:'0',MCP_EXPORT_DIR:directory},args:process.argv[2] ? [process.argv[2]] : ['--import','tsx','scripts/mcp/server.ts']}));
 try {
 const {tools}=await client.listTools();
 console.log(tools.map(t=>t.name));

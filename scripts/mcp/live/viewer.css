@@ -12,6 +12,8 @@ body{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI","Microsoft YaHei UI
 .live-state{font-size:11px;gap:5px;color:#536584;padding:5px 9px;background:#f0f2f9;border-radius:999px;white-space:nowrap}
 .live-state i{width:6px;height:6px;border-radius:50%;background:#8b98b2}
 .live-state.ready i{background:#2a9266}
+.live-state.drawing i{background:#556bd5}
+.live-state.paused i{background:#c3773f}
 .live-state.saving i{background:#556bd5}
 .live-state.conflict i,.live-state.unsaved i,.live-state.offline i,.live-state.invalid i{background:#c3773f}
 .live-toolbar button,.live-foot button{color:#384668;border:1px solid #e0e4ee;border-radius:7px;display:inline-flex;align-items:center;gap:6px;justify-content:center;cursor:pointer;background:#fff;padding:6px 9px;font:inherit;font-size:12px;white-space:nowrap}
@@ -21,6 +23,7 @@ body{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI","Microsoft YaHei UI
 .live-board{flex:1;min-height:0;position:relative}
 .live-board .excalidraw{width:100%;height:100%}
 .live-board .layer-ui__wrapper{--island-bg-color:#fbfbff}
+.live-drawing-hint{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:2;pointer-events:none;padding:7px 12px;background:#f4f6ff;border:1px solid #dfe4f4;border-radius:8px;color:#556484;font-size:11px;text-align:center;max-width:90%}
 .live-empty{z-index:2;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;pointer-events:none;padding:20px 24px;color:#546581}
 .live-empty strong{font-size:17px;color:#334465;font-weight:620;letter-spacing:.01em}
 .live-empty p{margin:8px 0 0;font-size:13px;line-height:1.7;max-width:325px}

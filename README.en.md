@@ -79,7 +79,7 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 
 ## V-Excalibur MCP · Draw with your coding agent
 
-Use your coding agent to draw on a shared Excalidraw canvas. You can edit shapes by hand and ask the agent to continue from your changes. Download the editable drawing before closing your local session.
+Ask your coding agent for a diagram. It first shares a local canvas; once you open it, the drawing appears in editable batches. Change a shape by hand, then ask the agent to continue on the same canvas. Download the editable file before closing the session.
 
 https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 
@@ -89,7 +89,7 @@ With Node.js 22 or 24 and npm installed, send this to an agent that can edit pro
 
 ```text
 Set up V-Excalibur MCP for this project only. Preserve my existing MCP servers.
-Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.5.tgz
+Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.6.tgz
 If project settings are unavailable, ask before changing global settings.
 Verify the drawing tools are available and open a live canvas. Tell me if I need to reconnect.
 ```

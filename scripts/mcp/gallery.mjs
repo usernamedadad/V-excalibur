@@ -74,7 +74,7 @@ await mkdir(directory,{recursive:true});
 const client=new Client({name:'gallery',version:'1'});
 await client.connect(new StdioClientTransport({command:process.execPath,
   args:process.argv[3]?[resolve(process.argv[3])]:['--import','tsx','scripts/mcp/server.ts'],
-  env:{...process.env,MCP_EXPORT_DIR:directory}}));
+  env:{...process.env,MCP_BENCHMARK_MODE:'1',MCP_OPEN_BROWSER:'0',MCP_EXPORT_DIR:directory}}));
 async function call(name,args){
   const result=await client.callTool({name:'diagram_'+name,arguments:args});
   if(result.isError)throw Error(result.content[0].text);

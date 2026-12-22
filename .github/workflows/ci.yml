@@ -26,4 +26,7 @@ jobs:
       - run: node scripts/mcp/smoke.mjs
         env:
           CHROME_CHANNEL: chrome
+      - run: npm run mcp:verify
+        env:
+          CHROME_CHANNEL: chrome
       - run: npm run build

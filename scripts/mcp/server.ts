@@ -14,6 +14,8 @@ import type { replay, spotlight, renderSnapshot } from '../renderer/browser';
 import type { SceneElement } from '../../src/lib/excalidraw/native/design';
 import {appendArtwork,links} from './live/fragments';
 import {LiveError} from './live/state';
+import {drawOperation} from './live/drawing';
+import {canvasNodes,normalizeNodeLabel} from './live/nodes';
 import {errorResponse,registerLiveTools} from './live/register';
 import {mcpVersion} from './version';
 import { z } from 'zod';
@@ -98,13 +100,19 @@ async function candidate(graph: Graph, direction:Layout['direction'], liveOnly=f
 
 // Never trade a covered label for a better crop. Prefer a readable landscape
 // preview when layouts have the same number of obstructed objects.
-async function render(graph:Graph,liveOnly=false): Promise<Draft> {
+async function render(graph:Graph,onCandidate?:(candidate:{elements:SceneElement[];layout:Layout})=>Promise<void>): Promise<Draft> {
   const directions:Layout['direction'][] = graph.direction ? [graph.direction] : graph.edges.length ? ['right','down'] : ['right'];
   const results:Awaited<ReturnType<typeof candidate>>[]=[];
   let failure:unknown;
   for (const direction of directions) {
-    try { results.push(await candidate(graph,direction,liveOnly)); }
-    catch (error) { failure=error; }
+    let first=false;
+    try {
+      // Keep the established exact rendered-image aspect ratio for both modes.
+      const result=await candidate(graph,direction,false);
+      first=results.length===0;
+      results.push(result);
+    }catch(error){failure=error;}
+    if(first&&onCandidate)await onCandidate({elements:results[0].image.data.elements,layout:results[0].layout});
   }
   if (!results.length) throw failure;
   // Respect the order and internal rows of each section. For extreme strips
@@ -113,7 +121,7 @@ async function render(graph:Graph,liveOnly=false): Promise<Draft> {
   if(count>=3 && results.every(r=>r.layout.aspect<.5 || r.layout.aspect>3)){
     for(const {layout} of [...results]){
       for(const wrap of new Set([Math.ceil(Math.sqrt(count)),count])){
-        try{results.push(await candidate(graph,layout.direction,liveOnly,wrap));}
+        try{results.push(await candidate(graph,layout.direction,false,wrap));}
         catch{ /* keep the valid single-axis layout */ }
       }
     }
@@ -142,8 +150,11 @@ function show(draft: Draft) {
   return response({revision,graph,assets,layouts:draft.layouts,quality:image.report},image.png);
 }
 
+const benchmark=process.env.MCP_BENCHMARK_MODE==='1';
 const server = new McpServer({name:'v-excalibur', version:mcpVersion},{
-  instructions:'Use diagram_create for auto-layout graphs. Use scene_create for authored layouts, sequence diagrams, illustrations, interfaces and teaching pages. For live work first call canvas_start and share its link. Pass sessionId and revision as baseRevision to either creator. Submit once. Continue on that canvas with canvas_edit: extend a named box directly, otherwise canvas_read first. Stop when complete.',
+  instructions: benchmark
+    ? 'Internal rendering benchmark. Exercise the standalone rendering tools or live session tools as the test requires.'
+    : 'Every drawing uses a shared editable canvas. First call canvas_start, present its link promptly, then use diagram_create for auto-layout graphs or scene_create for authored layouts, sequence diagrams, illustrations, interfaces and teaching pages. The viewer must be ready. If it has not opened, share the existing link and wait for the user; do not retry continuously, create another session or return a picture instead. Pass sessionId and revision as baseRevision. Continue editing that same canvas with canvas_edit after canvas_read, or use its extend shortcut. Deliver the canvas link, not an attachment; export only when expressly requested. Stop when complete.',
 });
 async function renderLiveEdit(elements:SceneElement[], selectedIds:string[], changes:unknown[]) {
   if(disconnected)throw Error('Client disconnected');
@@ -165,9 +176,9 @@ async function livePreview(scene:import('./live/state').Document){
     return await page.evaluate(({elements,appState})=>
       (window as unknown as {benchmark:{renderSnapshot:typeof renderSnapshot}}).benchmark.renderSnapshot(elements,appState.viewBackgroundColor),scene);
   }
-const legacy=process.env.MCP_LEGACY_TOOLS==='1';
-const {host,live,addGraph}=registerLiveTools(server,async graph=>{
-  const draft=await render(graph,true);
+const legacy=benchmark&&process.env.MCP_LEGACY_TOOLS==='1';
+const {host,live,addGraph}=registerLiveTools(server,async (graph,onCandidate)=>{
+  const draft=await render(graph,onCandidate);
   return {elements:draft.image.data.elements,layout:draft.layouts[0]};
 },legacy,renderLiveEdit,livePreview,()=>{
   if(disconnected||session)return;
@@ -181,16 +192,16 @@ const descriptions = {
 };
 server.registerTool('scene_inspect',{description:descriptions.inspect,inputSchema:inputs.inspect.shape},
   args=>response(execute('inspect',args)));
-server.registerTool('scene_review',{
+if(benchmark)server.registerTool('scene_review',{
   description:'Compare two offline scenes. Omit accept to review change groups. Supply explicit accepted group IDs to return the merged scene. Locked groups stay protected.',
   inputSchema:review.extend({accept:ids.optional()}).shape,
 },args=>response(execute(args.accept===undefined?'review':'apply',args)));
 if(legacy)server.registerTool('scene_apply',{description:descriptions.apply,inputSchema:inputs.apply.shape},
   args=>response(execute('apply',args)));
-server.registerTool('scene_search',{description:descriptions.search+' Set preview to see the first six in order.',
+server.registerTool('scene_search',{description:descriptions.search+(benchmark?' Set preview to see the first six in order.':''),
   inputSchema:inputs.search.extend({preview:z.boolean().optional()}).shape}, async args => {
   const matches = execute('search',args) as ReturnType<typeof libraryDesignCatalog>;
-  if (!args.preview || !matches.length) return response(matches);
+  if (!benchmark || !('preview' in args) || !args.preview || !matches.length) return response(matches);
   const draft = await render({nodes:matches.slice(0,6).map((item,i)=>({
     id:'s'+i,label:(i+1)+' · '+item.name.slice(0,72),asset:item.libraryItemId})), edges:[]});
   return response(matches,draft.image.png);
@@ -205,38 +216,62 @@ if(legacy)server.registerTool('diagram_from_paths',{
   return show(draft);
 });
 server.registerTool('scene_create',{
-  description:`Draw a complete positioned scene. ${compositionGuide} Live: pass sessionId and baseRevision to append below existing content. Otherwise returns PNG and editable scene.`,
+  description:`Draw a complete positioned scene. ${compositionGuide} Use canvas_start first and pass its sessionId and baseRevision; the viewer must be ready. Appends below existing content.`,
   inputSchema:{
-    sessionId:z.string().uuid().optional(),baseRevision:z.string().uuid().optional(),
+    sessionId:benchmark?z.string().uuid().optional():z.string().uuid(),baseRevision:benchmark?z.string().uuid().optional():z.string().uuid(),
     title:z.string().trim().min(1).max(120),
     elements:z.array(z.record(z.string(),z.unknown())).min(1).max(500).describe(
       `Unique id,type,x,y from upper left. rectangle/ellipse/diamond/frame: width,height. text: text,fontSize. Captions: label:{text,strokeColor}. line/arrow: relative points starting [0,0] OR arrow connection:{start:{id},end:{id}} without points. library: width,height and name (exact product or generic role; unmatched becomes a labeled box) or libraryItemId. ${subjectGuide} Optional strokeColor,backgroundColor,fillStyle,groupIds. Font 5 or 7. Backgrounds first.`),
   },
-},async ({title,elements,sessionId,baseRevision})=>{
-  if(Boolean(sessionId)!==Boolean(baseRevision))throw Error('Live drawing needs both sessionId and baseRevision.');
+},async ({title,elements,sessionId,baseRevision},extra)=>{
+  if(Boolean(sessionId)!==Boolean(baseRevision)||(!benchmark&&!sessionId))throw Error('Open a shared canvas with canvas_start first; supply sessionId and baseRevision.');
   try {
-    const drawing=sessionId?live.get(sessionId):undefined;
-    const base=baseRevision?drawing?.assertAgentBase(baseRevision):undefined;
     if(disconnected)throw Error('Client disconnected');
     if(Buffer.byteLength(JSON.stringify(elements))>2*1024*1024)throw Error('Scene exceeds 2 MiB');
-    const {shapes, fallbackFontIds, unmatchedArtwork} = prepareArtwork(title, elements);
-    const records:unknown[]=[{type:'action',action:'create'}];
-    for(let i=0;i<shapes.length;i+=200)records.push({type:'upsert',elements:shapes.slice(i,i+200)});
-    records.push({type:'finish',title});
-    session??=openRenderer().catch(error=>{session=undefined;throw error;});
-    const {page}=await session;
-    const image=await page.evaluate(args=>(window as unknown as {benchmark:{replay:typeof replay}}).benchmark.replay(args),
-      {records,prompt:title,elements:[],selectedIds:[],overview:false});
-    const quality = {...image.report,
-      ...(fallbackFontIds.length ? {fallbackFontIds} : {}),
-      ...(unmatchedArtwork.length ? {unmatchedArtwork} : {}),
-    };
-    if(drawing&&base){
-      const scene=appendArtwork(base.scene,image.data.elements);
-      const next=drawing.applyAgent(base.revision,scene);
-      return response({sessionId,revision:next.revision,added:image.data.elements.length,
-        quality,preview:'Saved. Share the link. For subsequent edits use full IDs from canvas_read.'},image.png);
+
+    async function renderArtwork(prepared:ReturnType<typeof prepareArtwork>,skipPng:boolean,parts=prepared.shapes){
+      const {fallbackFontIds,unmatchedArtwork}=prepared;
+      const records:unknown[]=[{type:'action',action:'create'}];
+      for(let i=0;i<parts.length;i+=200)records.push({type:'upsert',elements:parts.slice(i,i+200)});
+      records.push({type:'finish',title});
+      session??=openRenderer().catch(error=>{session=undefined;throw error;});
+      const {page}=await session;
+      const image=await page.evaluate(args=>(window as unknown as {benchmark:{replay:typeof replay}}).benchmark.replay(args),
+        {records,prompt:title,elements:[],selectedIds:[],overview:false,skipPng});
+      const quality={...image.report,
+        ...(fallbackFontIds.length?{fallbackFontIds}:{}),
+        ...(unmatchedArtwork.length?{unmatchedArtwork}:{}),
+      };
+      return {image,quality};
     }
+    if(sessionId&&baseRevision){
+      const drawing=live.get(sessionId);
+      const {snapshot,replayed,result}=await drawOperation(drawing,baseRevision,'artwork',{title,elements},async (base,publish,prefix)=>{
+        const prepared=prepareArtwork(title,elements),{shapes}=prepared;
+        // A preliminary native subset is converted independently before the
+        // full scene goes through the original renderer. It is not committed.
+        // Choose complete self-contained shapes; defer arrows and frames
+        // which require other elements. The full scene remains untouched.
+        if(shapes.length>=4){
+          const eligible=shapes.filter(shape=>shape.type!=='arrow'&&shape.type!=='frame'&&!shape.frameId);
+          const initial=eligible.slice(0,Math.max(1,Math.floor(shapes.length/3)));
+          const ids=new Set(initial.flatMap(shape=>shape.groupIds??[]));
+          for(const shape of eligible)if(!initial.includes(shape)&&shape.groupIds?.some(id=>ids.has(id)))initial.push(shape);
+          if(initial.length&&initial.length<shapes.length){
+            let draft:Awaited<ReturnType<typeof renderArtwork>>|undefined;
+            try{draft=await renderArtwork(prepared,true,initial);}catch{/* A subset that cannot be rendered is never published. */}
+            if(draft?.image.data.elements.length&&!draft.image.report.omitted.length&&!draft.image.report.restored.dangling)
+              await publish(appendArtwork(base.scene,draft.image.data.elements,prefix));
+          }
+        }
+        const {image,quality}=await renderArtwork(prepared,true);
+        const scene=appendArtwork(base.scene,image.data.elements,prefix);
+        return {scene,result:{added:image.data.elements.length,quality}};
+      },extra.signal);
+      return response({...drawing.meta(),revision:snapshot.revision,replayed,...result,
+        message:'Drawing is saved in the shared canvas. Deliver its link, not an image. For edits use canvas_read.'});
+    }
+    const {image,quality}=await renderArtwork(prepareArtwork(title,elements),false);
     return response({scene:image.data,quality},image.png);
   }catch(error){
     if(error instanceof LiveError)return errorResponse(error);
@@ -245,16 +280,16 @@ server.registerTool('scene_create',{
 });
 
 server.registerTool('diagram_create',{
-  description:`Auto-layout paths (shared names merge) or nodes and edges. Product labels match built-in art automatically. For architecture: ${architectureHint} Live: pass sessionId and baseRevision together. Optional attach links existing shapes to new node IDs.`,
+  description:`Auto-layout paths (shared names merge) or nodes and edges. Product labels match built-in art automatically. For architecture: ${architectureHint} Use canvas_start first and pass its sessionId and baseRevision together; the viewer must be ready. Optional attach links existing shapes to new node IDs.`,
   inputSchema:{...graphSchema.shape,nodes:graphSchema.shape.nodes.optional(),edges:graphSchema.shape.edges.optional(),
     paths:pathSchema.shape.paths.optional(),symbols:pathSchema.shape.symbols,
-    sessionId:z.string().uuid().optional(),baseRevision:z.string().uuid().optional(),attach:links.optional()},
-},async ({sessionId,baseRevision,attach,...args})=>{
-  if(Boolean(sessionId)!==Boolean(baseRevision)||(attach&&!sessionId))throw Error('Live graphs require sessionId and baseRevision together.');
+    sessionId:benchmark?z.string().uuid().optional():z.string().uuid(),baseRevision:benchmark?z.string().uuid().optional():z.string().uuid(),attach:links.optional()},
+},async ({sessionId,baseRevision,attach,...args},extra)=>{
+  if(Boolean(sessionId)!==Boolean(baseRevision)||(attach&&!sessionId)||(!benchmark&&!sessionId))throw Error('Open a shared canvas with canvas_start first; supply sessionId and baseRevision.');
   if(args.paths&&(args.nodes||args.edges||args.sections))throw Error('Choose paths OR nodes and edges.');
   if(!args.paths&&args.symbols)throw Error('symbols requires paths.');
   const graph=args.paths?compilePaths(pathSchema.parse(args)):graphSchema.parse(args);
-  if(sessionId&&baseRevision)return addGraph({sessionId,baseRevision,graph,attach});
+  if(sessionId&&baseRevision)return addGraph({sessionId,baseRevision,graph,attach},extra.signal);
   const draft=await render(graph);
   remember(draft);
   return show(draft);
@@ -262,7 +297,7 @@ server.registerTool('diagram_create',{
 const revision = z.string().uuid();
 if(legacy)server.registerTool('diagram_view',{description:'Recall a revision, its editable graph, PNG, asset choices and quality report.',
   inputSchema:{revision}},({revision})=>show(get(revision)));
-server.registerTool('diagram_revise',{
+if(benchmark)server.registerTool('diagram_revise',{
   description:'Create a new version by upserting nodes by id, removing nodes and incident links or replacing the edge list. The previous revision stays available. Partial upserts retain unspecified fields. Omit direction to compare layouts again.',
   inputSchema:{revision,sections:graphSchema.shape.sections,style:graphSchema.shape.style,upsert:z.array(graphSchema.shape.nodes.element.partial().required({id:true})).max(40).optional(),remove:z.array(id).max(40).optional(),
     edges:graphSchema.shape.edges.optional(),title:graphSchema.shape.title,direction:graphSchema.shape.direction},
@@ -284,7 +319,7 @@ async function highlight(draft:Draft, selection:ReturnType<typeof trace>) {
     {elements:draft.image.data.elements,...selection,indices:selection.nodes.map(id=>draft.graph.nodes.findIndex(n=>n.id===id))});
 }
 
-server.registerTool('diagram_trace',{
+if(benchmark)server.registerTool('diagram_trace',{
   description:'Pass a diagram revision alone to view its graph, PNG and quality. Add from to highlight a directed path or dependencies.',
   inputSchema:{revision,...focus.shape,from:focus.shape.from.optional()},
 },async ({revision,...spec})=>{
@@ -295,13 +330,70 @@ server.registerTool('diagram_trace',{
     await highlight(draft,selection));
 });
 
+if(!benchmark)server.registerTool('diagram_trace',{
+  description:'Analyze an existing committed live canvas. Use node labels or full native shape IDs. Find reachable downstream/upstream nodes or the shortest directed path; does not edit or draw anything. Set previewImage=true only for explicit visual inspection of the traced path.',
+  inputSchema:{revision,from:id,to:id.optional(),upstream:z.boolean().optional(),previewImage:z.boolean().optional()},
+},async ({revision,from,to,upstream,previewImage})=>{
+  const snapshot=live.byRevision(revision);
+  if(!snapshot)throw Error('Only committed live canvas revisions can be traced.');
+  const nodes=canvasNodes(snapshot.scene);
+  const identify=(value:string)=>{
+    const exact=nodes.find(n=>n.id===value);
+    if(exact)return exact.id;
+    const matches=nodes.filter(n=>normalizeNodeLabel(n.label)===normalizeNodeLabel(value));
+    if(matches.length!==1)throw Error('Find the node with canvas_read and use its unique native ID.');
+    return matches[0].id;
+  };
+  const start=identify(from),end=to?identify(to):undefined;
+  const available=new Set(nodes.map(n=>n.id));
+  const arrows=snapshot.scene.elements.flatMap(e=>{
+    if(e.type!=='arrow')return [];
+    const a=(e.startBinding as {elementId?:string}|null)?.elementId;
+    const b=(e.endBinding as {elementId?:string}|null)?.elementId;
+    if(!a||!b||!available.has(a)||!available.has(b))return [];
+    const both=Boolean(e.startArrowhead)&&Boolean(e.endArrowhead);
+    return [{id:e.id,a:upstream?b:a,b:upstream?a:b,both}];
+  });
+  const queue=[start],visited=new Set(queue),edges=new Set<string>();
+  const prev=new Map<string,{node:string,edge:string}>();
+  for(const current of queue)for(const arrow of arrows){
+    const next=current===arrow.a?arrow.b:current===arrow.b&&arrow.both?arrow.a:undefined;
+    if(!next)continue;
+    edges.add(arrow.id);
+    if(visited.has(next))continue;
+    visited.add(next);prev.set(next,{node:current,edge:arrow.id});queue.push(next);
+  }
+  let route=queue,used=[...edges];
+  if(end){
+    if(!visited.has(end))throw Error('No directed path in this canvas revision.');
+    route=[end];used=[];
+    while(route[0]!==start){const step=prev.get(route[0])!;route.unshift(step.node);used.unshift(step.edge);}
+  }
+  const selected=route.map(id=>nodes.find(n=>n.id===id)!);
+  let png:string|undefined;
+  if(previewImage){
+    const ids=new Set([...route,...used,...selected.flatMap(n=>n.textIds)]);
+    const groups=new Set(snapshot.scene.elements.filter(e=>ids.has(e.id)).flatMap(e=>Array.isArray(e.groupIds)?e.groupIds:[]));
+    const elements=snapshot.scene.elements.map(e=>{
+      const meta=e.customData as {autoFlowConnectorCaption?:{arrowId:string}}|undefined;
+      const visible=ids.has(e.id)||ids.has(String(e.containerId))||ids.has(String(meta?.autoFlowConnectorCaption?.arrowId))
+        ||Array.isArray(e.groupIds)&&e.groupIds.some(id=>groups.has(id));
+      return visible?e:{...e,opacity:Math.round(Number(e.opacity??100)*.14)};
+    });
+    png=await livePreview({...snapshot.scene,elements});
+  }
+  return response({revision,nodes:selected.map(({id,label})=>({id,label})),edges:used},png);
+});
 server.registerTool('diagram_export',{
-  description:'Export a live canvas or offline graph revision directly as PNG or Excalidraw. Offline graphs also support JSON and guided HTML. '+(process.env.MCP_EXPORT_DIR?'Set a new basename for disk export.':'Inline only. Omit basename. HTML requires MCP_EXPORT_DIR.'),
-  inputSchema:{revision,basename:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/).optional(),format:z.enum(['png','excalidraw','html','json']).optional(),steps:z.array(slide).max(8).optional()},
-},async ({revision,basename,format='excalidraw',steps})=>{
+  description:(benchmark?'Export a live canvas or offline graph revision directly as PNG or Excalidraw. Offline graphs also support JSON and guided HTML. ':'Only when the user explicitly requests a file export, export an already committed shared canvas revision. Never use export as the normal response to a drawing request. ')+(process.env.MCP_EXPORT_DIR?'Set a new basename for disk export.':(benchmark?'Inline only. Omit basename. HTML requires MCP_EXPORT_DIR.':'Inline only. Omit basename.')),
+  inputSchema:{revision,basename:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/).optional(),format:benchmark?z.enum(['png','excalidraw','html','json']).optional():z.enum(['png','excalidraw']).optional(),...(benchmark?{steps:z.array(slide).max(8).optional()}:{})},
+},async ({revision,basename,format:requestedFormat='excalidraw',...args})=>{
+  const format=requestedFormat as 'png'|'excalidraw'|'html'|'json';
+  const steps=benchmark&&'steps' in args?args.steps as z.infer<typeof slide>[]|undefined:undefined;
   if(steps&&format!=='html')throw Error('Use HTML for guided steps');
   if(format==='html'&&!basename)throw Error('Supply a basename for HTML export');
   const snapshot=live.byRevision(revision);
+  if(!snapshot&&!benchmark)throw Error('Only committed shared canvas revisions can be exported.');
   if(snapshot&&(format==='json'||format==='html'))throw Error('Live revisions support png and excalidraw.');
   const draft=snapshot?undefined:get(revision);
   const data=snapshot?snapshot.scene:format==='json'?draft!.graph:draft!.image.data;

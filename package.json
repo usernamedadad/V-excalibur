@@ -16,6 +16,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
+    "mcp:verify": "node scripts/mcp/live/verify-packages.mjs",
     "mcp:pack": "tsx scripts/mcp/pack.ts",
     "mcp": "tsx scripts/mcp/server.ts",
     "bench:live": "tsx scripts/benchmark/live.ts",

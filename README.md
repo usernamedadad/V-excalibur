@@ -79,7 +79,7 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 
 ## V-Excalibur MCP · 和编程 Agent 一起画图
 
-在编程工具里打开一张共享的 Excalidraw 画布。你可以直接修改图形，让 Agent 读取改动，在原图上接着画。关闭本地会话前可以下载可编辑原稿。
+直接告诉 Agent 你想画什么。它会先给你本地画布链接；打开后，图形和连线分批出现在同一张可编辑画布上。你可以手动修改，再让 Agent 接着画。关闭会话前可下载原稿。
 
 https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 
@@ -89,7 +89,7 @@ https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 
 ```text
 请只为当前项目接入 V-Excalibur MCP，保留已有的 MCP 配置。
-使用 stdio，启动命令为 npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.5.tgz
+使用 stdio，启动命令为 npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.6.tgz
 如果只能修改全局配置，先问我。接入后检查绘图工具是否可用，打开实时画布。
 如果需要我重新连接客户端，请告诉我怎么做。
 ```

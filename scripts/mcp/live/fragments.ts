@@ -30,8 +30,7 @@ function rects(items:SceneElement[]) {
 
 export type Placement = {shape:SceneElement; side:'right'|'left'|'above'|'below'};
 
-function appendFragment(base:Document,graph:Graph|null,part:SceneElement[], placement?:Placement) {
-  const prefix='mcp-'+randomBytes(6).toString('hex')+'-';
+function appendFragment(base:Document,graph:Graph|null,part:SceneElement[], placement?:Placement,prefix='mcp-'+randomBytes(6).toString('hex')+'-') {
   const ids=new Map(part.map(element=>[element.id,prefix+element.id]));
   const rename=(id:unknown)=>typeof id==='string'?(ids.get(id)??prefix+id):id;
   const source=rects(part),existing=rects(base.elements);
@@ -88,15 +87,15 @@ function appendFragment(base:Document,graph:Graph|null,part:SceneElement[], plac
 
 // A freeform section already has final geometry. Namespace its references and
 // translate the whole section only when appending below an existing drawing.
-export function appendArtwork(base:Document,part:SceneElement[]) {
+export function appendArtwork(base:Document,part:SceneElement[],prefix?:string) {
   if(!part.length)throw new LiveError('empty-artwork','No drawable elements were produced.',422);
-  const {items}=appendFragment(base,null,part);
+  const {items}=appendFragment(base,null,part,undefined,prefix);
   return documentOf([...base.elements,...items],base.appState.viewBackgroundColor);
 }
 
 export async function appendGraph(base:Document,graph:Graph,part:SceneElement[],
-  attach:z.infer<typeof links>,render:LiveRenderer,placement?:Placement) {
-  const {anchors,items}=appendFragment(base,graph,part,placement);
+  attach:z.infer<typeof links>,render:LiveRenderer,placement?:Placement,prefix?:string) {
+  const {anchors,items}=appendFragment(base,graph,part,placement,prefix);
   const elements=[...base.elements,...items];
   if(!attach.length)return {scene:documentOf(elements,base.appState.viewBackgroundColor),anchors};
   const before=new Map(base.elements.map(e=>[e.id,e]));

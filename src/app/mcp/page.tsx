@@ -78,7 +78,7 @@ export default function McpPage(){
       <p>{json ? (client==='Cursor'?'.cursor/mcp.json':'MCP · mcp_config.json')+(en?' · Merge this entry into your existing configuration.':' · 将服务条目合并到已有配置中。')
         :client==='Codex'?(en?'Terminal · User configuration':'终端执行 · 用户级配置'):(en?'Run in the project root · Project configuration':'在项目根目录执行 · 项目级配置')}</p>
       <Snippet key={client} en={en} text={command}/>
-      <p>{en?'Reconnect the client and ask your agent to open a live canvas.':'重新连接客户端，让 Agent 打开实时画布即可验证接入。'}</p>
+      <p>{en?'Reconnect and ask for a diagram. Your agent shares the canvas first; drawing begins after you open it.':'重新连接客户端，直接说想画什么。Agent 会先给画布链接，打开后再开始出图。'}</p>
     </section>
     <details id="manual" className="mcp-manual">
     <summary>{en?'Manual setup and test prompt':'手动安装、浏览器配置与文件导出'}</summary>
@@ -103,14 +103,14 @@ export default function McpPage(){
           <p>{en?'Select stdio and enter v-excalibur-mcp as the command. For file-based setup, merge the matching entry into your configuration.':'选择 stdio，启动命令填 v-excalibur-mcp。使用配置文件时，将下面对应格式的条目合并到现有配置中。'}</p>
           <div className="mcp-formats">{['JSON','TOML'].map((label,i)=><button key={label} onClick={()=>setFormat(i)} aria-pressed={format===i}>{label}</button>)}</div>
           <Snippet key={format} text={config} en={en}/>
-          <details><summary>{en?'Save files directly':'如何让代理直接保存文件？'}</summary>
-            <p>{en?'Set MCP_EXPORT_DIR to an existing folder’s absolute path in the server environment. Only new files can be written. Without this setting, results return to the client.':'在客户端给此服务添加环境变量 MCP_EXPORT_DIR，填入已有文件夹的绝对路径。服务只能新建文件。未设置时，图稿和预览会返回客户端。'}</p>
+          <details><summary>{en?'Saving a finished drawing':'如何保存完成的图？'}</summary>
+            <p>{en?'Download the editable file from the canvas. For an explicit export of a completed version, MCP_EXPORT_DIR can point to an existing dedicated directory. Only new files are created.':'在画布中下载可编辑原稿。如需明确导出已完成的版本，可把 MCP_EXPORT_DIR 指向已有的专用文件夹；服务只会新建文件。'}</p>
           </details>
         </li>
         <li><h3>{en?'Try a request':'发起第一次绘图'}</h3>
           <p>{en?'Reconnect the client, open a project and send this request.':'重新连接客户端，在一个项目里发送这段话。'}</p>
-          <Snippet en={en} text={en?'Open a live V-Excalibur canvas. Read this project and draw one request from the UI to storage. Leave room for me to add a step.':'打开 V-Excalibur 实时画布，读当前项目，画出一次请求从界面到存储的过程。给我留点位置，我来补一个步骤。'}/>
-          <p>{en?'The agent may send code to its model. Offline HTML includes the complete drawing.':'编程助手可能会把代码发送给它使用的模型。离线演示文件中包含完整原稿。'}</p>
+          <Snippet en={en} text={en?'Draw how one request travels from the UI to storage in this project.':'画出这个项目里一次请求从页面到数据库的过程。'}/>
+          <p>{en?'The agent may share code with its model. Save the editable file before closing your local session.':'编程助手可能会把代码发送给它使用的模型。关闭本地会话前，请先下载可编辑原稿。'}</p>
         </li>
       </ol>
     </section>
@@ -121,7 +121,7 @@ export default function McpPage(){
       <dl>
         <div><dt>{en?'Map a request':'梳理调用关系'}</dt><dd>{en?'Ask your agent to follow one request through the project. V-Excalibur merges shared steps, places symbols and routes connectors.':'让 Agent 顺着项目代码追踪一次请求。V-Excalibur 把多条路径中共用的服务合并到一起，配上图标、排好位置、连好箭头。'}</dd></div>
         <div><dt>{en?'Edit together':'在原图上接着画'}</dt><dd>{en?'Change a button from “Pay now” to “Reserve”. Once the canvas saves, ask your agent to update the heading to match and add a note that no payment is due today.':'在原型上把「付款」改为「预约」。等画布保存后，告诉 Agent「按我刚改的按钮更新页头，再补一句今天不扣款」。它会读取你的修改，在原图上接着画。'}</dd></div>
-        <div><dt>{en?'Explain one path':'讲清一条链路'}</dt><dd>{en?'Highlight the callers of a service without moving the graph. Export an offline HTML walkthrough for your team.':'在关系图上高亮某个服务的上游，其他节点保持原位。把图导出为离线 HTML，同事用浏览器就能逐步查看。'} <a href="/downloads/architecture.html" download>{en?'Download walkthrough':'下载演示'} <Download size={14}/></a></dd></div>
+        <div><dt>{en?'Explain one path':'讲清一条链路'}</dt><dd>{en?'Trace the callers of a service without moving the graph. This downloadable walkthrough shows a worked example.':'追踪某个服务的上游，不移动原图。下面的离线示例可以在浏览器里逐步查看。'} <a href="/downloads/architecture.html" download>{en?'Download walkthrough':'下载演示'} <Download size={14}/></a></dd></div>
       </dl>
     </section>
 

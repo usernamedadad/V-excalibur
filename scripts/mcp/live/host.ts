@@ -18,6 +18,9 @@ const uuid=z.string().uuid();
 const bodySchemas={
   write:z.object({baseRevision:uuid,clientId:uuid,scene:z.unknown()}).strict(),
   presence:z.object({clientId:uuid,dirty:z.boolean()}).strict(),
+  ready:z.object({clientId:uuid,visible:z.boolean(),revision:uuid,serial:z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+    observed:z.object({id:uuid,sequence:z.number().int().min(0).max(1600)}).strict().optional()}).strict(),
+  cancel:z.object({id:uuid}).strict(),
 };
 
 function reply(res:ServerResponse,status:number,body:string|Uint8Array,type:string) {
@@ -82,7 +85,7 @@ export function liveHost(canvases:Canvases) {
       }
       throw new LiveError('asset','Bundled font not found.',404);
     }
-    if(!['/api/live','/api/presence'].includes(path)) throw new LiveError('route','Not found.',404);
+    if(!['/api/live','/api/presence','/api/ready','/api/cancel'].includes(path)) throw new LiveError('route','Not found.',404);
     if(req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin')
       throw new LiveError('origin','The canvas must access its own origin.',403);
     const token=req.headers.authorization?.match(/^Bearer ([0-9a-f]{48})$/)?.[1];
@@ -90,12 +93,26 @@ export function liveHost(canvases:Canvases) {
     if (!canvas) throw new LiveError('session','This canvas link is unavailable. Ask the Agent for a fresh link.',401);
     if(req.method==='GET' && path==='/api/live') {
       const after=u.searchParams.get('after');
-      if (after===canvas.latest.revision) {res.writeHead(204,safety);res.end();return;}
-      json(res,200,{...canvas.meta(),snapshot:canvas.latest});return;
+      const meta=canvas.meta(), cursor=u.searchParams.get('cursor');
+      if(after===meta.revision&&(cursor===null||cursor===meta.cursor)){res.writeHead(204,safety);res.end();return;}
+      json(res,200,{...meta,snapshot:canvas.latest});return;
     }
     if(req.method!=='POST') throw new LiveError('method','Method not supported.',405);
     if(req.headers.origin!==origin) throw new LiveError('origin','Writing requires the canvas origin.',403);
     const value=await requestBody(req);
+    if(path==='/api/ready') {
+      const data=bodySchemas.ready.safeParse(value);
+      if(!data.success)throw new LiveError('invalid-input','Invalid ready request.',400);
+      const {clientId,visible,revision,observed,serial}=data.data;
+      canvas.ready(clientId,visible,revision,observed,serial);
+      res.writeHead(204,safety);res.end();return;
+    }
+    if(path==='/api/cancel') {
+      const data=bodySchemas.cancel.safeParse(value);
+      if(!data.success)throw new LiveError('invalid-input','Invalid cancel request.',400);
+      canvas.cancelDrawing(data.data.id);
+      res.writeHead(204,safety);res.end();return;
+    }
     if(path==='/api/presence') {
       const data=bodySchemas.presence.safeParse(value);
       if(!data.success) throw new LiveError('invalid-input','Invalid presence request.',400);
@@ -115,7 +132,7 @@ export function liveHost(canvases:Canvases) {
     void request(req,res).catch((error:unknown)=>{
       if(res.destroyed||res.headersSent)return;
       if(error instanceof LiveError) json(res,error.status,{error:error.code,message:error.message,revision:error.revision});
-      else json(res,500,{error:'viewer-unavailable',message:'The live canvas is unavailable. The stdio export tools are still available.'});
+      else json(res,500,{error:'viewer-unavailable',message:'The live canvas is unavailable. Reopen the live link or ask the Agent for its current status.'});
     });
   });
   server.maxConnections=24;

@@ -16,7 +16,7 @@ const cases=JSON.parse(await readFile(file,'utf8'));
 const dir=join('output/benchmark',tag);
 await mkdir(dir,{recursive:true});
 const client=new Client({name:'drawing-eval',version:'1'});
-await client.connect(new StdioClientTransport({command:process.execPath,args:[server],stderr:'pipe'}));
+await client.connect(new StdioClientTransport({command:process.execPath,args:[server],stderr:'pipe',env:{MCP_BENCHMARK_MODE:'1',MCP_OPEN_BROWSER:'0',...(process.env.CHROME_CHANNEL?{CHROME_CHANNEL:process.env.CHROME_CHANNEL}:{})}}));
 try{
   const tools=(await client.listTools()).tools;
   for(const name of names){

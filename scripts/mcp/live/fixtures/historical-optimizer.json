@@ -1,0 +1,118 @@
+{
+  "title": "Optimization: Failure Modes & Algorithm Selection",
+  "elements": [
+    {"id": "title", "type": "text", "x": 60, "y": 28, "width": 1000, "height": 36, "text": "Optimization: Failure Modes & Algorithm Selection", "fontSize": 28, "strokeColor": "#1F2933"},
+    {"id": "subtitle", "type": "text", "x": 60, "y": 68, "width": 1000, "height": 22, "text": "Reference spread for the revised chapter — what breaks, and how to choose a solver", "fontSize": 14, "strokeColor": "#5B6672"},
+
+    {"id": "panelA", "type": "rectangle", "x": 50, "y": 100, "width": 740, "height": 620, "backgroundColor": "#F7F9FC", "strokeColor": "#C9CED6", "fillStyle": "solid"},
+    {"id": "panelA_title", "type": "text", "x": 75, "y": 122, "width": 680, "height": 28, "text": "1 · Failure gallery — show when it breaks", "fontSize": 20, "strokeColor": "#1F2933"},
+
+    {"id": "p1_bg", "type": "rectangle", "x": 80, "y": 170, "width": 330, "height": 200, "backgroundColor": "#FFFFFF", "strokeColor": "#DCE1E8", "fillStyle": "solid"},
+    {"id": "p1_xaxis", "type": "line", "x": 110, "y": 340, "points": [[0, 0], [280, 0]], "strokeColor": "#9AA3AD"},
+    {"id": "p1_yaxis", "type": "line", "x": 110, "y": 340, "points": [[0, 0], [0, -150]], "strokeColor": "#9AA3AD"},
+    {"id": "p1_c1", "type": "ellipse", "x": 170, "y": 220, "width": 220, "height": 90, "backgroundColor": "#EEF3FA", "strokeColor": "#A8BBD4", "fillStyle": "solid"},
+    {"id": "p1_c2", "type": "ellipse", "x": 205, "y": 237, "width": 150, "height": 56, "backgroundColor": "#E2EAF6", "strokeColor": "#A8BBD4", "fillStyle": "solid"},
+    {"id": "p1_c3", "type": "ellipse", "x": 242, "y": 251, "width": 76, "height": 28, "backgroundColor": "#D3E0F0", "strokeColor": "#A8BBD4", "fillStyle": "solid"},
+    {"id": "p1_path", "type": "line", "x": 160, "y": 230, "points": [[0, 0], [40, 60], [55, 10], [90, 55], [102, 28], [125, 48], [132, 28], [140, 38]], "strokeColor": "#C0504D"},
+    {"id": "p1_dot", "type": "ellipse", "x": 296, "y": 264, "width": 9, "height": 9, "backgroundColor": "#C0504D", "strokeColor": "#C0504D", "fillStyle": "solid"},
+    {"id": "p1_cap", "type": "text", "x": 80, "y": 378, "width": 330, "height": 44, "text": "Ill-conditioned valley: gradient descent zigzags.\nFix: rescale features, precondition, momentum.", "fontSize": 13, "strokeColor": "#3E4C59"},
+
+    {"id": "p2_bg", "type": "rectangle", "x": 430, "y": 170, "width": 330, "height": 200, "backgroundColor": "#FFFFFF", "strokeColor": "#DCE1E8", "fillStyle": "solid"},
+    {"id": "p2_xaxis", "type": "line", "x": 460, "y": 340, "points": [[0, 0], [280, 0]], "strokeColor": "#9AA3AD"},
+    {"id": "p2_yaxis", "type": "line", "x": 460, "y": 340, "points": [[0, 0], [0, -150]], "strokeColor": "#9AA3AD"},
+    {"id": "p2_curve", "type": "line", "x": 470, "y": 215, "points": [[0, 0], [20, 45], [45, 70], [70, 45], [95, 20], [120, 55], [150, 100], [180, 110], [210, 80], [240, 30]], "strokeColor": "#4A6FA5"},
+    {"id": "p2_ball", "type": "ellipse", "x": 508, "y": 271, "width": 15, "height": 15, "backgroundColor": "#C0504D", "strokeColor": "#C0504D", "fillStyle": "solid"},
+    {"id": "p2_lab1", "type": "text", "x": 478, "y": 240, "width": 110, "height": 18, "text": "stuck: local min", "fontSize": 11, "strokeColor": "#C0504D"},
+    {"id": "p2_lab2", "type": "text", "x": 630, "y": 296, "width": 90, "height": 18, "text": "global min", "fontSize": 11, "strokeColor": "#4A6FA5"},
+    {"id": "p2_cap", "type": "text", "x": 430, "y": 378, "width": 330, "height": 44, "text": "Nonconvex loss: one run settles in a shallow basin.\nFix: multistart, noise injection, annealing.", "fontSize": 13, "strokeColor": "#3E4C59"},
+
+    {"id": "p3_bg", "type": "rectangle", "x": 80, "y": 410, "width": 330, "height": 200, "backgroundColor": "#FFFFFF", "strokeColor": "#DCE1E8", "fillStyle": "solid"},
+    {"id": "p3_xaxis", "type": "line", "x": 110, "y": 590, "points": [[0, 0], [280, 0]], "strokeColor": "#9AA3AD"},
+    {"id": "p3_yaxis", "type": "line", "x": 110, "y": 590, "points": [[0, 0], [0, -150]], "strokeColor": "#9AA3AD"},
+    {"id": "p3_bowl", "type": "line", "x": 130, "y": 460, "points": [[0, 0], [30, 60], [60, 95], [100, 115], [140, 95], [170, 60], [200, 0]], "strokeColor": "#A8BBD4"},
+    {"id": "p3_diverge", "type": "line", "x": 245, "y": 573, "points": [[0, 0], [-55, -18], [35, -25], [-85, -53], [65, -68], [-110, -103]], "strokeColor": "#C0504D"},
+    {"id": "p3_dot", "type": "ellipse", "x": 129, "y": 464, "width": 11, "height": 11, "backgroundColor": "#C0504D", "strokeColor": "#C0504D", "fillStyle": "solid"},
+    {"id": "p3_cap", "type": "text", "x": 80, "y": 618, "width": 330, "height": 44, "text": "Learning rate too large: iterates overshoot and blow up.\nFix: smaller step, line search, LR decay.", "fontSize": 13, "strokeColor": "#3E4C59"},
+
+    {"id": "p4_bg", "type": "rectangle", "x": 430, "y": 410, "width": 330, "height": 200, "backgroundColor": "#FFFFFF", "strokeColor": "#DCE1E8", "fillStyle": "solid"},
+    {"id": "p4_plateau", "type": "rectangle", "x": 470, "y": 462, "width": 155, "height": 44, "backgroundColor": "#FFF6E0", "strokeColor": "#E8CE96", "fillStyle": "solid"},
+    {"id": "p4_xaxis", "type": "line", "x": 460, "y": 590, "points": [[0, 0], [280, 0]], "strokeColor": "#9AA3AD"},
+    {"id": "p4_yaxis", "type": "line", "x": 460, "y": 590, "points": [[0, 0], [0, -150]], "strokeColor": "#9AA3AD"},
+    {"id": "p4_curve", "type": "line", "x": 470, "y": 480, "points": [[0, 0], [40, 2], [80, 3], [120, 4], [150, 6], [175, 30], [200, 70], [230, 95], [260, 100]], "strokeColor": "#4A6FA5"},
+    {"id": "p4_dot", "type": "ellipse", "x": 549, "y": 477, "width": 12, "height": 12, "backgroundColor": "#D08A2E", "strokeColor": "#D08A2E", "fillStyle": "solid"},
+    {"id": "p4_lab", "type": "text", "x": 478, "y": 436, "width": 200, "height": 18, "text": "saddle / plateau: gradient ≈ 0", "fontSize": 11, "strokeColor": "#D08A2E"},
+    {"id": "p4_cap", "type": "text", "x": 430, "y": 618, "width": 330, "height": 44, "text": "Flat region: progress stalls, tolerance triggers early stop.\nFix: momentum, saddle escape, second-order info.", "fontSize": 13, "strokeColor": "#3E4C59"},
+
+    {"id": "panelB", "type": "rectangle", "x": 830, "y": 100, "width": 720, "height": 620, "backgroundColor": "#F7F9FC", "strokeColor": "#C9CED6", "fillStyle": "solid"},
+    {"id": "panelB_title", "type": "text", "x": 855, "y": 122, "width": 660, "height": 28, "text": "2 · Selection workflow — ask three questions", "fontSize": 20, "strokeColor": "#1F2933"},
+
+    {"id": "n1", "type": "rectangle", "x": 880, "y": 150, "width": 250, "height": 48, "backgroundColor": "#E8F0FE", "strokeColor": "#4A6FA5", "fillStyle": "solid"},
+    {"id": "n1_t", "type": "text", "x": 892, "y": 158, "width": 226, "height": 34, "text": "1. State objective, constraints, evaluation budget", "fontSize": 13, "strokeColor": "#1F2933"},
+    {"id": "a1", "type": "arrow", "x": 1005, "y": 198, "points": [[0, 0], [0, 24]], "strokeColor": "#5B6672"},
+
+    {"id": "d1", "type": "diamond", "x": 880, "y": 222, "width": 250, "height": 96, "backgroundColor": "#FFF4E0", "strokeColor": "#D08A2E", "fillStyle": "solid"},
+    {"id": "d1_t", "type": "text", "x": 915, "y": 254, "width": 180, "height": 32, "text": "Gradients available?", "fontSize": 13, "strokeColor": "#1F2933"},
+    {"id": "a1s", "type": "arrow", "x": 1130, "y": 270, "points": [[0, 0], [100, 0]], "strokeColor": "#5B6672"},
+    {"id": "a1s_l", "type": "text", "x": 1142, "y": 246, "width": 60, "height": 18, "text": "no", "fontSize": 12, "strokeColor": "#5B6672"},
+    {"id": "o1", "type": "rectangle", "x": 1230, "y": 240, "width": 295, "height": 60, "backgroundColor": "#F1F8E9", "strokeColor": "#6B8E23", "fillStyle": "solid"},
+    {"id": "o1_t", "type": "text", "x": 1242, "y": 250, "width": 271, "height": 42, "text": "Nelder–Mead / CMA-ES; Bayesian optimization when each evaluation is costly", "fontSize": 12, "strokeColor": "#1F2933"},
+    {"id": "a2", "type": "arrow", "x": 1005, "y": 318, "points": [[0, 0], [0, 32]], "strokeColor": "#5B6672"},
+    {"id": "a2_l", "type": "text", "x": 1013, "y": 322, "width": 50, "height": 18, "text": "yes", "fontSize": 12, "strokeColor": "#5B6672"},
+
+    {"id": "d2", "type": "diamond", "x": 880, "y": 350, "width": 250, "height": 96, "backgroundColor": "#FFF4E0", "strokeColor": "#D08A2E", "fillStyle": "solid"},
+    {"id": "d2_t", "type": "text", "x": 915, "y": 382, "width": 180, "height": 32, "text": "Convex & well-scaled?", "fontSize": 13, "strokeColor": "#1F2933"},
+    {"id": "a2s", "type": "arrow", "x": 1130, "y": 398, "points": [[0, 0], [100, 0]], "strokeColor": "#5B6672"},
+    {"id": "a2s_l", "type": "text", "x": 1142, "y": 374, "width": 60, "height": 18, "text": "yes", "fontSize": 12, "strokeColor": "#5B6672"},
+    {"id": "o2", "type": "rectangle", "x": 1230, "y": 368, "width": 295, "height": 60, "backgroundColor": "#F1F8E9", "strokeColor": "#6B8E23", "fillStyle": "solid"},
+    {"id": "o2_t", "type": "text", "x": 1242, "y": 378, "width": 271, "height": 42, "text": "L-BFGS or Newton-CG; add projection / proximal step for constraints", "fontSize": 12, "strokeColor": "#1F2933"},
+    {"id": "a3", "type": "arrow", "x": 1005, "y": 446, "points": [[0, 0], [0, 32]], "strokeColor": "#5B6672"},
+    {"id": "a3_l", "type": "text", "x": 1013, "y": 450, "width": 50, "height": 18, "text": "no", "fontSize": 12, "strokeColor": "#5B6672"},
+
+    {"id": "d3", "type": "diamond", "x": 880, "y": 478, "width": 250, "height": 96, "backgroundColor": "#FFF4E0", "strokeColor": "#D08A2E", "fillStyle": "solid"},
+    {"id": "d3_t", "type": "text", "x": 915, "y": 510, "width": 180, "height": 32, "text": "Big or noisy data?", "fontSize": 13, "strokeColor": "#1F2933"},
+    {"id": "a3s", "type": "arrow", "x": 1130, "y": 526, "points": [[0, 0], [100, 0]], "strokeColor": "#5B6672"},
+    {"id": "a3s_l", "type": "text", "x": 1142, "y": 502, "width": 60, "height": 18, "text": "yes", "fontSize": 12, "strokeColor": "#5B6672"},
+    {"id": "o3", "type": "rectangle", "x": 1230, "y": 496, "width": 295, "height": 60, "backgroundColor": "#F1F8E9", "strokeColor": "#6B8E23", "fillStyle": "solid"},
+    {"id": "o3_t", "type": "text", "x": 1242, "y": 506, "width": 271, "height": 42, "text": "SGD + momentum or Adam; decay the learning rate, watch batch noise", "fontSize": 12, "strokeColor": "#1F2933"},
+    {"id": "a4", "type": "arrow", "x": 1005, "y": 574, "points": [[0, 0], [0, 26]], "strokeColor": "#5B6672"},
+    {"id": "a4_l", "type": "text", "x": 1013, "y": 576, "width": 50, "height": 18, "text": "no", "fontSize": 12, "strokeColor": "#5B6672"},
+
+    {"id": "n2", "type": "rectangle", "x": 880, "y": 600, "width": 350, "height": 64, "backgroundColor": "#FDECEC", "strokeColor": "#C0504D", "fillStyle": "solid"},
+    {"id": "n2_t", "type": "text", "x": 892, "y": 610, "width": 326, "height": 46, "text": "Rugged or discrete: multistart L-BFGS, simulated annealing, genetic search, MILP", "fontSize": 13, "strokeColor": "#1F2933"},
+    {"id": "note", "type": "rectangle", "x": 1245, "y": 596, "width": 285, "height": 68, "backgroundColor": "#F0F2F5", "strokeColor": "#9AA3AD", "fillStyle": "solid"},
+    {"id": "note_t", "type": "text", "x": 1257, "y": 606, "width": 261, "height": 50, "text": "Always: verify on a known solution, plot the loss curve, compare two solvers.", "fontSize": 12, "strokeColor": "#3E4C59"},
+
+    {"id": "band", "type": "rectangle", "x": 50, "y": 755, "width": 1500, "height": 350, "backgroundColor": "#FBFBFD", "strokeColor": "#C9CED6", "fillStyle": "solid"},
+    {"id": "band_title", "type": "text", "x": 75, "y": 775, "width": 1000, "height": 28, "text": "3 · Quick-reference card: problem → solver → pitfall", "fontSize": 20, "strokeColor": "#1F2933"},
+
+    {"id": "c1_bg", "type": "rectangle", "x": 80, "y": 825, "width": 340, "height": 250, "backgroundColor": "#FFFFFF", "strokeColor": "#DCE1E8", "fillStyle": "solid"},
+    {"id": "c1_hd", "type": "rectangle", "x": 80, "y": 825, "width": 340, "height": 44, "backgroundColor": "#4A6FA5", "strokeColor": "#4A6FA5", "fillStyle": "solid"},
+    {"id": "c1_ht", "type": "text", "x": 96, "y": 836, "width": 308, "height": 24, "text": "Smooth + convex", "fontSize": 16, "strokeColor": "#FFFFFF"},
+    {"id": "c1_b1", "type": "text", "x": 96, "y": 884, "width": 308, "height": 52, "text": "Signals: exact gradients, one basin, features on similar scales.", "fontSize": 13, "strokeColor": "#3E4C59"},
+    {"id": "c1_b2", "type": "text", "x": 96, "y": 944, "width": 308, "height": 52, "text": "Pick: L-BFGS, Newton-CG, proximal gradient.", "fontSize": 13, "strokeColor": "#1F2933"},
+    {"id": "c1_b3", "type": "text", "x": 96, "y": 1004, "width": 308, "height": 58, "text": "Pitfall: huge condition number → zigzag. Whiten inputs first.", "fontSize": 13, "strokeColor": "#C0504D"},
+
+    {"id": "c2_bg", "type": "rectangle", "x": 455, "y": 825, "width": 340, "height": 250, "backgroundColor": "#FFFFFF", "strokeColor": "#DCE1E8", "fillStyle": "solid"},
+    {"id": "c2_hd", "type": "rectangle", "x": 455, "y": 825, "width": 340, "height": 44, "backgroundColor": "#6B8E23", "strokeColor": "#6B8E23", "fillStyle": "solid"},
+    {"id": "c2_ht", "type": "text", "x": 471, "y": 836, "width": 308, "height": 24, "text": "Large / noisy data", "fontSize": 16, "strokeColor": "#FFFFFF"},
+    {"id": "c2_b1", "type": "text", "x": 471, "y": 884, "width": 308, "height": 52, "text": "Signals: millions of samples, cheap but noisy gradients.", "fontSize": 13, "strokeColor": "#3E4C59"},
+    {"id": "c2_b2", "type": "text", "x": 471, "y": 944, "width": 308, "height": 52, "text": "Pick: SGD + momentum, Adam, learning-rate decay.", "fontSize": 13, "strokeColor": "#1F2933"},
+    {"id": "c2_b3", "type": "text", "x": 471, "y": 1004, "width": 308, "height": 58, "text": "Pitfall: step too big diverges, too small stalls on plateaus.", "fontSize": 13, "strokeColor": "#C0504D"},
+
+    {"id": "c3_bg", "type": "rectangle", "x": 830, "y": 825, "width": 340, "height": 250, "backgroundColor": "#FFFFFF", "strokeColor": "#DCE1E8", "fillStyle": "solid"},
+    {"id": "c3_hd", "type": "rectangle", "x": 830, "y": 825, "width": 340, "height": 44, "backgroundColor": "#D08A2E", "strokeColor": "#D08A2E", "fillStyle": "solid"},
+    {"id": "c3_ht", "type": "text", "x": 846, "y": 836, "width": 308, "height": 24, "text": "Black box, costly evals", "fontSize": 16, "strokeColor": "#FFFFFF"},
+    {"id": "c3_b1", "type": "text", "x": 846, "y": 884, "width": 308, "height": 52, "text": "Signals: no derivatives, only a few hundred simulations.", "fontSize": 13, "strokeColor": "#3E4C59"},
+    {"id": "c3_b2", "type": "text", "x": 846, "y": 944, "width": 308, "height": 52, "text": "Pick: Bayesian optimization, CMA-ES, Nelder–Mead.", "fontSize": 13, "strokeColor": "#1F2933"},
+    {"id": "c3_b3", "type": "text", "x": 846, "y": 1004, "width": 308, "height": 58, "text": "Pitfall: surrogate overfits; budget spent exploring, never refining.", "fontSize": 13, "strokeColor": "#C0504D"},
+
+    {"id": "c4_bg", "type": "rectangle", "x": 1205, "y": 825, "width": 340, "height": 250, "backgroundColor": "#FFFFFF", "strokeColor": "#DCE1E8", "fillStyle": "solid"},
+    {"id": "c4_hd", "type": "rectangle", "x": 1205, "y": 825, "width": 340, "height": 44, "backgroundColor": "#C0504D", "strokeColor": "#C0504D", "fillStyle": "solid"},
+    {"id": "c4_ht", "type": "text", "x": 1221, "y": 836, "width": 308, "height": 24, "text": "Rugged / discrete", "fontSize": 16, "strokeColor": "#FFFFFF"},
+    {"id": "c4_b1", "type": "text", "x": 1221, "y": 884, "width": 308, "height": 52, "text": "Signals: many local minima, integer or combinatorial variables.", "fontSize": 13, "strokeColor": "#3E4C59"},
+    {"id": "c4_b2", "type": "text", "x": 1221, "y": 944, "width": 308, "height": 52, "text": "Pick: multistart, annealing, genetic search, MILP solvers.", "fontSize": 13, "strokeColor": "#1F2933"},
+    {"id": "c4_b3", "type": "text", "x": 1221, "y": 1004, "width": 308, "height": 58, "text": "Pitfall: no global guarantee — report best-of-k and random seeds.", "fontSize": 13, "strokeColor": "#C0504D"},
+
+    {"id": "footer", "type": "text", "x": 80, "y": 1082, "width": 1440, "height": 20, "text": "Chapter additions: four failure vignettes with plots · three-question decision workflow · this reference card · two worked selection examples", "fontSize": 13, "strokeColor": "#5B6672"}
+  ]
+}
