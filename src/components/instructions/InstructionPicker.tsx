@@ -4,7 +4,7 @@ import { Bookmark, Check, ChevronLeft, Pencil, Plus, Trash2, X } from 'lucide-re
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { useLanguage } from '../LanguageProvider';
-import { builtinInstruction, INSTRUCTION_LIMIT, SAVED_INSTRUCTIONS_KEY, type SavedInstruction } from '@/lib/savedInstructions';
+import { builtinInstructions, INSTRUCTION_LIMIT, SAVED_INSTRUCTIONS_KEY, type SavedInstruction } from '@/lib/savedInstructions';
 import { useInstructionStore } from '@/lib/stores/instructionStore';
 import type { EditorMode } from '@/lib/shared/types';
 import './instructions.css';
@@ -95,7 +95,7 @@ export default function InstructionPicker({ scope, mode, disabled }: Props) {
             <Button type="button" disabled={!draft.name.trim() || !draft.text.trim() || Boolean(draft.mode && draft.mode !== mode)} onClick={() => select(draft)}>{en ? 'Use once' : '用于本次'}</Button>
           </footer>
         </fieldset> : <div className="instruction-list">
-          <p className="instruction-section">{en ? 'Built-in' : '内置'}</p>{row(builtinInstruction(en))}
+          <p className="instruction-section">{en ? 'Built-in' : '内置'}</p>{builtinInstructions(en).map(row)}
           {!!saved.length && <><p className="instruction-section">{en ? 'My instructions' : '我的指令'}</p>{saved.map(row)}</>}
         </div>}
       </DialogContent>

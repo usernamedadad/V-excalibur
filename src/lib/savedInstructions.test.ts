@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { appendSelectedInstruction, builtinInstruction, composeDrawingPrompt, parseSavedInstructions, SAVED_INSTRUCTIONS_KEY } from './savedInstructions';
+import { appendSelectedInstruction, builtinInstructions, composeDrawingPrompt, parseSavedInstructions, SAVED_INSTRUCTIONS_KEY } from './savedInstructions';
 import { carryInstruction, finishInstruction, instructionFor, useInstructionStore } from './stores/instructionStore';
 
 const custom = { id: 'user:sample', name: 'My layout', description: '', text: 'Preserve names and use pale sections.' };
@@ -12,7 +12,7 @@ beforeEach(() => {
 it('does not select the built-in on load or make Excalidraw rules apply to Mermaid', () => {
   useInstructionStore.getState().load();
   expect(instructionFor('home', 'excalidraw')).toBeUndefined();
-  useInstructionStore.getState().choose('home', builtinInstruction());
+  useInstructionStore.getState().choose('home', builtinInstructions()[0]);
   expect(instructionFor('home', 'mermaid')).toBeUndefined();
   expect(instructionFor('another-project', 'excalidraw')).toBeUndefined();
 });
@@ -78,4 +78,21 @@ it('keeps the request unchanged unless selected and does not silently drop an ov
   const result = appendSelectedInstruction('User request', custom, 1000);
   expect(result.startsWith('User request')).toBe(true); expect(result).toContain(custom.text);
   expect(() => appendSelectedInstruction('User request', custom, 20)).toThrow();
+});
+
+it('offers the OCR-inspired style as an opt-in native instruction, not another template', () => {
+  const zh = builtinInstructions(), en = builtinInstructions(true);
+  expect(zh.map(i => i.id)).toEqual(['builtin:layered-architecture', 'builtin:grouped-data-flow']);
+  expect(en.map(i => i.id)).toEqual(zh.map(i => i.id));
+  const [style, english] = [zh[1], en[1]];
+  expect(english.name).not.toBe(style.name);
+  for (const item of [style, english]) {
+    expect(item.mode).toBe('excalidraw');
+    expect(item.text).not.toMatch(/Supabase|S3|Gemini|OpenAI|Lambda/i);
+    useInstructionStore.getState().choose('home', item);
+    expect(instructionFor('home', 'mermaid')).toBeUndefined();
+    expect(composeDrawingPrompt('Draw our image pipeline', [], '', instructionFor('home', 'excalidraw'), 2000)).toContain(item.text);
+    finishInstruction('home', item);
+    expect(instructionFor('home', 'excalidraw')).toBeUndefined();
+  }
 });
