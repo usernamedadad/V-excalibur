@@ -17,8 +17,28 @@ function canonical(value:unknown):unknown {
       .sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,canonical(v)]));
   return value;
 }
+/** The SDK recenters the first relative point to [0,0] on hydration.
+ * The translated origin and dimensions may differ even when every actual
+ * world point is identical. Compare that exact geometry, not its storage form.
+ * Rotated/elbowed/fixed-segment geometry has other coordinate semantics. */
+function normalizeLinearOrigin(e:Record<string,unknown>) {
+  if (!['arrow','line'].includes(String(e.type)) || Number(e.angle||0)!==0 || e.elbowed || e.fixedSegments) return;
+  if (!Array.isArray(e.points) || e.points.length<2 || !e.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>typeof n==='number'&&Number.isFinite(n)))) return;
+  if(![e.x,e.y,e.width,e.height].every(n=>typeof n==='number'&&Number.isFinite(n)))return;
+  const points=e.points as [number,number][],[ox,oy]=points[0];
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+  const width=Math.max(...xs)-Math.min(...xs),height=Math.max(...ys)-Math.min(...ys);
+  // The older converter's width/height include the nonzero first point's
+  // compensation. Permit only that bounded representation difference.
+  if(Math.abs(Number(e.width)-width)>2*Math.abs(ox)+1e-8 || Math.abs(Number(e.height)-height)>2*Math.abs(oy)+1e-8)return;
+  const round=(n:number)=>Math.round(n*1e8)/1e8;
+  e.x=round(Number(e.x)+ox);e.y=round(Number(e.y)+oy);
+  e.points=points.map(([x,y])=>[round(x-ox),round(y-oy)]);
+  e.width=round(width);e.height=round(height);
+}
 function content(element:SceneElement) {
   const authored=Object.fromEntries(Object.entries(element).filter(([k])=>!ignored.has(k)));
+  normalizeLinearOrigin(authored);
   // Excalidraw restore/hydration upgrades absent or null reverse bindings to
   // an empty array. This means no bindings in all three representations.
   if(authored.boundElements==null) authored.boundElements=[];
@@ -164,7 +184,11 @@ export function advanceNativeChatEdit(live:SceneElement[],action:NativeChatEdit,
   }
   for(const guard of action.guards){
     const e=visible.get(guard.id);
-    if(!e||content(e)!==guard.content||(e.locked&&!decorationOwner(e)))throw conflict();
+    // Saved guards from earlier builds used the old, unnormalized line origin.
+    // Recanonicalize their exact element data to the same comparison contract.
+    let expected=guard.content;
+    try{expected=content(JSON.parse(expected));}catch{/* leave malformed guard strict */}
+    if(!e||content(e)!==expected||(e.locked&&!decorationOwner(e)))throw conflict();
   }
   if([...adjacent(before,touched)].some(id=>visible.has(id)&&!guardIds.has(id)))throw conflict();
 

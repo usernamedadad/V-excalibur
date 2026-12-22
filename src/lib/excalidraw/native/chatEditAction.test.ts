@@ -127,3 +127,28 @@ it('accepts only the SDK deduplication of identical reverse references on hydrat
  for(const extra of [{id:'label',type:'arrow'},{id:'other',type:'text'},{...bind,extra:1}])
    expect(()=>advanceNativeChatEdit([{...hydrated,boundElements:[bind,extra]},label],action,'d')).toThrow(NativeChatEditError);
 });
+
+it('accepts SDK origin recentering of straight/orthogonal lines without overlooking real path edits',()=>{
+ const old=shape('edge',{type:'arrow',x:150,y:190,width:120,height:19,points:[[0,0],[120,19]]});
+ const moved=shape('edge',{type:'arrow',x:161,y:190.5,width:170.21770203408465,height:19.769378779549214,points:[[.5,.5],[169.71770203408465,19.269378779549214]]});
+ const restored={...moved,x:161.5,y:191,width:169.21770203408465,height:18.769378779549214,points:[[0,0],[169.21770203408465,18.769378779549214]]};
+ const action=createNativeChatEdit([old],[moved],'d');
+ const undo=advanceNativeChatEdit([restored],action,'d');expect(undo.action.state).toBe('undone');expect(undo.elements[0].points).toEqual(old.points);
+ const redo=advanceNativeChatEdit(undo.elements,undo.action,'d');expect(redo.action.state).toBe('applied');
+ expect(advanceNativeChatEdit([restored],redo.action,'d').action.state).toBe('undone');
+ for(const changed of [{...restored,x:restored.x+.1},{...restored,points:[[0,0],[169.21770203408465,18.869378779549214]]},
+   {...restored,endBinding:{elementId:'other'}},{...restored,width:200}]){
+  expect(()=>advanceNativeChatEdit([changed],action,'d')).toThrow(NativeChatEditError);
+ }
+ const angle={...moved,angle:.5},rotated=createNativeChatEdit([old],[angle],'d');
+ expect(()=>advanceNativeChatEdit([{...restored,angle:.5}],rotated,'d')).toThrow(NativeChatEditError);
+});
+it('recanonicalizes a persisted legacy guard for an adjacent arrow, without bypassing actual movement',()=>{
+ const host=shape('host',{boundElements:[{id:'line',type:'arrow'}]});
+ const line=shape('line',{type:'arrow',x:161,y:190.5,width:170.21770203408465,height:19.769378779549214,points:[[.5,.5],[169.71770203408465,19.269378779549214]],endBinding:{elementId:'host'}});
+ const next={...host,strokeColor:'#f00'},action=createNativeChatEdit([host,line],[next,line],'d');
+ const legacy={...action,guards:action.guards.map(g=>g.id==='line'?{...g,content:JSON.stringify(line)}:g)};
+ const hydrated={...line,x:161.5,y:191,width:169.21770203408465,height:18.769378779549214,points:[[0,0],[169.21770203408465,18.769378779549214]]};
+ expect(advanceNativeChatEdit([next,hydrated],legacy,'d').action.state).toBe('undone');
+ expect(()=>advanceNativeChatEdit([next,{...hydrated,y:191.1}],legacy,'d')).toThrow(NativeChatEditError);
+});
