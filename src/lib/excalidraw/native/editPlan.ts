@@ -58,6 +58,53 @@ export function planEdits(original: SceneElement[], edited: SceneElement[], scop
     if (typeof old.frameId==='string' && removed.has(old.frameId)) expected.frameId=null;
     return content(expected)===content(next);
   }
+  const geometry = ['x','y','width','height','angle','points'] as const;
+  const differs = (a:SceneElement|undefined,b:SceneElement|undefined,fields:readonly string[]) =>
+    !!a && !!b && fields.some(key=>JSON.stringify(a[key])!==JSON.stringify(b[key]));
+  const without = (element:SceneElement,fields:readonly string[]) =>
+    content(Object.fromEntries(Object.entries(element).filter(([key])=>!fields.includes(key))) as SceneElement);
+  const maintenanceGeometry = ['x','y','width','height','points'] as const;
+  // In scoped edits the compiler may move previously bound connectors as part
+  // of moving a selected endpoint. Let only their path/contact geometry vary;
+  // never accept an unselected connector's new destination or appearance.
+  const following = new Set<string>();
+  for(const [id,old] of before){
+    const next=after.get(id);
+    if(!next || old.type!=='arrow' || !changes.has(id)) continue;
+    const contacts=endpointIds(old);
+    if(!contacts.some(target=>target&&selected.has(target)&&differs(before.get(target),after.get(target),geometry))) continue;
+    if(JSON.stringify(contacts)!==JSON.stringify(endpointIds(next))) continue;
+    if(without(old,[...maintenanceGeometry,'startBinding','endBinding','start','end'])===
+       without(next,[...maintenanceGeometry,'startBinding','endBinding','start','end'])) following.add(id);
+  }
+  function relationMaintenance(old:SceneElement) {
+    const next=after.get(old.id);
+    if(!next)return false;
+    if(following.has(old.id))return true;
+    // A caption of a following connector may move to remain attached, but its
+    // content, style and ownership are deliberately excluded from permission.
+    const owner=String(old.containerId||captionOwner(old)||'');
+    if(owner && following.has(owner) && old.type==='text' &&
+       without(old,maintenanceGeometry)===without(next,maintenanceGeometry)) return true;
+    // Editing selected bound text may resize its host without changing its
+    // origin, style or relation graph.
+    if(Array.isArray(old.boundElements)&&old.boundElements.some(item=>item.type==='text'&&selected.has(item.id)&&
+      after.get(item.id)?.containerId===old.id)&&without(old,['width','height'])===without(next,['width','height'])) return true;
+    if(without(old,['boundElements'])!==without(next,['boundElements']))return false;
+    const previous=(Array.isArray(old.boundElements)?old.boundElements:[]) as {id:string;type:string}[];
+    const current=(Array.isArray(next.boundElements)?next.boundElements:[]) as {id:string;type:string}[];
+    const key=(item:{id:string;type:string})=>JSON.stringify(item);
+    const oldKeys=new Set(previous.map(key)),newKeys=new Set(current.map(key));
+    const attached=(scene:Map<string,SceneElement>,item:{id:string;type:string})=>{
+      const reference=scene.get(item.id);
+      return item.type==='arrow' && reference?.type==='arrow' && endpointIds(reference).includes(old.id);
+    };
+    // A reverse reference may only follow an actual changed connector's
+    // endpoint, never a made-up dependency or arbitrary bound label edit.
+    return previous.filter(item=>!newKeys.has(key(item))).every(item=>changes.has(item.id)&&attached(before,item)&&!attached(after,item))
+      && current.filter(item=>!oldKeys.has(key(item))).every(item=>changes.has(item.id)&&!attached(before,item)&&attached(after,item))
+      && new Set(current.map(item=>item.id)).size===current.length;
+  }
   const protectedIds = new Set([...before.values()].filter(e => e.locked).map(e => e.id));
   const captions = new Map<string, string>();
   for (const element of [...before.values(), ...after.values()]) {
@@ -85,7 +132,7 @@ export function planEdits(original: SceneElement[], edited: SceneElement[], scop
   for (const e of [...before.values(), ...after.values()]) {
     if (!changes.has(e.id)) continue;
     for (const owner of owners(e)) join(e.id, owner);
-    for (const other of endpointIds(e)) if (other && changes.has(other)) join(e.id, other);
+    for (const other of endpointIds(e)) if (other && (changes.has(other) || selected.has(other))) join(e.id, other);
     for (const bound of Array.isArray(e.boundElements) ? e.boundElements : []) {
       if (changes.has(bound.id)) join(e.id, bound.id);
     }
@@ -109,7 +156,7 @@ export function planEdits(original: SceneElement[], edited: SceneElement[], scop
     const locked = [...component].some(key => protectedIds.has(key));
     const outside = !!scope.length && (![...component].some(key => selected.has(key)) || ids.some(key => {
       const old = before.get(key);
-      return old && !selected.has(key) && !owners(old).some(owner => selected.has(owner)) && !deletionMaintenance(old);
+      return old && !selected.has(key) && !owners(old).some(owner => selected.has(owner)) && !deletionMaintenance(old) && !relationMaintenance(old);
     }));
     groups.push({ id, ids, title, locked, outside });
   }
