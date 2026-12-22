@@ -39,7 +39,7 @@ try{
    const visible=(p.excalidrawData?.elements||[]).filter(e=>!e.isDeleted);
    return {draft:p.draftId??null,title:p.draftTitle??null,ids:visible.map(e=>e.id).sort(),elements:visible,
     messages:(p.messages||[]).map(m=>[m.role,m.content,m.id,m.nativeEdit?.state??null,m.pending??false]),
-    drafts:[...new Set(v.map(x=>x.snapshot.draftId).filter(Boolean))]};
+    drafts:[...new Set(v.map(x=>x.snapshot.draftId).filter(Boolean))],versionRows:v.map(x=>[x.id,x.versionNumber,x.source]).sort((a,b)=>a[1]-b[1])};
   });}
   async function live(){return page.evaluate(()=>{
    let sdk;for(const node of document.querySelectorAll('.excalidraw, .editor-assistant, .excalidraw canvas.interactive')){
@@ -69,12 +69,16 @@ try{
   const now=await e.stored();assert.deepEqual(now.ids,before.ids);
   // Excalidraw may normalize its missing fractional index and version bookkeeping
   // after an Undo/Restore. Preserve array order, seed and every authored field.
-  const content=elements=>elements.map(({index,version,versionNonce,updated,...rest})=>rest);
+  const ignoredFields=new Set(['index','version','versionNonce','updated']);
+  const content=elements=>elements.map(element=>Object.fromEntries(Object.entries(element).filter(([key])=>!ignoredFields.has(key))));
   assert.deepEqual(content(now.elements),content(before.elements),'reply must not rewrite any authored geometry/style');
   assert.equal(now.draft,before.draft);assert.equal(now.title,before.title);assert.deepEqual(now.drafts,before.drafts);
   await e.wait(async()=>JSON.stringify(await e.live())===JSON.stringify(liveBefore),'reply leaves live canvas and selection untouched',1800);
  }
  async function chat(e,prompt,text,{late=false}={}){
+  // Let a prior legitimate drawing/selection autosave settle before observing
+  // physical history rows. A chat on a stable scene must not add a version.
+  await e.page.waitForTimeout(850);
   const before=await e.stored(),scene=await e.live(),actionCount=await e.controls.count();
   const item=await e.dispatch(prompt);
   emit(item,[{type:'reply',text}]);
@@ -84,7 +88,9 @@ try{
   await e.wait(async()=>{const m=(await e.stored()).messages,i=m.findLastIndex(x=>x[0]==='user'&&x[1]===prompt);return i>=0&&m[i+1]?.[0]==='assistant'&&m[i+1]?.[1]===text;},'chat turn persisted');
   await stable(e,before,scene);assert.equal(await e.controls.count(),actionCount);
   assert.ok(!(await e.stored()).messages.at(-1)[3],'plain reply must not produce a canvas action');
-  console.log('reply',prompt,'mode',item.body.mode,'selection',item.body.selectedIds.length);
+  const after=await e.stored();
+  console.log('reply',prompt,'mode',item.body.mode,'selection',item.body.selectedIds.length,'versionRows',before.versionRows.length+'→'+after.versionRows.length);
+  assert.deepEqual(after.versionRows,before.versionRows,'stable chat must not create any version row (not just no new draft)');
   return item;
  }
  async function create(e,prompt,names,title,action='create'){
@@ -94,7 +100,30 @@ try{
  async function toggle(e,index,label,expected){
   const button=e.controls.nth(index).locator('.assistant-edit-action');await button.click();await e.check(expected);await e.wait(async()=>await button.getAttribute('aria-label')===label,'edit action '+label);await e.ready();
  }
- if(!compare){
+ if(process.argv.includes('--versions-extra')){
+  const e=await editor(origin);
+  await create(e,'Draw a chart for legacy hydration validation.',['A0','A1','A2'],'Diagram A');
+  // Deliberately simulate an older persisted fixture without SDK theme/index.
+  // This edits only the test browser's isolated repository, never user data.
+  await e.page.evaluate(async()=>{
+   const db=await new Promise((ok,no)=>{const q=indexedDB.open('AutoFlowWorkspace');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+   const id=new URLSearchParams(location.search).get('project'),tx=db.transaction('projects','readwrite'),store=tx.objectStore('projects');
+   const p=await new Promise((ok,no)=>{const q=store.get(id);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+   delete p.excalidrawData.appState.theme;const label=p.excalidrawData.elements.find(x=>x.id==='A1__label');if(label)label.index=null;
+   store.put(p);await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onerror=no;tx.onabort=no});db.close();
+  });
+  await e.page.reload({waitUntil:'domcontentloaded'});await e.ready();await e.check(ids(['A0','A1','A2']));
+  await chat(e,'Can you explain this older diagram?','This diagram still has three steps.');
+  // Genuine unsaved canvas movement immediately followed by a conversation:
+  // a snapshot flush must save the movement rather than treating it as metadata.
+  const before=await e.stored(),oldX=before.elements.find(x=>x.id==='A1').x,rect=await e.canvas.boundingBox();
+  await e.canvas.click({position:{x:Math.floor(rect.width/2),y:Math.floor(rect.height/2)}});await e.page.keyboard.press('ArrowRight');
+  const prompt='Explain my adjusted middle node.',item=await e.dispatch(prompt);emit(item,[{type:'reply',text:'The selected step has moved right.'}]);end(item);
+  await e.page.getByText('The selected step has moved right.',{exact:true}).waitFor();await e.ready();
+  const after=await e.wait(async()=>{const p=await e.stored();return p.messages.some(x=>x[1]==='The selected step has moved right.')&&p.elements.find(x=>x.id==='A1').x>oldX&&p;},'actual manual geometry committed');
+  assert.equal(after.draft,before.draft);assert.equal(after.versionRows.length,before.versionRows.length+1,'only the genuine canvas movement records a version');
+  console.log(JSON.stringify({checks:'legacy hydration and true manual change passed',manualX:[oldX,after.elements.find(x=>x.id==='A1').x],rows:[before.versionRows.length,after.versionRows.length]}));
+ }else if(!compare){
   const e=await editor(origin);const blank=await e.check([]);
   // Brief greetings are conversations, not empty diagrams. Terminal reply has no complete.
   await chat(e,'你','我在。想聊什么，或者想画什么图？');
