@@ -61,3 +61,15 @@ it('deletes the owned caption with its connector and restores it on undo while r
   const manual = previous.map(e => e.id === 'caption' ? { ...e, isDeleted: true } : e);
   expect(followSideArrowCaptions(previous, manual)).toBe(manual);
 });
+
+it('does not move side captions when hydration only recenters an arrow origin',()=>{
+ const previous=detach().map(e=>e.id==='edge'?{...e,x:199.5,y:80.5,points:[[.5,.5],[.5,98.5]],width:1,height:99}:e);
+ const normalized=previous.map(e=>e.id==='edge'?{...e,x:200,y:81,points:[[0,0],[0,98]],width:0,height:98}:e);
+ expect(followSideArrowCaptions(previous,normalized)).toBe(normalized);
+});
+
+it('does not reposition an explicitly locked side caption during connector movement',()=>{
+ const previous=detach().map(e=>e.id==='caption'?{...e,locked:true}:e);
+ const next=previous.map(e=>e.id==='edge'?{...e,x:240}:e);
+ expect(followSideArrowCaptions(previous,next)).toBe(next);
+});

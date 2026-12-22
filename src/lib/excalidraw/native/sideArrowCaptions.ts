@@ -58,8 +58,12 @@ export function followSideArrowCaptions(previous: readonly SceneElement[], scene
       return { ...text, isDeleted: Boolean(deleted), version: Number(text.version || 0) + 1, updated: Date.now(),
         customData: { ...text.customData as object, autoFlowConnectorCaption: { ...link, deletedWithArrow: Boolean(deleted) } } };
     }
-    if (text.isDeleted || arrow.isDeleted || text.x !== oldText.x || text.y !== oldText.y
+    if (text.isDeleted || arrow.isDeleted || text.locked || oldText.locked || text.x !== oldText.x || text.y !== oldText.y
       || ['x', 'y', 'points'].every(k => JSON.stringify(arrow[k]) === JSON.stringify(oldArrow[k]))) return text;
+    const path=pathPoints(arrow),oldPath=pathPoints(oldArrow);
+    // SDK hydration may merely replace the relative origin with [0,0].
+    // Do not re-place captions when the world-space route did not move.
+    if(path&&oldPath&&path.length===oldPath.length&&path.every(([x,y],i)=>Math.abs(x-oldPath[i][0])<=1e-8&&Math.abs(y-oldPath[i][1])<=1e-8))return text;
     const center = anchor(arrow), oldCenter = anchor(oldArrow); if (!center || !oldCenter) return text;
     const proposal = { ...text, x: Number(text.x) + center[0] - oldCenter[0], y: Number(text.y) + center[1] - oldCenter[1] };
     const placed = placeRouteLabel(arrow, proposal, sceneObstacles(scene), [...scene], { beside: true });

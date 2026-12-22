@@ -28,7 +28,7 @@ import { layoutSubjectCards } from './subjectLayout';
 import { hasLibraryBusinessCaption } from './libraryCaptionOwnership';
 import { ownedPaintOrder } from './ownedPaintOrder';
 import { coordinateArrowLabels } from './coordinateArrowLabels';
-import { detachSideArrowCaptions } from './sideArrowCaptions';
+import { detachSideArrowCaptions, followSideArrowCaptions } from './sideArrowCaptions';
 import { layoutCardContents } from './cardContentLayout';
 import { alignGraphTitle, fitTitleDecorations, fitPanelHeadings } from './titleDecoration';
 import { ensureNativeTextContrast } from './textContrast';
@@ -348,6 +348,19 @@ export class NativeSceneConverter {
     });
     if (!baseline.size) output = fitTitleDecorations(output, changes);
     if (final && refineCorridors && !preserve && routeIds.size >= 3) output = alignGraphTitle(output, this.intentPrompt);
+    if (baseline.size) {
+      // Detachment is deliberate editor metadata, not independent free text.
+      // Record its following position as part of the compiled AI operation,
+      // before persistence creates an undo delta. A later canvas onChange
+      // must not become the first owner of this actual authored adjustment.
+      const previous=[...baseline.values()].filter(e=>!design.changes.has(e.id) || e.type!=='text');
+      const captioned=followSideArrowCaptions(previous,output);
+      if(captioned!==output) {
+        const originalOutput=new Map(output.map(e=>[e.id,e]));
+        captioned.forEach(e=>{if(originalOutput.get(e.id)!==e)emitted.add(e.id);});
+        output=[...captioned];
+      }
+    }
     const readableText = new Set(output.filter(element => !baseline.has(element.id)
       || design.changes.get(element.id)?.strokeColor !== undefined
       || design.changes.get(element.id)?.opacity !== undefined).map(element => element.id));

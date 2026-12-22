@@ -501,3 +501,20 @@ it('cannot delete an unrelated node even in a batch with dependent arrows',()=>{
   d.accept({type:'finish',title:'Delete A'});
   expect([...d.ids()]).toEqual(['b']);
 });
+it('includes the side caption following an AI-moved existing connector in the undo candidate',async()=>{
+ const a={id:'a',type:'rectangle',x:100,y:0,width:200,height:80,boundElements:[{id:'edge',type:'arrow'}]};
+ const b={...a,id:'b',y:180};
+ const edge={id:'edge',type:'arrow',x:200,y:81,width:0,height:98,points:[[0,0],[0,98]],startBinding:{elementId:'a'},endBinding:{elementId:'b'}};
+ const caption={id:'caption',type:'text',containerId:null,x:72,y:120,width:110,height:20,text:'request',fontSize:14,
+  customData:{autoFlowConnectorCaption:{arrowId:'edge',captionId:'caption'}}};
+ const before=[a,b,edge,caption],design=new NativeDesign(before,['a']);
+ design.accept(recordSchema.parse({type:'upsert',elements:[{id:'a',type:'rectangle',x:150,y:0,width:200,height:80}]}));
+ design.accept({type:'finish',title:'move'});
+ const candidate=await new NativeSceneConverter(design,'move selected node').render(true);
+ const after=planEdits(before,candidate).select(planEdits(before,candidate).defaults).elements;
+ const action=createNativeChatEdit(before,after,'d');
+ expect(action.changes.some(c=>c.id==='caption')).toBe(true);
+ expect(after.find(e=>e.id==='caption')).not.toMatchObject({x:caption.x,y:caption.y});
+ const restored=advanceNativeChatEdit(after,action,'d');
+ expect(restored.elements.find(e=>e.id==='caption')).toMatchObject({x:caption.x,y:caption.y,text:caption.text});
+});
