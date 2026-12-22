@@ -40,7 +40,7 @@ export function useProjectPersistence(onError?: (error: unknown) => void) {
     const current = snapshot.current;
     if (!current) return;
     const id = current.id;
-    const expectedDraftSessionId = projectDraftSession(current);
+    const expectedDraftSessionId = updates.expectedDraftSessionId === undefined ? projectDraftSession(current) : updates.expectedDraftSessionId;
     const isCurrent = () => snapshot.current?.id === id && projectDraftSession(snapshot.current) === expectedDraftSessionId;
     const fields = Object.keys(updates).filter(key => key !== 'expectedDraftSessionId' && key !== 'expectedSceneRevision');
 

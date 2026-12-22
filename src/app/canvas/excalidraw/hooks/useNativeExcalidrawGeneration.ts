@@ -35,6 +35,8 @@ import { isStyleDecoration, type StyleElement } from '@/lib/excalidraw/style/met
 import type { RectCorners } from '@/lib/excalidraw/style/corners';
 import { profiles, type SceneStyle } from '@/lib/excalidraw/style/profiles';
 import {createNativeChatEdit} from '@/lib/excalidraw/native/chatEditAction';
+import {createNativeChatProposal} from '@/lib/excalidraw/native/chatEditProposal';
+import {assessDestructiveEdit} from '@/lib/excalidraw/native/destructiveEditPolicy';
 import {projectDraftId,projectDraftSession} from '@/lib/projectDrafts';
 import {clearNativePrompt,interruptedNativePrompt,nativePromptSessionStorage,rememberNativePrompt} from '@/lib/excalidraw/native/interruptedPrompt';
 import { requestsIndependentDraft } from '@/lib/excalidraw/native/draftIntent';
@@ -147,8 +149,9 @@ export function useNativeExcalidrawGeneration(options: Options) {
     let signature = sceneEditSignature(api.getSceneElements());
     let previewVisible = false;
     let clearedSelection = false;
+    let committedDrawing = false;
     const clearSelection = {selectedElementIds:{},selectedGroupIds:{},editingGroupId:null};
-    const restoreSelection = {selectedElementIds: originalState.selectedElementIds, selectedGroupIds: originalState.selectedGroupIds, editingGroupId: originalState.editingGroupId};
+    const restoreSelection = {selectedElementIds: {...originalState.selectedElementIds}, selectedGroupIds: {...originalState.selectedGroupIds}, editingGroupId: originalState.editingGroupId};
     let previewFailure: unknown;
     let failureContext:NativeFailure|undefined, generationContext:NativeGenerationContext|undefined;
     let outcomeStage:'model'|'render'|'save'='model';
@@ -187,7 +190,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
     current.setMessages([...beforeTurn, userTurn]);
     const deadline = createGenerationDeadline(controller, nativeGenerationTimeoutMs(current.reasoningEffort));
     try {
-      status(current.en ? "Preparing the drawing" : "正在保存当前画布并准备请求");
+      status(current.en ? "Preparing your request" : "正在准备请求");
       const snapshot = await current.flushSnapshot(controller.signal);
       assertLive();
       current.interactionLockRef.current = true;
@@ -199,9 +202,36 @@ export function useNativeExcalidrawGeneration(options: Options) {
       const explicitIds = mode === "edit" ? Object.keys(selected).filter(id => selected[id]
         && !original.some((element: SceneElement) => element.id === id && isStyleDecoration(element))) : [];
       const base = mode === "edit" ? unstyleAppearance(original as StyleElement[]).filter(element => !element.isDeleted) : [];
+      // Replies belong to the originating draft. They never carry a scene patch,
+      // create a version, consume a one-shot drawing instruction, or publish Undo.
+      const saveReply = async (text: string, proposal?: ReturnType<typeof createNativeChatProposal>) => {
+        if (typeof text !== 'string' || !text.trim()) throw new Error(current.en ? 'The reply was incomplete. The drawing was kept.' : '回复未完成，画布未改动。');
+        previewQueue.invalidate();
+        await previewQueue.settle();
+        assertLive();
+        if (previewVisible) {
+          api.updateScene({elements:original,appState:{viewBackgroundColor:originalState.viewBackgroundColor,...restoreSelection,
+            scrollX:originalState.scrollX,scrollY:originalState.scrollY,zoom:originalState.zoom},captureUpdate:'NEVER'});
+          current.cancelPendingSceneSave(original);
+          signature=sceneEditSignature(api.getSceneElements());
+          previewVisible=false;
+        } else if (clearedSelection) {
+          api.updateScene({appState:restoreSelection,captureUpdate:'NEVER'});
+        }
+        outcomeStage='save';
+        deadline.dispose();
+        committing.current=controller;
+        setIsCommitting(true);
+        const turn: Message[]=[...beforeTurn,userTurn,{id:runId+':assistant',role:'assistant',content:text.trim(),...(proposal?{nativeEditProposal:proposal}:{})}];
+        await current.persistProject({messages:turn,expectedDraftSessionId:projectDraftSession(snapshot),
+          expectedSceneRevision:storedSceneRevision(snapshot)},true,controller.signal);
+        clearNativePrompt(nativePromptSessionStorage(),current.projectId,runId);
+        if (live()) current.setMessages(turn);
+      };
+      const noChange = () => current.en ? 'No changes were made to the drawing.' : '画布未改动。';
       const deletion=directDelete(prompt,base,explicitIds);
       if(deletion?.kind==='clarify'){
-        current.setMessages([...beforeTurn,userTurn,{id:runId+':assistant',role:'assistant',content:deleteClarification(deletion.why,current.en)}]);
+        await saveReply(deleteClarification(deletion.why,current.en));
         return;
       }
       const hasLocks = base.some(element => element.locked);
@@ -262,7 +292,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
       const remoteEvents=async function*():AsyncGenerator<NativeEvent>{
         const response = await modelFetch("/api/excalidraw/stream", {
           method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
-          body: JSON.stringify({ conversation:snapshot.messages?.filter(message => !message.pending).slice(-6).map(({role,content}) => ({role,content:content.slice(0,2000)})), projectId: current.projectId, runId, mode, selectedIds, elements: base, availableLibraryItems: libraryItems,libraryCatalogue,
+          body: JSON.stringify({ replySupported:true, conversation:beforeTurn.slice(-6).map(({role,content}) => ({role,content:content.slice(0,2000)})), projectId: current.projectId, runId, mode, selectedIds, elements: base, availableLibraryItems: libraryItems,libraryCatalogue,
             baseRevision: sceneEditSignature(snapshot.excalidrawData?.elements || []),
             prompt: composeDrawingPrompt(prompt, useChatStore.getState().contextSources, preferences.instructions, instruction, 60_000), intentPrompt: prompt,
             reasoningEffort: current.reasoningEffort,nativeComposition:mode==='edit'?currentComposition(base,snapshot.nativeComposition):null }),
@@ -275,6 +305,11 @@ export function useNativeExcalidrawGeneration(options: Options) {
       for await (const event of events) {
         assertLive(!['source-delta', 'note-delta', 'reasoning-delta','library-tool'].includes(event.type));
         if (event.type === "error") {failureContext=event.diagnostic;throw new Error(event.message);}
+        if (event.type === 'reply') {
+          await saveReply(event.text);
+          completed=true;
+          break;
+        }
         if (event.type === "started") {
           if (event.runId !== runId) throw new Error("生成请求标识不匹配");
           status(current.en ? "Waiting for the model" : "模型请求已发出，等待实际输出");
@@ -362,7 +397,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
           assertLive();
           completed = true;
           if (event.presentation) converter.overview = true;
-          if (action === 'edit' && !design.changes.size && !design.removed.size) throw new Error('模型没有返回可执行的修改，原画布已保留。请明确要修改的文字、节点或关系后重试。');
+          if (action === 'edit' && !design.changes.size && !design.removed.size) {await saveReply(noChange()); break;}
           status(current.en ? "Checking the drawing" : "正在排版并检查完整图表");
           outcomeStage='render';
           let rawElements = await converter.render(true);
@@ -381,12 +416,23 @@ export function useNativeExcalidrawGeneration(options: Options) {
           let partial = false;
           if (action === 'edit') {
             const plan = planEdits(original,elements,selectedIds);
-            if (!plan.groups.length) throw new Error('没有检测到图形变化，原画布已保留');
+            if (!plan.groups.length) {await saveReply(noChange()); break;}
             const allowed = plan.select(plan.defaults);
             if (!allowed.changes.size) throw new Error(current.en ? 'No unlocked changes inside the edit scope; the drawing was kept.' : '没有可安全修改的图元，已保留原图。');
             partial = allowed.changes.size !== plan.changes.size;
             if(deletion && (partial || deletion.ids.some(id=>allowed.elements.some(e=>e.id===id && !e.isDeleted))))
               throw Error(current.en?'Not all requested items could be safely deleted. Nothing changed.':'目标中有无法安全删除的图元，画布未改动。');
+            const impact=assessDestructiveEdit({before:original,after:allowed.elements,
+              survivingIds:new Set(allowed.elements.filter(e=>!e.isDeleted).map(e=>e.id)),
+              authorizedIds:deletion?.kind==='remove'?deletion.ids:[]});
+            if (impact.requiresConfirmation) {
+              const proposal=createNativeChatProposal(original,allowed.elements,snapshot,impact.count);
+              const message = current.en
+                ? 'Some existing content would be lost. Review the proposed change below. Your drawing has not changed.'
+                : '这次修改会影响现有内容。请核对下方的变更范围，画布尚未改动。';
+              await saveReply(message,proposal);
+              break;
+            }
             elements = allowed.elements;
             if (partial) {
               rawElements = unstyleAppearance(elements as StyleElement[]).filter(e => !e.isDeleted);
@@ -417,7 +463,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
             excalidrawStyle: style,
             excalidrawCorners: corners,
             ...(adoptAppearance && (style !== 'original' || corners !== 'original') ? { excalidrawOriginalBackground: originalPaper } : {}),
-            expectedSceneRevision: storedSceneRevision(snapshot),
+            expectedDraftSessionId: projectDraftSession(snapshot), expectedSceneRevision: storedSceneRevision(snapshot),
             prompt, generatedTitle: action !== "edit" ? design.title : undefined, startNewDraft: action !== 'edit',
             excalidrawData: { elements, appState: { viewBackgroundColor: paper, gridSize: originalState.gridSize }, files: api.getFiles() } }, true);
           clearNativePrompt(nativePromptSessionStorage(),current.projectId,runId);
@@ -438,6 +484,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
           else commitScene();
           if (action !== "edit") api.scrollToContent(elements, { fitToContent: true, viewportZoomFactor: 0.85, animate: false });
           current.cancelPendingSceneSave(api.getSceneElementsIncludingDeleted());
+          committedDrawing = true;
           if (!deletion) finishInstruction(current.projectId, instruction);
           current.setMessages(completedTurn);
           break;
@@ -476,14 +523,20 @@ export function useNativeExcalidrawGeneration(options: Options) {
       deadline.dispose();
       if (committing.current === controller) committing.current = null;
       if (live()) {
-        setIsCommitting(false);
-        setReasoning(previous => ({...previous, streaming: false}));
-        api.updateScene({ appState: { viewModeEnabled: false }, captureUpdate: "NEVER" });
+        // Leave controlled view mode before restoring selection: Excalidraw
+        // clears selected IDs in its own view-mode transition after render.
+        const keepSelection = !committedDrawing && sceneEditSignature(api.getSceneElements()) === signature;
+        flushSync(() => {
+          setIsCommitting(false);
+          current.setIsChatLoading(false);
+          setReasoning(previous => ({...previous, streaming: false}));
+          api.updateScene({ appState: { viewModeEnabled: false }, captureUpdate: "NEVER" });
+        });
+        if (keepSelection) api.updateScene({ appState: restoreSelection, captureUpdate: "NEVER" });
         current.interactionLockRef.current = false;
         current.ignoreSceneSaveRef.current = false;
         current.abortControllerRef.current = null;
         current.flowBuild.stop();
-        current.setIsChatLoading(false);
       }
     }
   }, []);
