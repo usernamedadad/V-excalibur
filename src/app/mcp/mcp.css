@@ -4,7 +4,7 @@
 .mcp-page button[aria-pressed=true]{background:var(--wb-blue-soft);color:var(--wb-blue);font-weight:650}
 .mcp-page a:not(.workbench-button){display:inline-flex;align-items:center;gap:6px;color:var(--wb-blue);font-size:14px}
 .mcp-page a:hover:not(.workbench-button){text-decoration:underline}
-.mcp-install,.mcp-examples{border-top:1px solid var(--wb-line);padding:42px 0;scroll-margin-top:48px}
+.mcp-install{border-top:1px solid var(--wb-line);padding:42px 0;scroll-margin-top:48px}
 .mcp-install{display:grid;grid-template-columns:1fr 2fr;gap:7%}
 .mcp-install aside{align-self:start;position:sticky;top:86px}
 .mcp-page h2{font-size:26px}
@@ -16,11 +16,7 @@
 .mcp-snippet{display:flex;gap:8px;align-items:flex-start;background:var(--wb-soft);padding:14px 15px;border-radius:12px;margin:12px 0;border:1px solid var(--wb-line)}
 .mcp-snippet pre{flex:1;white-space:pre-wrap;min-width:0;font:13px/1.75 ui-monospace,monospace}
 .mcp-snippet button{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--wb-blue);flex:none}
-.mcp-examples>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:22px 0}
-.mcp-examples button{border:1px solid var(--wb-line);border-radius:14px;overflow:hidden}
-.mcp-examples button:hover{border-color:var(--wb-focus)}
 
-.mcp-examples span{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;font-size:14px}
 @media(max-width:1050px){
  .mcp-install aside{position:static}
  .mcp-install{grid-template-columns:1fr;gap:20px}
@@ -28,12 +24,10 @@
 @media(max-width:640px){
  .mcp-install li{padding-left:0}
  .mcp-install li h3{padding-left:40px}
- .mcp-install,.mcp-examples{padding:30px 0}
- .mcp-examples>div{grid-template-columns:1fr}
+ .mcp-install{padding:30px 0}
 .mcp-snippet{flex-direction:column}
  .mcp-snippet pre{width:100%}
 }
-.mcp-examples img{width:100%;object-fit:contain;background:white;padding:12px;height:auto}
 .mcp-page{max-width:960px;padding:24px 0 58px}
 .mcp-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:20px}
 .mcp-page .mcp-heading a:not(.workbench-button){background:var(--wb-action);color:white;border-radius:10px;padding:10px 18px;white-space:nowrap}
@@ -83,18 +77,9 @@
 .mcp-story dl>div+div{border-top:1px solid var(--wb-line)}
 .mcp-story dt{font-weight:600}
 .mcp-story dd{font-size:15px;color:var(--wb-muted)}
-.mcp-examples>div{grid-template-columns:repeat(12,minmax(0,1fr))}
-.mcp-examples button{grid-column:span 6;display:flex;flex-direction:column;background:var(--wb-soft)}
-.mcp-examples button:first-child{grid-column:span 7}
-.mcp-examples button:nth-child(2){grid-column:span 5}
-.mcp-examples button:nth-child(3){grid-column:1/-1}
-.mcp-examples img{flex:1;min-height:0;max-height:460px}
-.mcp-examples span{width:100%;border-top:1px solid var(--wb-line)}
 .mcp-setup h3{margin-top:26px}
 @media(max-width:640px){
  .mcp-story dl>div{grid-template-columns:1fr;gap:4px}
- .mcp-examples>div{display:flex;flex-direction:column}
- .mcp-examples img{flex:none}
  .mcp-page h2{font-size:22px}
 }
 

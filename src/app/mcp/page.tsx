@@ -3,7 +3,6 @@
 import DemoVideo from '@/components/DemoVideo';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {ArrowUpRight,Check,Copy,Download,Pencil} from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import {useLanguage} from '@/components/LanguageProvider';
@@ -125,15 +124,5 @@ export default function McpPage(){
       <small>{en?'Live canvas · Local session':'实时画布 · 本地会话'}</small>
       <button disabled={!!opening} onClick={()=>void open('mcp-optim')}><Pencil size={15}/>{en?'Open the original guide':'打开演示所用的指南原稿'}</button>
     </aside>
-    <section className="mcp-examples" id="examples">
-      <h2>{en?'Open a drawing in the workbench':'在工作台打开原稿'}</h2>
-      <div>{[
-        ['agent-thumbnails',en?'AWS thumbnail pipeline':'AWS 缩略图处理'],
-        ['agent-reading',en?'Mobile reading list':'移动端书单'],
-        ['agent-eclipse',en?'How a solar eclipse happens':'日食原理'],
-      ].map(([id,title])=><button key={id} disabled={!!opening} onClick={()=>void open(id)}>
-        <Image unoptimized src={'/gallery/studio/'+id+'.png'} width={560} height={270} alt=""/>
-        <span>{title}<Pencil size={14}/></span></button>)}</div>
-    </section>
   </article></AppShell>;
 }
