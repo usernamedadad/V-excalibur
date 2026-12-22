@@ -315,7 +315,31 @@ export default function ExcalidrawWorkspace() {
       onExportSVG={handleExportSVG}
       onExportNative={handleExportNative}
       onImportNative={nativeImport.importFile}
-      onGoHome={() => router.push("/")}
+      onGoHome={() => {
+        if (attachmentLockRef.current || isChatLoading || abortControllerRef.current) {
+          toast.info(locale==='en'?'Please wait for the current operation to finish.':'请等待当前操作完成后再返回。');
+          return;
+        }
+        if (!projectState.sceneReady || !excalidrawAPI || !projectState.project) { router.push("/"); return; }
+        const api=excalidrawAPI, previousView=Boolean(api.getAppState().viewModeEnabled);
+        attachmentLockRef.current=true;
+        setNativeEditBusy(true);
+        api.updateScene({appState:{viewModeEnabled:true},captureUpdate:'NEVER'});
+        void (async()=>{
+          try {
+            const signal=new AbortController().signal;
+            await awaitProjectContextWrites(projectId,signal);
+            await projectState.flushAttachmentSnapshot(signal);
+            // Keep the old editor read-only until navigation unmounts it.
+            router.push("/");
+          } catch(error) {
+            api.updateScene({appState:{viewModeEnabled:previousView},captureUpdate:'NEVER'});
+            attachmentLockRef.current=false;setNativeEditBusy(false);
+            projectState.resumeSceneSave();
+            toast.error(locale==='en'?'Could not save the drawing. You are still in the editor.':'保存绘图失败，已留在当前编辑器。');
+          }
+        })();
+      }}
       onRename={renameCurrentProject}
       onReset={handleReset}
       project={projectState.project}

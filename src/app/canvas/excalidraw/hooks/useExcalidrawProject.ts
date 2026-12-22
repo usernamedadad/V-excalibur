@@ -69,6 +69,15 @@ export function useExcalidrawProject(options: Options) {
   const initialSceneReadyRef = useRef(false);
   const expectedInitialIdsRef = useRef<Set<string> | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  // Separate the authored canvas from generic project saving/selection/scroll.
+  // A normal idle refresh must never prompt just because metadata was saving.
+  const manualObservedRef = useRef<string | null>(null);
+  const manualDurableRef = useRef<string | null>(null);
+  const observeManualScene = useCallback((elements: any[], state?: Record<string, unknown>, baseline = false) => {
+    const key = manualSceneKey(elements,state);
+    if (baseline || manualDurableRef.current === null) manualDurableRef.current = key;
+    manualObservedRef.current = key;
+  }, []);
   const lastSceneRevisionRef = useRef("");
   const projectLoadedOnceRef = useRef(false);
   const projectIdRef = useRef(options.projectId);
@@ -96,11 +105,12 @@ export function useExcalidrawProject(options: Options) {
       appState: { viewBackgroundColor: project?.excalidrawData?.appState?.viewBackgroundColor || "#ffffff", currentItemFontFamily: 5, currentItemRoughness: 1 },
       captureUpdate: "NEVER",
     });
+    observeManualScene(elements,api.getAppState(),true);
     initialSceneReadyRef.current = true;
     setSceneReady(true);
     window.setTimeout(() => api.scrollToContent(documentViewport(elements), { fitToContent: true, viewportZoomFactor: 0.85, animate: true }), 50);
     window.setTimeout(() => { ignoreSceneSaveRef.current = false; }, IGNORE_SAVE_DELAY);
-  }, [project?.excalidrawData?.appState?.viewBackgroundColor]);
+  }, [project?.excalidrawData?.appState?.viewBackgroundColor,observeManualScene]);
 
   useEffect(() => {
     if (projectLoadedOnceRef.current) return;
@@ -162,12 +172,14 @@ export function useExcalidrawProject(options: Options) {
             // contains only tombstones. There is nothing to wait for.
             if (!expectedInitialIdsRef.current.size) {
               expectedInitialIdsRef.current=null;
+              observeManualScene([],data.excalidrawData?.appState,true);
               initialSceneReadyRef.current=true;
               setSceneReady(true);
             }
           } else if (data.excalidrawSource === "native" || data.visualDocument || !data.diagramDocument?.semantic.nodes.length
             && !data.diagramDocument?.semantic.containers.length
             && !data.diagramDocument?.semantic.edges.length) {
+            observeManualScene([],data.excalidrawData?.appState,true);
             initialSceneReadyRef.current = true;
             setSceneReady(true);
           }
@@ -180,6 +192,7 @@ export function useExcalidrawProject(options: Options) {
           if (isCancelled) { await deleteProject(created.id); return; }
           acceptProject(created);
           projectIdRef.current = created.id;
+          observeManualScene([],undefined,true);
           initialSceneReadyRef.current = true;
           setSceneReady(true);
           const query = new URLSearchParams({ project: created.id });
@@ -199,7 +212,7 @@ export function useExcalidrawProject(options: Options) {
     return () => { isCancelled = true; };
     // The pending-elements effect handles an API that becomes available after loading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options.projectId, acceptProject]);
+  }, [options.projectId, acceptProject,observeManualScene]);
 
   useEffect(() => {
     if (!options.excalidrawAPI || !pendingElementsRef.current?.length) return;
@@ -217,6 +230,7 @@ export function useExcalidrawProject(options: Options) {
       if (!expected?.size) return;
       const elements = api.getSceneElements();
       if ([...expected].every((id) => elements.some((element: { id?: string }) => element.id === id))) {
+        observeManualScene(elements,api.getAppState(),true);
         initialSceneReadyRef.current = true;
         setSceneReady(true);
         expectedInitialIdsRef.current = null;
@@ -231,19 +245,36 @@ export function useExcalidrawProject(options: Options) {
     };
     timer = window.setTimeout(finishHydration, 100);
     return () => window.clearTimeout(timer);
-  }, [options.excalidrawAPI, projectLoaded, project?.visualDocument]);
+  }, [options.excalidrawAPI, projectLoaded, project?.visualDocument,observeManualScene]);
 
   useEffect(() => () => cancelSceneSave(saveTimerRef), []);
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (manualObservedRef.current === manualDurableRef.current) return;
+      // IndexedDB is asynchronous: do not claim a write on browser unload.
+      // Staying in the editor gives the real autosave time to finish.
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload',warn);
+    return () => window.removeEventListener('beforeunload',warn);
+  }, []);
 
   const persistProject = useCallback(async (updates: Record<string, any>, strict = false, signal?: AbortSignal) => {
     const updated = await saveProject(updates, { strict, signal });
     if (updated?.excalidrawSource) sourceRef.current = updated.excalidrawSource;
+    if (updated && updates.excalidrawData?.elements && manualObservedRef.current !== manualDurableRef.current)
+      manualDurableRef.current = manualSceneKey(updated.excalidrawData?.elements || [],updated.excalidrawData?.appState);
   }, [saveProject]);
 
   const cancelPendingSceneSave = useCallback((elements: any[]) => {
     cancelSceneSave(saveTimerRef);
     lastSceneRevisionRef.current = sceneRevisionKey(elements);
-  }, []);
+    // A generation/import may replace the canvas programmatically after its
+    // atomic save. This is not a new manual gesture. If a real manual change
+    // was still dirty before this cancellation, its write must finish first.
+    observeManualScene(elements,options.excalidrawAPI?.getAppState(),manualObservedRef.current===manualDurableRef.current);
+  }, [observeManualScene,options.excalidrawAPI]);
 
   useEffect(() => {
     if (!options.projectId || options.messages.length === 0 || options.messages.some(message => message.pending)) return;
@@ -264,9 +295,11 @@ export function useExcalidrawProject(options: Options) {
     if (!initialSceneReadyRef.current) {
       const expected = expectedInitialIdsRef.current;
       if (!expected || !expected.size || ![...expected].every((id) => elements.some((element) => element.id === id))) return;
+      observeManualScene(elements,appState,true);
       initialSceneReadyRef.current = true;
       setSceneReady(true);
     }
+    observeManualScene(elements,appState);
     const revisionKey = sceneRevisionKey(elements, appState, style, corners);
     scheduleSceneSave(saveTimerRef, revisionKey, lastSceneRevisionRef.current, () => {
       if (ignoreSceneSaveRef.current || options.interactionLockRef?.current) return;
@@ -320,7 +353,7 @@ export function useExcalidrawProject(options: Options) {
         if (lastSceneRevisionRef.current === pendingRevision) lastSceneRevisionRef.current = "";
       });
     });
-  }, [direction, options.excalidrawAPI, options.interactionLockRef, persistProject]);
+  }, [direction, options.excalidrawAPI, options.interactionLockRef, persistProject,observeManualScene]);
 
   const flushAttachmentSnapshot = useCallback(async (signal: AbortSignal, updates: Partial<ProjectRecord> = {}) => {
     signal.throwIfAborted();
@@ -376,6 +409,7 @@ export function useExcalidrawProject(options: Options) {
     const result=await saveProject({toggleChatEdit:{messageId:id,state},
       excalidrawData:{elements:live,appState:persistedAppState(api.getAppState()),files:api.getFiles()}},{strict:true});
     if (!result?.excalidrawData?.elements) throw Error('Canvas changed; try again');
+    manualDurableRef.current = manualObservedRef.current;
     return result;
   },[options.excalidrawAPI,saveProject]);
 
@@ -409,6 +443,11 @@ export function useExcalidrawProject(options: Options) {
     setMermaidCode,
     setPendingElements,
   };
+}
+
+function manualSceneKey(elements: Record<string, unknown>[], state?: Record<string,unknown>) {
+  // Selection, zoom, scroll, and tombstone hydration are not authored edits.
+  return sceneRevisionKey(elements.filter(e=>!e.isDeleted),{viewBackgroundColor:state?.viewBackgroundColor||'#ffffff'});
 }
 
 function sceneRevisionKey(elements: Record<string, unknown>[], appState?: Record<string, unknown>, style?: SceneStyle, corners?: RectCorners): string {
