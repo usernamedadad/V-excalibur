@@ -1,5 +1,6 @@
 "use client";
 
+import {NativeChatEditError} from '@/lib/excalidraw/native/chatEditAction';
 import { useCallback, useRef, useState } from 'react';
 import { storedSceneRevision } from '@/lib/diagram/planning/draftScene';
 import { updateProject } from '@/lib/projectApi';
@@ -59,7 +60,7 @@ export function useProjectPersistence(onError?: (error: unknown) => void) {
         acceptProject(updated);
         return updated;
       } catch (error) {
-        if (!options.signal?.aborted && isCurrent()) {
+        if (!options.signal?.aborted && isCurrent() && !(error instanceof NativeChatEditError)) {
           console.error('Failed to persist project', error);
           fields.forEach(key => failedFields.current.add(key));
           setProjectSaveError(true);

@@ -22,7 +22,8 @@ try {
   if(u.pathname!=='/api/excalidraw/stream')return route.abort();
   const b=request.postDataJSON(),s=scenario;
   requests.push({prompt:b.intentPrompt,mode:b.mode,ids:b.elements.map(e=>e.id),sel:b.selectedIds});console.log('fixture:',b.mode,s.action,b.intentPrompt,'selection',b.selectedIds.length);
-  const shape=s.edit?{...boxes(s.doc)[0],id:b.selectedIds[0]||s.doc+'0',width:s.width||166}:null;
+  const targetId=s.id||b.selectedIds[0]||s.doc+'0',target=b.elements.find(e=>e.id===targetId);
+  const shape=s.edit?{...boxes(s.doc)[0],id:targetId,x:target?.x??0,y:target?.y??30,label:{text:targetId},width:s.width||166}:null;
   const rows=[{type:'started',runId:b.runId},{type:'record',record:{type:'action',action:s.action}},
    {type:'record',record:{type:'upsert',elements:shape?[shape]:boxes(s.doc)}}];
   if(s.wait)await new Promise(r=>{release=r;});
@@ -33,7 +34,7 @@ try {
  });
  await page.goto(origin+'/canvas/excalidraw',{waitUntil:'domcontentloaded',timeout:125000});
  await page.waitForFunction(()=>location.search.includes('project='),{},{timeout:125000});
- const input=page.locator('textarea:visible').last(),apply=page.getByRole('button',{name:'Apply',exact:true}),history=page.getByRole('button',{name:'Draft history',exact:true});
+ const input=page.locator('textarea:visible').last(),apply=page.getByRole('button',{name:'Apply',exact:true}),controls=page.locator('.assistant-edit-control'),history=page.getByRole('button',{name:'Draft history',exact:true});
  const waitUI=async()=>{await input.waitFor({timeout:125000});await history.waitFor({timeout:125000});await page.waitForFunction(()=>!!document.querySelector('.excalidraw canvas.interactive'),{},{timeout:125000});};
  const submit=async prompt=>{await input.fill(prompt);await input.press('Enter');};
  const wait=async(test,msg,timeout=15000)=>{const end=Date.now()+timeout;do{const val=await test();if(val)return val;await page.waitForTimeout(40);}while(Date.now()<end);throw Error(msg+' '+(await page.locator('body').innerText()).slice(-550));};
@@ -42,7 +43,7 @@ try {
    const id=new URLSearchParams(location.search).get('project'),tx=db.transaction(['projects','versions']),read=q=>new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
    const [p,versions]=await Promise.all([read(tx.objectStore('projects').get(id)),read(tx.objectStore('versions').index('projectId').getAll(id))]);db.close();
    return {draft:p.draftId,title:p.draftTitle,ids:(p.excalidrawData?.elements||[]).filter(e=>!e.isDeleted).map(e=>e.id),
-     edits:(p.excalidrawData?.elements||[]).map(e=>[e.id,e.width]),messages:(p.messages||[]).map(m=>[m.role,m.content,m.id||null]),drafts:[...new Set(versions.map(v=>v.snapshot.draftId).filter(Boolean))]};
+     edits:(p.excalidrawData?.elements||[]).map(e=>[e.id,e.width,e.x,e.y]),messages:(p.messages||[]).map(m=>[m.role,m.content,m.id||null,m.nativeEdit?.state||null]),drafts:[...new Set(versions.map(v=>v.snapshot.draftId).filter(Boolean))]};
   });
  }
  const commit=async(name,prompt)=>wait(async()=>{const s=await stored();if(s.title!=='Diagram '+name)return;
@@ -51,32 +52,57 @@ try {
  },'missing commit '+name);
  const fresh=async(prompt,doc,action='create')=>{choose(action,doc);await submit(prompt);const s=await commit(doc,prompt);
   const r=requests.at(-1);assert.equal(r.mode,'generate');assert.deepEqual(r.ids,[]);assert.deepEqual(r.sel,[]);return s;};
+ const getWidth=async id=>(await stored()).edits.find(([x])=>x===id)?.[1];
+ const width=async(id,value)=>wait(async()=>await getWidth(id)===value,'width '+id+' becomes '+value);
+ const actionAt=index=>controls.nth(index).locator('.assistant-edit-action');
+ const latestAction=()=>controls.last().locator('.assistant-edit-action');
+ const clickAction=async (button,state,id,value)=>{await button.click();await width(id,value);await wait(async()=>await button.innerText()===state,'action label '+state);};
+ const count=async n=>wait(async()=>await controls.count()===n,'exact edit controls '+n);
  const selectAll=async()=>{const cv=page.locator('.excalidraw canvas.interactive').first();await cv.focus();await cv.click({position:{x:16,y:150}});await page.keyboard.press('Control+a');};
  await waitUI();
  const a='Draw sample A.';const sa=await fresh(a,'A');assert.equal(sa.drafts.length,1);
  await selectAll();
- const localized='Widen the selected boxes.';choose('edit','A',{edit:true,width:160});await submit(localized);await apply.waitFor();
+ const localized='Widen the selected boxes.';choose('edit','A',{edit:true,width:160});await submit(localized);await width('A0',160);await count(1);assert.equal(await apply.count(),0);
  assert.equal(requests.at(-1).mode,'edit');assert.ok(requests.at(-1).sel.length>1,'known real SDK multi-selection');
- await page.getByRole('button',{name:'Discard',exact:true}).click();await wait(async()=>!await apply.count(),'discard review');assert.equal((await stored()).draft,sa.draft);
+ await clickAction(latestAction(),'Restore','A0',130);
+ await clickAction(latestAction(),'Undo','A0',160);
+ await clickAction(latestAction(),'Restore','A0',130);
+ assert.equal((await stored()).draft,sa.draft);
  await selectAll();
- const b='再画一张新的架构图，展示 B。';const sb=await fresh(b,'B');assert.notEqual(sb.draft,sa.draft);
+ const b='再画一张新的架构图，展示 B。';const sb=await fresh(b,'B');assert.notEqual(sb.draft,sa.draft);await count(0);
  // Refresh immediately, not after a save debounce.
  await page.reload({waitUntil:'domcontentloaded'});await waitUI();assert.deepEqual((await stored()).messages,sb.messages);assert.equal((await stored()).draft,sb.draft);
  const nav=page.getByRole('navigation',{name:'Saved drafts'});
  const activate=async name=>{await history.click();await nav.getByRole('button',{name:new RegExp('Diagram '+name)}).click();await page.getByRole('button',{name:'Switch to this draft'}).click();
   await wait(async()=>(await stored()).title==='Diagram '+name,'draft switch');await waitUI();await page.waitForTimeout(400);};
  await activate('A');assert.deepEqual((await stored()).ids,sa.ids);assert.ok(!(await stored()).messages.some(([,v])=>v===b));
+ await count(1);await clickAction(latestAction(),'Undo','A0',160);await clickAction(latestAction(),'Restore','A0',130);
  await activate('B');assert.deepEqual((await stored()).messages,sb.messages);
  const c='Draw another flowchart about C.';const sc=await fresh(c,'C','edit');assert.equal(sc.drafts.length,3); // even a mislabeled fresh response cannot edit B
  const independent='Show the unrelated network as its own subject.';choose('replace','F');await submit(independent);
  const sf=await commit('F',independent);assert.equal(requests.at(-1).mode,'edit');assert.equal(sf.drafts.length,4); // semantic fallback, no unnecessary Apply
- const change='Widen the first box.';choose('edit','F',{edit:true,width:188});await submit(change);await apply.waitFor();assert.deepEqual(requests.at(-1).sel,[]);assert.equal((await stored()).draft,sf.draft);await apply.click();
- await wait(async()=>(await stored()).edits.some(([id,w])=>id==='F0'&&w===188),'normal edit saved');assert.equal((await stored()).draft,sf.draft);
+ const change='Widen the first box.';choose('edit','F',{edit:true,width:188});await submit(change);await width('F0',188);await count(1);assert.deepEqual(requests.at(-1).sel,[]);assert.equal((await stored()).draft,sf.draft);assert.equal(await apply.count(),0);
+ await clickAction(latestAction(),'Restore','F0',130);await clickAction(latestAction(),'Undo','F0',188);
+ await page.reload({waitUntil:'domcontentloaded'});await waitUI();await count(1);await clickAction(latestAction(),'Restore','F0',130);await clickAction(latestAction(),'Undo','F0',188);
  // Select just the middle box by its editable outline. Current viewport auto-fits the three boxes.
  const cv=page.locator('.excalidraw canvas.interactive').first(),rect=await cv.boundingBox();
- await cv.click({position:{x:Math.floor(rect.width/2),y:Math.floor(rect.height/2)}});choose('edit','F',{edit:true,width:202});await submit('Update this selected box only.');await apply.waitFor();
- const selected=requests.at(-1);assert.ok(selected.sel.length>=1 && selected.sel.length<3,'single/smaller selection kept');assert.equal(selected.mode,'edit');await apply.click();
- await wait(async()=>!await apply.count(),'applied selected edit');
+ await cv.click({position:{x:Math.floor(rect.width/2),y:Math.floor(rect.height/2)}});choose('edit','F',{edit:true,width:202});await submit('Update this selected box only.');await count(2);
+ const selected=requests.at(-1);assert.ok(selected.sel.length>=1 && selected.sel.length<3,'single/smaller selection kept');assert.equal(selected.mode,'edit');const chosen=selected.sel[0];await width(chosen,202);assert.equal(await apply.count(),0);
+ // The edit is on the middle box, so undoing F0 must preserve the later F1 edit.
+ assert.notEqual(chosen,'F0','middle click chooses another element');
+ const oldPosition=(await stored()).edits.find(([id])=>id===chosen).slice(2);
+ await cv.click({position:{x:Math.floor(rect.width/2),y:Math.floor(rect.height/2)}});await page.keyboard.press('ArrowRight');
+ const manualPosition=await wait(async()=>{const pos=(await stored()).edits.find(([id])=>id===chosen).slice(2);return pos.some((v,i)=>v!==oldPosition[i])&&pos;},'manual movement saved');
+ await actionAt(1).click();await controls.nth(1).getByRole('alert').waitFor();
+ assert.equal(await getWidth(chosen),202);assert.deepEqual((await stored()).edits.find(([id])=>id===chosen).slice(2),manualPosition);
+ await clickAction(actionAt(0),'Restore','F0',130);assert.equal(await getWidth(chosen),202);assert.deepEqual((await stored()).edits.find(([id])=>id===chosen).slice(2),manualPosition);
+ await clickAction(actionAt(0),'Undo','F0',188);assert.equal(await getWidth(chosen),202);
+ await page.reload({waitUntil:'domcontentloaded'});await waitUI();await count(2);
+ // Later edit of the same object must prevent reverting the older action.
+ choose('edit','F',{edit:true,id:'F0',width:222});await submit('Widen the first box again.');await count(3);await width('F0',222);
+ await actionAt(0).click();await controls.nth(0).getByRole('alert').waitFor();assert.equal(await getWidth('F0'),222);
+ await clickAction(actionAt(2),'Restore','F0',188);await clickAction(actionAt(0),'Restore','F0',130);await clickAction(actionAt(0),'Undo','F0',188);
+ assert.equal(await getWidth(chosen),202);
  choose('create','Broken',{fail:true});await submit('Draw a new chart of errors.');await page.getByText('Fixture provider failure',{exact:false}).first().waitFor();
  assert.equal((await stored()).draft,sf.draft);assert.equal((await stored()).drafts.length,4);
  choose('create','Stopped',{wait:true});await submit('Draw another diagram of a warehouse.');await wait(()=>release,'intercepted request');

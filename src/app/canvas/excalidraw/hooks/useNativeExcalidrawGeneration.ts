@@ -34,7 +34,8 @@ import { applySceneAppearance, unstyleAppearance } from '@/lib/excalidraw/style/
 import { isStyleDecoration, type StyleElement } from '@/lib/excalidraw/style/metadata';
 import type { RectCorners } from '@/lib/excalidraw/style/corners';
 import { profiles, type SceneStyle } from '@/lib/excalidraw/style/profiles';
-import { waitForEditReview, type EditReview } from "./editReview";
+import {createNativeChatEdit} from '@/lib/excalidraw/native/chatEditAction';
+import {projectDraftId} from '@/lib/projectDrafts';
 import { requestsIndependentDraft } from '@/lib/excalidraw/native/draftIntent';
 import { planEdits } from '@/lib/excalidraw/native/editPlan';
 
@@ -88,7 +89,6 @@ export function useNativeExcalidrawGeneration(options: Options) {
   const mounted = useRef(true);
   const committing = useRef<AbortController | null>(null);
   const [isCommitting, setIsCommitting] = useState(false);
-  const [review, setReview] = useState<EditReview | null>(null);
   const [reasoning, setReasoning] = useState({text: "", streaming: false});
   useEffect(() => {
     mounted.current = true;
@@ -118,7 +118,6 @@ export function useNativeExcalidrawGeneration(options: Options) {
     let clearedSelection = false;
     const clearSelection = {selectedElementIds:{},selectedGroupIds:{},editingGroupId:null};
     const restoreSelection = {selectedElementIds: originalState.selectedElementIds, selectedGroupIds: originalState.selectedGroupIds, editingGroupId: originalState.editingGroupId};
-    let reviewing = false;
     let previewFailure: unknown;
     let failureContext:NativeFailure|undefined, generationContext:NativeGenerationContext|undefined;
     let outcomeStage:'model'|'render'|'save'='model';
@@ -337,35 +336,22 @@ export function useNativeExcalidrawGeneration(options: Options) {
           if (action === "edit") assertRepairResult(base, rawElements, repair);
           assertLive();
           deadline.dispose();
-          let reviewDuration = 0;
+          // The local/locked boundary still applies, but there is no pending
+          // canvas review: safe changes and their inverse are committed together.
+          let nativeEdit;
           let partial = false;
           if (action === 'edit') {
-            const plan = planEdits(original, elements, selectedIds);
-            if (!plan.groups.length) throw new Error("没有检测到图形变化，原画布已保留");
-            if (plan.groups.every(group => group.locked)) throw new Error("修改涉及锁定图形，原画布已保留");
-            reviewing = true;
-            current.flowBuild.stop();
-            setReasoning(previous => ({ ...previous, streaming: false }));
-            status(current.en ? "Review edits on the canvas" : "请在画布上确认修改");
-            const reviewStarted = Date.now();
-            await waitForEditReview(controller.signal, plan.changes, showOriginal => {
-              assertLive();
-              // Keep the saved candidate and rollback snapshot isolated from editor mutations.
-              api.updateScene({ elements: structuredClone(showOriginal ? original : elements), captureUpdate: "NEVER" });
-              signature = sceneEditSignature(api.getSceneElements());
-              previewVisible = true;
-            }, setReview, { plan, update: result => {
-              elements = result.elements;
-              partial = result.changes.size !== plan.changes.size;
-            } });
-            assertLive();
+            const plan = planEdits(original,elements,selectedIds);
+            if (!plan.groups.length) throw new Error('没有检测到图形变化，原画布已保留');
+            const allowed = plan.select(plan.defaults);
+            if (!allowed.changes.size) throw new Error(current.en ? 'No unlocked changes inside the edit scope; the drawing was kept.' : '没有可安全修改的图元，已保留原图。');
+            partial = allowed.changes.size !== plan.changes.size;
+            elements = allowed.elements;
             if (partial) {
               rawElements = unstyleAppearance(elements as StyleElement[]).filter(e => !e.isDeleted);
-              assertRepairResult(base, rawElements, repair);
+              assertRepairResult(base,rawElements,repair);
             }
-            reviewDuration = Date.now() - reviewStarted;
-            reviewing = false;
-            setReview(null);
+            nativeEdit = createNativeChatEdit(original,elements,projectDraftId(snapshot));
           }
           committing.current = controller;
           setIsCommitting(true);
@@ -378,15 +364,15 @@ export function useNativeExcalidrawGeneration(options: Options) {
           const completedAt = Date.now();
           timing.completedAt = completedAt;
           const completedTurn: Message[] = [...beforeTurn, userTurn, {
-            id: runId+':assistant', role: "assistant", content: partial ? (current.en ? "Saved the selected changes." : "已保存勾选的修改。") : [...notes, ...(event.warnings || [])].filter(Boolean).join("\n\n")
+            id: runId+':assistant', role: "assistant", ...(nativeEdit?{nativeEdit}:{}), content: partial ? (current.en ? "Updated the editable items in scope; other items were kept." : "已修改范围内可编辑的图元，其他图元保持不变。") : [...notes, ...(event.warnings || [])].filter(Boolean).join("\n\n")
               || (action === "edit" ? (current.en ? "Edits applied and saved" : "修改已完成并保存") : "图表已生成并保存"),
             code: JSON.stringify({ runId, context:generationContext,outcome:'saved',
               appearance:{style, lineStyle:action === 'edit' ? 'inherit' : drawingStyle.lineStyle}, records, previousAttempts,correctedNote,libraryCalls, presentation: event.presentation, warnings: event.warnings, diagnostics:event.diagnostics,
               omittedConnections: [...converter.omittedConnections], timing, elements }), codeLanguage: "Excalidraw generation record",
-            durationMs: completedAt - timing.requestedAt - reviewDuration,
+            durationMs: completedAt - timing.requestedAt,
             libraryActivity:{calls:libraryCalls,used:usedLibraryItems(records,elements,libraryItems)},
           }];
-          await current.persistProject({ messages: completedTurn, nativeComposition:currentComposition(rawElements,action==='edit'?snapshot.nativeComposition:null),lastMode: "excalidraw", activeProjection: "excalidraw", excalidrawSource: "native",
+          await current.persistProject({ sameDraftChatEdit: Boolean(nativeEdit), messages: completedTurn, nativeComposition:currentComposition(rawElements,action==='edit'?snapshot.nativeComposition:null),lastMode: "excalidraw", activeProjection: "excalidraw", excalidrawSource: "native",
             excalidrawStyle: style,
             excalidrawCorners: corners,
             ...(adoptAppearance && (style !== 'original' || corners !== 'original') ? { excalidrawOriginalBackground: originalPaper } : {}),
@@ -433,7 +419,7 @@ export function useNativeExcalidrawGeneration(options: Options) {
       const failure = previewFailure ?? error;
       const message = controller.signal.aborted && !previewFailure ? deadline.timedOut
           ? "本次生成已超时，原画布已保留，可以重试"
-          : reviewing ? (current.en ? "Edits discarded" : "已放弃修改") : "本次生成已停止，原画布已保留"
+          : (current.en ? "Generation stopped; the drawing was kept." : "本次生成已停止，原画布已保留")
           : nativeFailureMessage(failureContext || nativeFailure(failure)) || (failure instanceof Error ? failure.message : "生成失败");
       current.setMessages(previous => [...previous.filter(item => !item.pending), { role: "assistant",
         content: message, libraryActivity:{calls:libraryCalls.map(call=>call.state==='running'?{...call,state:'cancelled' as const}:call),used:[]},
@@ -448,7 +434,6 @@ export function useNativeExcalidrawGeneration(options: Options) {
       deadline.dispose();
       if (committing.current === controller) committing.current = null;
       if (live()) {
-        setReview(null);
         setIsCommitting(false);
         setReasoning(previous => ({...previous, streaming: false}));
         api.updateScene({ appState: { viewModeEnabled: false }, captureUpdate: "NEVER" });
@@ -475,5 +460,5 @@ export function useNativeExcalidrawGeneration(options: Options) {
     const controller = latest.current.abortControllerRef.current;
     if (controller && committing.current !== controller) controller.abort();
   }, []);
-  return { handleGenerateFromPrompt, handleSendMessage, cancelGeneration, isCommitting, reasoning, review };
+  return { handleGenerateFromPrompt, handleSendMessage, cancelGeneration, isCommitting, reasoning };
 }

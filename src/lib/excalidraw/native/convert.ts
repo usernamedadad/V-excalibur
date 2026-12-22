@@ -355,7 +355,16 @@ export class NativeSceneConverter {
     const byId = new Map(output.map(element => [element.id, element]));
     output.forEach(element => {
       const bound = element.boundElements as Array<{ id: string; type: string }> | undefined;
+      const seen = new Set<string>();
       if (bound) element.boundElements = bound.filter(item => {
+        // SDK construction appends a bound label even when the edited
+        // container already carries that reverse reference. Commit exactly
+        // one identical reference, without changing untouched baseline data.
+        if (emitted.has(element.id)) {
+          const key=JSON.stringify(Object.entries(item).sort(([a],[b])=>a.localeCompare(b)));
+          if(seen.has(key))return false;
+          seen.add(key);
+        }
         const target = byId.get(item.id);
         if (!target) return false;
         if (item.type !== "arrow") return target.containerId === element.id;

@@ -1,4 +1,5 @@
 "use client";
+import {NativeChatEditError} from '@/lib/excalidraw/native/chatEditAction';
 import { SceneConflictError } from '@/lib/diagram/planning/draftScene';
 import { documentViewport } from '@/lib/documentCanvas/viewport';
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -34,6 +35,7 @@ import { cancelSceneSave, scheduleSceneSave } from "./sceneSaveTimer";
 export const IGNORE_SAVE_DELAY = 300;
 
 function reportSaveFailure(error: unknown) {
+  if (error instanceof NativeChatEditError) return;
   if (error instanceof SceneConflictError) {
     toast.error(error.message, { id: 'scene-conflict' });
     return;
@@ -357,7 +359,21 @@ export function useExcalidrawProject(options: Options) {
     scheduleProjectSceneSave(api.getSceneElements(), api.getAppState(), api.getFiles());
   }, [options.excalidrawAPI, scheduleProjectSceneSave]);
 
+  // Use the same write queue/session guard as autosave. The database patches
+  // one message on the latest transcript, and that message+scene commit atomically.
+  const toggleChatEdit = useCallback(async(id:string, state:'applied'|'undone')=>{
+    const api=options.excalidrawAPI;
+    if (!api || !initialSceneReadyRef.current || !projectIdRef.current) throw Error('Canvas not ready');
+    const live=api.getSceneElementsIncludingDeleted();
+    cancelSceneSave(saveTimerRef);
+    const result=await saveProject({toggleChatEdit:{messageId:id,state},
+      excalidrawData:{elements:live,appState:persistedAppState(api.getAppState()),files:api.getFiles()}},{strict:true});
+    if (!result?.excalidrawData?.elements) throw Error('Canvas changed; try again');
+    return result;
+  },[options.excalidrawAPI,saveProject]);
+
   return {
+    toggleChatEdit,
     direction,
     acceptAttachmentSnapshot: (updated:ProjectRecord) => {
       acceptProject(updated);

@@ -69,6 +69,8 @@ export async function updateProject(
     expectedSceneRevision?: string;
     expectedDraftSessionId?: string | null;
     startNewDraft?: boolean;
+    sameDraftChatEdit?: boolean;
+    toggleChatEdit?: {messageId:string;state:'applied'|'undone'};
     mermaidCode?: string;
     mermaidAppearance?: ProjectRecord['mermaidAppearance'];
     skeletonElements?: ProjectRecord["skeletonElements"];

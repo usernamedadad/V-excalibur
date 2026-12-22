@@ -426,3 +426,15 @@ it('repairs only obstructed model-declared routes on a fresh workbench canvas, k
   expect(edge(reports[2]).points).toEqual(edge(reports[3]).points);
   expect(edge(reports[0]).startBinding).toMatchObject({elementId:'start'});expect(edge(reports[0]).endBinding).toMatchObject({elementId:'end'});
 });
+
+it("deduplicates identical committed reverse references on an edited host without touching other old hosts",async()=>{
+  const nodes=["a","b"].map(id=>({id,type:"rectangle" as const,x:id==='a'?0:600,y:20,width:160,height:90,
+    boundElements:[{id:id+'-label',type:'text'},{type:'text',id:id+'-label'}]}));
+  const labels=nodes.map(node=>({id:node.id+'-label',type:'text',x:node.x+20,y:40,text:'Label',containerId:node.id}));
+  const design=new NativeDesign([...nodes,...labels]);
+  design.accept({type:'upsert',elements:[{...nodes[0],backgroundColor:'#a7f3d0'}]});
+  design.accept({type:'finish',title:'Changed'});
+  const scene=await new NativeSceneConverter(design).render(true);
+  expect(scene.find(e=>e.id==='a')?.boundElements).toEqual([{id:'a-label',type:'text'}]);
+  expect(scene.find(e=>e.id==='b')?.boundElements).toEqual(nodes[1].boundElements);
+});

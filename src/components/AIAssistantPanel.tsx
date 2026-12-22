@@ -3,7 +3,7 @@ import LibraryActivity from './LibraryActivity';
 
 import type { KeyboardEvent, ReactNode } from "react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, Code2, FileText, Image as ImageIcon, Loader2, Square, X } from "lucide-react";
+import { ArrowUp, CheckCircle2, Code2, FileText, Image as ImageIcon, Loader2, Redo2, Square, Undo2, X } from "lucide-react";
 import AssistantWelcome from './AssistantWelcome';
 import Image from "next/image";
 import { useChatStore } from "@/lib/stores/chatStore";
@@ -29,6 +29,7 @@ import { FlowBuildContext } from './flowBuild/FlowBuildContext';
 import FlowBuildStatus from './flowBuild/FlowBuildStatus';
 import InstructionPicker, { InstructionChip } from './instructions/InstructionPicker';
 import ComposerModelPicker from './ComposerModelPicker';
+import "./AssistantConversation.css";
 import { AssistantBusyContext } from './editor/AssistantBusyContext';
 
 export interface AIAssistantPanelProps {
@@ -59,6 +60,10 @@ export interface AIAssistantPanelProps {
   reasoning?: { text: string; streaming: boolean };
   reasoningEffort?: ReasoningEffort;
   selectionCount?: number;
+  onNativeEditAction?: (messageId: string) => void;
+  nativeEditDraftId?: string;
+  nativeEditBusy?: boolean;
+  nativeEditError?: { id: string; text: string };
 }
 
 export default function AIAssistantPanel(props: AIAssistantPanelProps) {
@@ -141,7 +146,7 @@ export default function AIAssistantPanel(props: AIAssistantPanelProps) {
     send:(items,prompt)=>pending.send(false,items,undefined,prompt,true)});
   const isUploadLoading = pending.running;
   const isDragOver = pending.isDragOver;
-  const composerBusy = isChatLoading || pending.running || !contextTarget || Boolean(props.disabled);
+  const composerBusy = isChatLoading || pending.running || !contextTarget || Boolean(props.disabled) || Boolean(props.nativeEditBusy);
   const reportBusy = useContext(AssistantBusyContext);
   useEffect(() => {
     reportBusy?.(composerBusy);
@@ -161,13 +166,13 @@ export default function AIAssistantPanel(props: AIAssistantPanelProps) {
       <div className="flex min-h-0 flex-1 flex-col">
         <div ref={scrollRef} onScroll={event => { const node = event.currentTarget; followOutput.current = node.scrollHeight - node.scrollTop - node.clientHeight < 100; }} className={`editor-messages relative min-h-0 flex-1 overflow-y-auto px-4 py-4 transition ${isDragOver ? "bg-blue-50/60" : ""}`}>
           {isDragOver && <div className="pointer-events-none absolute inset-x-4 top-3 z-10 border-y border-dashed border-blue-400 bg-white/95 px-3 py-2 text-center text-xs font-medium text-blue-700 dark:bg-slate-900/95 dark:text-blue-300">{t("editor.drop")}</div>}
-          <div className="space-y-3">
+          <div className="assistant-transcript">
             {queueing && isChatLoading && <p role="status" className="text-xs text-slate-500">{locale==='en'?'Waiting for an available trial slot…':'体验请求排队中，可随时取消…'}</p>}
             {!messages.length && <AssistantWelcome english={locale === 'en'} hasContent={props.canvasHasContent}/>}
-            {messages.map((message, index) => <div key={message.id || index} className={`flex gap-2.5 ${message.role === "user" ? "flex-row-reverse" : ""}`}>
+            {messages.map((message, index) => <div key={message.id || index} className={`assistant-message-row flex min-w-0 ${message.role === "user" ? "flex-row-reverse" : ""}`}>
               <div className={`ai-message ${message.role === "user" ? "ai-message-user" : "ai-message-assistant"}`}>
                 {index === reasoningIndex && reasoningBlock}
-                {message.content && <p className={`whitespace-pre-wrap ${message.pending ? "ai-streaming-text" : ""}`}>{message.pending && !message.progress && <Loader2 className="mr-1.5 inline-block size-3.5 animate-spin align-[-2px]" />}{message.content}</p>}
+                {message.content && <p className={`assistant-reply-copy whitespace-pre-wrap ${message.pending ? "ai-streaming-text" : ""}`}>{message.pending && !message.progress && <Loader2 className="mr-1.5 inline-block size-3.5 animate-spin align-[-2px]" />}{message.content}</p>}
                 {message.libraryActivity&&<LibraryActivity value={message.libraryActivity} pending={message.pending} en={locale==='en'}/>}
                 {message.attachment && <ChatImageAttachment message={message} en={locale === 'en'}
                   active={pending.activeImageBatchId === message.attachment.batchId} disabled={composerBusy}
@@ -176,15 +181,26 @@ export default function AIAssistantPanel(props: AIAssistantPanelProps) {
                 {message.pending && message.codeLanguage === 'Excalidraw stream' && message.code && <DrawingStream code={message.code} en={locale === 'en'} onInspect={() => setCodeDialog({ code: message.code, codeLanguage: 'Excalidraw stream', live: true })}/>}
                 {message.role === "user" && !message.pending && !message.attachment && <div className="mt-1.5 flex justify-end"><PromptReuseButton prompt={message.content} draft={inputValue} disabled={composerBusy} onReuse={reusePrompt} /></div>}
                 {props.showImagesInChat && message.imageUrl && !message.attachment && <a href={message.imageUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block overflow-hidden rounded-md border border-slate-200 dark:border-white/10"><Image src={message.imageUrl} alt="Diagram preview" width={280} height={180} unoptimized className="block h-auto w-full" /></a>}
-                {message.role === "assistant" && message.code && !message.pending && (
+                {message.role === "assistant" && !message.pending && (
                   <>
-                  {message.codeLanguage === "Mermaid" && <MermaidMessageSource code={message.code} en={locale === "en"}/>}
-                  <div className="mt-2.5 flex items-center gap-2 border-t border-slate-100 pt-2 dark:border-white/10">
-                    {message.codeLanguage !== "Mermaid" && <button type="button" onClick={() => setCodeDialog({ code: message.code, codeLanguage: message.codeLanguage, durationMs: message.durationMs })} className="editor-record-button inline-flex min-h-8 items-center gap-2 rounded-md border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500">
-                      <Code2 className="size-3.5" />{t("editor.viewCode")}
-                    </button>}
-                    {message.durationMs !== undefined && <span className="text-[10px] text-slate-400">{t("editor.responseDuration", { time: (message.durationMs / 1000).toFixed(1) })}</span>}
-                  </div>
+                    {message.code && message.codeLanguage === "Mermaid" && <MermaidMessageSource code={message.code} en={locale === "en"}/>}
+                    {((message.id && message.nativeEdit?.draftId && message.nativeEdit.draftId === props.nativeEditDraftId && props.onNativeEditAction) || message.code || message.durationMs !== undefined) && <div className="assistant-response-footer">
+                      {message.id && message.nativeEdit?.draftId && message.nativeEdit.draftId === props.nativeEditDraftId && props.onNativeEditAction && (
+                        <NativeEditControl
+                          state={message.nativeEdit.state}
+                          en={locale === "en"}
+                          disabled={composerBusy}
+                          error={props.nativeEditError?.id === message.id ? props.nativeEditError.text : undefined}
+                          onAction={() => props.onNativeEditAction?.(message.id!)}
+                        />
+                      )}
+                      <div className="assistant-response-meta">
+                        {message.code && message.codeLanguage !== "Mermaid" && <button type="button" onClick={() => setCodeDialog({ code: message.code, codeLanguage: message.codeLanguage, durationMs: message.durationMs })} className="editor-record-button assistant-record-action">
+                          <Code2 aria-hidden="true"/>{t("editor.viewCode")}
+                        </button>}
+                        {message.durationMs !== undefined && <span className="assistant-response-time">{t("editor.responseDuration", { time: (message.durationMs / 1000).toFixed(1) })}</span>}
+                      </div>
+                    </div>}
                   </>
                 )}
               </div>
@@ -225,6 +241,31 @@ export default function AIAssistantPanel(props: AIAssistantPanelProps) {
       {codeDialog?.code && <CodeResponseDialog code={liveCode || codeDialog.code} language={codeDialog.codeLanguage || "JSON"} durationMs={codeDialog.durationMs || 0} onClose={() => setCodeDialog(null)} />}
     </aside>
   );
+}
+
+
+function NativeEditControl({ state, en, onAction, disabled, error }: {
+  state: 'applied' | 'undone';
+  en: boolean;
+  onAction: () => void;
+  disabled: boolean;
+  error?: string;
+}) {
+  const { label, action, Icon, details } = state === 'applied'
+      ? { label: en ? 'Applied to canvas' : '已应用到画布', action: en ? 'Undo' : '撤销', Icon: Undo2, details: en ? 'Undo this edit without removing unrelated changes.' : '撤销本次修改，保留不相关的其他修改。' }
+      : { label: en ? 'Edit undone' : '已撤销', action: en ? 'Restore' : '恢复', Icon: Redo2, details: en ? 'Restore this previously undone edit.' : '恢复本次已撤销的修改。' };
+  return <div className="assistant-edit-control" data-state={state} role="group" aria-label={en ? "Canvas edit" : "画布修改"}>
+    <div className="assistant-edit-row">
+      <div className="assistant-edit-status" aria-live="polite">
+        {state === 'applied' ? <CheckCircle2 aria-hidden="true"/> : <span className="assistant-edit-dot" aria-hidden="true" />}
+        <span>{label}</span>
+      </div>
+      <button type="button" className="assistant-edit-action" aria-label={action} title={details} onClick={onAction} disabled={disabled}>
+        <Icon aria-hidden="true"/><span>{action}</span>
+      </button>
+    </div>
+    {error && <p className="assistant-edit-error" role="alert">{error}</p>}
+  </div>;
 }
 
 function ContextChips({ sources, onRemove }: { sources: ContextSource[]; onRemove: (id: string) => void }) {

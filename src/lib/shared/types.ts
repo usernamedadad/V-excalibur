@@ -12,6 +12,7 @@ export interface ChatMessage {
   content: string;
   timestamp?: string;
   pending?: boolean;
+  nativeEdit?:import('../excalidraw/native/chatEditAction').NativeChatEdit;
   progress?: string;
   imageUrl?: string;
   attachment?: { id: string; batchId: string; name: string; status: 'processing' | 'done' | 'error' | 'cancelled'; error?: string };

@@ -20,12 +20,11 @@ import { useExcalidrawAttachmentTarget } from "../hooks/useExcalidrawAttachmentT
 import AttachmentCommitShield from "@/components/attachments/AttachmentCommitShield";
 import { useVisualNativeImport } from "../hooks/useVisualNativeImport";
 import { useFlowBuild } from "@/lib/flowBuild/useFlowBuild";
-import { createPortal } from "react-dom";
-import dynamic from "next/dynamic";
 import { DRAWING_REASONING_EFFORT } from "@/lib/shared/reasoning";
 import { useExcalidrawSceneStyle } from '../hooks/useExcalidrawSceneStyle';
 
-const EditReviewBar = dynamic(() => import("./EditReviewBar"), { ssr: false });
+import {projectDraftId} from '@/lib/projectDrafts';
+import {NativeChatEditError} from '@/lib/excalidraw/native/chatEditAction';
 
 export default function ExcalidrawWorkspace() {
   const { locale, t } = useLanguage();
@@ -36,6 +35,8 @@ export default function ExcalidrawWorkspace() {
   const canvasHost = useRef<HTMLDivElement | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
+  const [nativeEditBusy,setNativeEditBusy]=useState(false);
+  const [nativeEditError,setNativeEditError]=useState<{id:string;text:string}>();
   const reasoningEffort = DRAWING_REASONING_EFFORT;
   const [isChatLoading, setIsChatLoading] = useState(false);
   const [excalidrawAPI, setExcalidrawAPI] = useState<ExcalidrawApi>(null);
@@ -112,6 +113,31 @@ export default function ExcalidrawWorkspace() {
   });
   const { handleGenerateFromPrompt, handleSendMessage } = generation;
 
+  const toggleReplyEdit = async (id:string) => {
+    const api=excalidrawAPI,msg=messages.find(m=>m.id===id);
+    if (!api||!msg?.nativeEdit||!projectState.project||attachmentLockRef.current||isChatLoading||abortControllerRef.current) return;
+    attachmentLockRef.current=true;projectState.ignoreSceneSaveRef.current=true;
+    setNativeEditBusy(true);setNativeEditError(undefined);
+    const viewModeEnabled=Boolean(api.getAppState().viewModeEnabled);
+    api.updateScene({appState:{viewModeEnabled:true},captureUpdate:'NEVER'});
+    let saved=false;
+    try {
+      const next=await projectState.toggleChatEdit(id,msg.nativeEdit.state);
+      api.updateScene({elements:structuredClone(next.excalidrawData!.elements),captureUpdate:'IMMEDIATELY'});
+      projectState.cancelPendingSceneSave(api.getSceneElementsIncludingDeleted());
+      setMessages(next.messages||[]);saved=true;
+    } catch(error) {
+      const conflict=error instanceof NativeChatEditError && error.code==='conflict';
+      setNativeEditError({id,text:locale==='en'
+        ? conflict?'These items or their connections have changed. Your newer work was kept.':'Could not safely change this drawing. Nothing was overwritten.'
+        : conflict?'相关图元或连接后来改过，已保留新修改，没有覆盖。':'这次操作未能安全完成，原图没有被覆盖。'});
+    } finally {
+      api.updateScene({appState:{viewModeEnabled},captureUpdate:'NEVER'});
+      projectState.ignoreSceneSaveRef.current=false;attachmentLockRef.current=false;setNativeEditBusy(false);
+      if(!saved)projectState.resumeSceneSave();
+    }
+  };
+
   useInitialDrawing({ project: projectState.project, mode: 'excalidraw', generate: handleGenerateFromPrompt,
     ready: projectState.projectLoaded && projectState.sceneReady && Boolean(excalidrawAPI), restorePrompt: setInputValue });
 
@@ -134,7 +160,7 @@ export default function ExcalidrawWorkspace() {
   }, [excalidrawAPI, projectState.diagramDocumentRef, projectState.ignoreSceneSaveRef, reconcileStyle, sceneStyleValue, sceneCornersValue]);
 
   const handleReset = useCallback(() => {
-    if (visualMode || isChatLoading) return;
+    if (visualMode || isChatLoading || attachmentLockRef.current) return;
     generation.cancelGeneration();
     projectState.cancelPendingSceneSave([]);
     if (excalidrawAPI) {
@@ -233,6 +259,10 @@ export default function ExcalidrawWorkspace() {
       canvasHost={canvasHost}
       assistantProps={{
         onMessagesChange: setMessages,
+        onNativeEditAction: toggleReplyEdit,
+        nativeEditBusy: nativeEditBusy || isChatLoading,
+        nativeEditError,
+        nativeEditDraftId: projectState.project && projectDraftId(projectState.project) || undefined,
         projectId,
         mode: "excalidraw",
         direction: projectState.direction,
@@ -243,7 +273,7 @@ export default function ExcalidrawWorkspace() {
         messages,
         inputValue,
         isChatLoading,
-        disabled: !projectState.sceneReady || !excalidrawAPI,
+        disabled: !projectState.sceneReady || !excalidrawAPI || nativeEditBusy,
         showImagesInChat: true,
         onInputChange: setInputValue,
         onContextMessage: (content) => setMessages((previous) => [...previous, { role: "assistant", content }]),
@@ -280,10 +310,6 @@ export default function ExcalidrawWorkspace() {
       t={t}
       uiOptions={uiOptions}
     />
-    {generation.review && canvasHost.current && createPortal(
-      <EditReviewBar api={excalidrawAPI} review={generation.review} discard={generation.cancelGeneration} en={locale === "en"} />,
-      canvasHost.current
-    )}
     <AttachmentCommitShield phase={attachment.phase} en={locale === "en"} onCancel={attachment.cancel} onReopen={attachment.reopen} />
     {nativeImport.busy && <div className="absolute inset-0 z-50 flex items-center justify-center bg-white/60" role="status">{locale === "en" ? "Importing editable file…" : "正在导入可编辑文件…"}</div>}
     </>

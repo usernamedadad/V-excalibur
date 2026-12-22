@@ -86,7 +86,8 @@ export default function ExcalidrawWorkspaceView(props: Props) {
   const [arrowIds, setArrowIds] = useState<readonly string[]>([]);
   const [creatingElement, setCreatingElement] = useState(false);
   const [hasMotion,setHasMotion]=useState(false);
-  const playbackEnabled = props.sceneReady && !props.assistantProps.isChatLoading;
+  const canvasBusy=Boolean(props.assistantProps.isChatLoading || props.assistantProps.nativeEditBusy);
+  const playbackEnabled = props.sceneReady && !canvasBusy;
   const playback = useFlowPlayback(playbackEnabled,hasMotion);
   const showPlaybackError = useCallback(() => {
     toast.error(props.locale === "en" ? "Could not preview connector flow." : "无法播放连线流向，请重试。");
@@ -97,7 +98,7 @@ export default function ExcalidrawWorkspaceView(props: Props) {
   const previousScene = useRef<{ projectId?: string; elements: readonly SceneElement[] }>({ elements: [] });
   const onSceneChange: Props['onChange'] = (elements, appState, files) => {
     const previous = previousScene.current.projectId === props.project?.id ? previousScene.current.elements : [];
-    const next = props.assistantProps.isChatLoading ? elements : followSideArrowCaptions(previous, elements);
+    const next = canvasBusy ? elements : followSideArrowCaptions(previous, elements);
     previousScene.current = { projectId: props.project?.id, elements: sideArrowCaptionSnapshot(next) };
     if (next !== elements) libraryApi?.updateScene({ elements: next as Parameters<ExcalidrawImperativeAPI['updateScene']>[0]['elements'], captureUpdate: 'NEVER' });
     const count = Object.values(appState.selectedElementIds || {}).filter(Boolean).length;
@@ -109,7 +110,7 @@ export default function ExcalidrawWorkspaceView(props: Props) {
     setArrowIds(previous => previous.length === chosen.length && previous.every((id, index) => id === chosen[index]) ? previous : chosen);
     props.onChange(next as readonly ExcalidrawElement[], appState, files);
   };
-  useCanvasResizeCenter(libraryApi, props.canvasHost, props.sceneReady && !props.assistantProps.isChatLoading);
+  useCanvasResizeCenter(libraryApi, props.canvasHost, props.sceneReady && !canvasBusy);
   return (
     <EditorLayout
       flowBuild={props.flowBuild}
@@ -117,31 +118,31 @@ export default function ExcalidrawWorkspaceView(props: Props) {
       projectSaving={props.projectSaving}
       projectSaveError={props.projectSaveError}
       onBeforeDraftSwitch={props.onBeforeDraftSwitch}
-      historyDisabled={!props.sceneReady || props.styleBusy || Boolean(props.assistantProps.isChatLoading)}
+      historyDisabled={!props.sceneReady || props.styleBusy || canvasBusy}
       appearanceBusy={props.styleBusy}
       onRename={props.onRename}
       onGoHome={props.onGoHome}
       fontFamily="inherit"
 
       mode="excalidraw"
-      sourceAction={<ExcalidrawSourceAction api={libraryApi} disabled={!props.sceneReady || Boolean(props.assistantProps.isChatLoading)} en={props.locale === 'en'}/>}
+      sourceAction={<ExcalidrawSourceAction api={libraryApi} disabled={!props.sceneReady || canvasBusy} en={props.locale === 'en'}/>}
       assistant={props.visualMode ? null : <AIAssistantPanel {...props.assistantProps} selectionCount={selectionCount} savedPrompt={props.project?.prompt} />}
       canvasActions={<><ExcalidrawStyleSelector value={props.sceneStyle} onChange={props.onSceneStyleChange}
         en={props.locale === 'en'} protectedScene={props.visualMode}
-        disabled={!props.sceneReady || props.styleBusy || Boolean(props.assistantProps.isChatLoading)} />
+        disabled={!props.sceneReady || props.styleBusy || canvasBusy} />
         <ExcalidrawCornersSelector value={props.rectCorners} onChange={props.onRectCornersChange}
           en={props.locale === 'en'} protectedScene={props.visualMode}
-          disabled={!props.sceneReady || props.styleBusy || Boolean(props.assistantProps.isChatLoading)} /></>}
+          disabled={!props.sceneReady || props.styleBusy || canvasBusy} /></>}
       canvasUtilities={!props.visualMode && <>
         <FlowPlaybackControls en={props.locale === 'en'} disabled={!playbackEnabled || creatingElement} playing={playback.playing && (hasMotion||arrowIds.length > 0)} hasConnectors={hasMotion||arrowIds.length > 0} motion={hasMotion} onToggle={playback.toggle} onRestart={playback.restart}/>
-        <ResetCanvasButton title={props.t("editor.resetCanvas")} disabled={!props.sceneReady || !!props.assistantProps.isChatLoading} en={props.locale === 'en'} onReset={props.onReset}/>
+        <ResetCanvasButton title={props.t("editor.resetCanvas")} disabled={!props.sceneReady || canvasBusy} en={props.locale === 'en'} onReset={props.onReset}/>
       </>}
       auxiliaryActions={<><DocumentSourceButton documents={props.project?.documentCanvas} en={props.locale === 'en'} />
-        {selectionCount > 0 && <SaveSelectionMaterial api={libraryApi} selectionCount={selectionCount} disabled={!props.sceneReady || !!props.assistantProps.isChatLoading} />}
+        {selectionCount > 0 && <SaveSelectionMaterial api={libraryApi} selectionCount={selectionCount} disabled={!props.sceneReady || canvasBusy} />}
         {props.visualMode && <CanvasButton title={props.locale === "en" ? "Import editable file" : "导入可编辑文件"} onClick={() => document.getElementById("visual-native-import")?.click()}><FileInput className="size-4" /></CanvasButton>}
         {props.visualMode && props.project && <VisualImageTasks projectId={props.project.id} en={props.locale === "en"}
         disabled={!props.sceneReady || props.projectSaving} target={props.assistantProps.attachmentTarget} />}</>}
-      actions={<ExportMenu nativeLabel=".excalidraw" disabled={!props.projectLoaded || !props.project || !props.sceneReady || props.assistantProps.isChatLoading} selectionAvailable={selectionCount > 0} onNative={props.onExportNative} onSvg={props.onExportSVG} onPng={props.onExportPNG} />}
+      actions={<ExportMenu nativeLabel=".excalidraw" disabled={!props.projectLoaded || !props.project || !props.sceneReady || canvasBusy} selectionAvailable={selectionCount > 0} onNative={props.onExportNative} onSvg={props.onExportSVG} onPng={props.onExportPNG} />}
     >
       <div
         ref={props.canvasHost}
@@ -150,7 +151,7 @@ export default function ExcalidrawWorkspaceView(props: Props) {
       >
         {props.projectLoaded && props.project ? (
           <Excalidraw
-            viewModeEnabled={props.assistantProps.isChatLoading || undefined}
+            viewModeEnabled={canvasBusy || undefined}
             onChange={onSceneChange}
             excalidrawAPI={api=>{setLibraryApi(api);props.excalidrawAPI(api);}}
             onLibraryChange={onLibraryChange}

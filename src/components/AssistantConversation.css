@@ -1,0 +1,171 @@
+/* Transcript typography and controls are intentionally scoped to the assistant. */
+@font-face {
+  font-family: "Conversation Sans";
+  src: url("/fonts/Assistant/Assistant-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Conversation Sans";
+  src: url("/fonts/Assistant/Assistant-SemiBold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+.editor-shell .editor-assistant {
+  --conversation-ink: #26344a;
+  --conversation-muted: #63748b;
+  --conversation-accent: #2b55a7;
+  --conversation-user: #e9eff9;
+  --conversation-line: #dbe3ef;
+  --conversation-control: #ffffff;
+  --conversation-hover: #e4edfb;
+  --conversation-fail: #ac382d;
+  font-family: "Conversation Sans", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+.editor-shell .editor-messages {
+  padding: 24px 19px 16px;
+  scrollbar-color: #d5ddea transparent;
+}
+.editor-shell .assistant-transcript { display: flex; flex-direction: column; gap: 12px; }
+.editor-shell .editor-assistant .ai-message {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--conversation-ink);
+  line-height: 1.66;
+  letter-spacing: .002em;
+  font-family: "Conversation Sans", "Segoe UI Variable Text", var(--font-interface), sans-serif;
+  padding: 5px 2px 11px;
+  overflow-wrap: anywhere;
+}
+.editor-shell .editor-assistant .ai-message-user {
+  max-width: min(88%, 34rem);
+  border: 1px solid #dfe8f5;
+  border-radius: 15px 15px 5px 15px;
+  background: var(--conversation-user);
+  padding: 11px 13px 9px;
+  color: var(--conversation-ink);
+}
+.editor-shell .assistant-reply-copy { text-wrap: pretty; }
+.editor-shell .assistant-response-footer {
+  display: grid;
+  gap: 5px;
+  margin-top: 11px;
+}
+.editor-shell .assistant-edit-control {
+  min-width: 0;
+  padding: 6px 7px 6px 10px;
+  border: 1px solid var(--conversation-line);
+  background: var(--conversation-control);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px #1a365808;
+}
+.editor-shell .assistant-edit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+.editor-shell .assistant-edit-status {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--conversation-muted);
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.editor-shell .assistant-edit-status svg { width: 15px; height: 15px; flex: none; color: var(--conversation-accent); stroke-width: 1.8; }
+.editor-shell .assistant-edit-dot { width: 9px; height: 9px; margin-inline: 3px; border-radius: 50%; border: 1.5px solid currentColor; flex: none; }
+.editor-shell .assistant-edit-action,
+.editor-shell .assistant-record-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 31px;
+  padding: 4px 9px;
+  line-height: 1.3;
+}
+.editor-shell .assistant-edit-action {
+  margin-inline-start: auto;
+  border: 1px solid transparent;
+  color: var(--conversation-accent);
+  background: var(--conversation-hover);
+}
+.editor-shell .assistant-edit-control[data-state=undone] .assistant-edit-action {
+  background: #2b55a7;
+  color: white;
+}
+.editor-shell .assistant-edit-action:hover:not(:disabled) { border-color: var(--conversation-accent); }
+.editor-shell .assistant-edit-action:disabled { opacity: .43; cursor: not-allowed; }
+.editor-shell .assistant-edit-action:focus-visible,
+.editor-shell .assistant-record-action:focus-visible {
+  outline: 2px solid var(--conversation-accent);
+  outline-offset: 2px;
+}
+.editor-shell .assistant-edit-action svg,
+.editor-shell .assistant-record-action svg { width: 15px; height: 15px; flex: none; stroke-width: 1.8; }
+.editor-shell .assistant-edit-error { font-size: 12px; line-height: 1.5; color: var(--conversation-fail); margin: 6px 0 1px; }
+.editor-shell .assistant-response-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--conversation-muted);
+}
+.editor-shell .assistant-response-meta:empty { display: none; }
+.editor-shell .assistant-response-meta .assistant-record-action {
+  min-height: 28px;
+  background: transparent;
+  color: var(--conversation-muted);
+  font-weight: 500;
+}
+.editor-shell .assistant-response-meta .assistant-record-action:hover { background: var(--conversation-hover); color: var(--conversation-accent); }
+.editor-shell .assistant-response-time { font-variant-numeric: tabular-nums; font-size: 11px; line-height: 1.4; color: var(--conversation-muted); }
+.editor-shell .editor-assistant .editor-composer {
+  margin: 0 12px 12px;
+  padding: 12px 11px 8px;
+  border-radius: 15px;
+  border-color: var(--conversation-line);
+  box-shadow: 0 2px 9px #2942600d;
+}
+.editor-shell .editor-assistant .editor-composer:focus-within {
+  border-color: var(--conversation-accent);
+  box-shadow: 0 0 0 3px #4c79c214, 0 2px 9px #2942600d;
+}
+.editor-shell .editor-assistant .editor-composer textarea {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--conversation-ink);
+}
+.editor-shell .editor-assistant .composer-controls .assistant-send { border-radius: 10px; width: 34px; height: 34px; }
+.dark .editor-shell .editor-assistant {
+  --conversation-ink: #e1e8f4;
+  --conversation-muted: #aab8cf;
+  --conversation-accent: #a6c2ff;
+  --conversation-user: #2a354b;
+  --conversation-line: #414e62;
+  --conversation-control: #272e3c;
+  --conversation-hover: #36455e;
+  --conversation-fail: #f4aaa1;
+}
+.dark .editor-shell .editor-messages { scrollbar-color: #444d61 transparent; }
+.dark .editor-shell .editor-assistant .ai-message { color: var(--conversation-ink); }
+.dark .editor-shell .editor-assistant .ai-message-user { border-color: #39485f; background: var(--conversation-user); }
+.dark .editor-shell .assistant-edit-control[data-state=undone] .assistant-edit-action { color: #f4f7ff; background: #405eaa; }
+@container assistant-pane (max-width: 300px) {
+  .editor-shell .editor-messages { padding-inline: 12px; }
+  .editor-shell .editor-assistant .ai-message { font-size: 14px; }
+}
+@media (max-width: 767px) {
+  .editor-shell .editor-messages { padding: 14px 13px 12px; }
+  .editor-shell .editor-assistant .editor-composer { margin: 0 8px 8px; padding: 8px 9px 6px; border-radius: 12px; }
+}
