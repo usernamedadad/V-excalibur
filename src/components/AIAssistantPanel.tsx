@@ -3,7 +3,7 @@ import LibraryActivity from './LibraryActivity';
 
 import type { KeyboardEvent, ReactNode } from "react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, CheckCircle2, Code2, FileText, Image as ImageIcon, Loader2, Redo2, Square, Undo2, X } from "lucide-react";
+import { AlertTriangle, ArrowUp, CheckCircle2, Code2, FileText, Image as ImageIcon, Loader2, Redo2, Square, Undo2, X } from "lucide-react";
 import AssistantWelcome from './AssistantWelcome';
 import Image from "next/image";
 import { useChatStore } from "@/lib/stores/chatStore";
@@ -61,6 +61,8 @@ export interface AIAssistantPanelProps {
   reasoningEffort?: ReasoningEffort;
   selectionCount?: number;
   onNativeEditAction?: (messageId: string) => void;
+  onNativeProposalAction?: (messageId:string,decision:'confirm'|'cancel') => void;
+  nativeEditDraftSession?:string|null;
   nativeEditDraftId?: string;
   nativeEditBusy?: boolean;
   nativeEditError?: { id: string; text: string };
@@ -184,7 +186,7 @@ export default function AIAssistantPanel(props: AIAssistantPanelProps) {
                 {message.role === "assistant" && !message.pending && (
                   <>
                     {message.code && message.codeLanguage === "Mermaid" && <MermaidMessageSource code={message.code} en={locale === "en"}/>}
-                    {((message.id && message.nativeEdit?.draftId && message.nativeEdit.draftId === props.nativeEditDraftId && props.onNativeEditAction) || message.code || message.durationMs !== undefined) && <div className="assistant-response-footer">
+                    {((message.id && message.nativeEdit?.draftId && message.nativeEdit.draftId === props.nativeEditDraftId && props.onNativeEditAction) || (message.id && message.nativeEditProposal?.draftId === props.nativeEditDraftId && props.onNativeProposalAction) || message.code || message.durationMs !== undefined) && <div className="assistant-response-footer">
                       {message.id && message.nativeEdit?.draftId && message.nativeEdit.draftId === props.nativeEditDraftId && props.onNativeEditAction && (
                         <NativeEditControl
                           state={message.nativeEdit.state}
@@ -265,6 +267,25 @@ function NativeEditControl({ state, en, onAction, disabled, error }: {
       </button>
     </div>
     {error && <p className="assistant-edit-error" role="alert">{error}</p>}
+  </div>;
+}
+
+function NativeProposalControl({proposal,expired,en,disabled,error,onAction}:{
+  proposal:NonNullable<ChatMessage['nativeEditProposal']>;expired:boolean;en:boolean;disabled:boolean;error?:string;
+  onAction:(decision:'confirm'|'cancel')=>void;
+}){
+  const state=proposal.state==='pending'&&expired?'expired':proposal.state;
+  const label=state==='pending'?(en?'Awaiting confirmation · canvas unchanged':'待确认：尚未更改画布')
+    :state==='expired'?(en?'This proposal has expired. The drawing was not changed. Please send the request again.':'这份修改已过期，画布未更改。请重新发送请求。')
+      :(en?'Proposal cancelled · canvas unchanged':'已取消建议，画布未更改');
+  const confirm=en?`Confirm edit (will delete ${proposal.removedCount} items)`:`确认这次修改（将删除 ${proposal.removedCount} 项）`;
+  return <div className="assistant-edit-control assistant-proposal-control" data-state={state} role="group" aria-label={en?'Proposed canvas edit':'拟议画布修改'}>
+    <div className="assistant-edit-status" aria-live="polite"><AlertTriangle aria-hidden="true"/><span>{label}</span></div>
+    {state==='pending'&&<div className="assistant-proposal-actions">
+      <button className="assistant-edit-action assistant-proposal-confirm" type="button" disabled={disabled} onClick={()=>onAction('confirm')}>{confirm}</button>
+      <button className="assistant-edit-action" type="button" disabled={disabled} onClick={()=>onAction('cancel')}>{en?'Cancel':'取消'}</button>
+    </div>}
+    {error&&<p className="assistant-edit-error" role="alert">{error}</p>}
   </div>;
 }
 

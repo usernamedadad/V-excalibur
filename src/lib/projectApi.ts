@@ -71,6 +71,7 @@ export async function updateProject(
     startNewDraft?: boolean;
     sameDraftChatEdit?: boolean;
     toggleChatEdit?: {messageId:string;state:'applied'|'undone'};
+    resolveChatProposal?: {messageId:string;decision:'confirm'|'cancel'};
     mermaidCode?: string;
     mermaidAppearance?: ProjectRecord['mermaidAppearance'];
     skeletonElements?: ProjectRecord["skeletonElements"];

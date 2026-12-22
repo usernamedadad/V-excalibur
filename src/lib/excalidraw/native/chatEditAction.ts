@@ -53,6 +53,13 @@ function content(element:SceneElement) {
   return JSON.stringify(canonical(authored));
 }
 const active = (elements:SceneElement[]) => elements.filter(e=>!e.isDeleted);
+/** Entire live scene must still match the persisted authored scene before
+ * applying an unapproved destructive proposal. SDK hydration-only changes
+ * do not count as a new user drawing. Order remains semantically significant. */
+export function equalNativeSceneContent(a:SceneElement[],b:SceneElement[]):boolean {
+  const left=active(a),right=active(b);
+  return left.length===right.length&&left.every((e,i)=>e.id===right[i].id&&content(e)===content(right[i]));
+}
 function byId(elements:SceneElement[]) {
   const map = new Map(elements.map(e=>[e.id,e]));
   if (map.size!==elements.length) throw new Error('Duplicate element ID / 图元 ID 重复');

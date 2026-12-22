@@ -23,7 +23,7 @@ import { useFlowBuild } from "@/lib/flowBuild/useFlowBuild";
 import { DRAWING_REASONING_EFFORT } from "@/lib/shared/reasoning";
 import { useExcalidrawSceneStyle } from '../hooks/useExcalidrawSceneStyle';
 
-import {projectDraftId} from '@/lib/projectDrafts';
+import {projectDraftId,projectDraftSession} from '@/lib/projectDrafts';
 import {NativeChatEditError} from '@/lib/excalidraw/native/chatEditAction';
 
 export default function ExcalidrawWorkspace() {
@@ -137,6 +137,33 @@ export default function ExcalidrawWorkspace() {
       api.updateScene({appState:{viewModeEnabled},captureUpdate:'NEVER'});
       projectState.ignoreSceneSaveRef.current=false;attachmentLockRef.current=false;setNativeEditBusy(false);
       if(!saved)projectState.resumeSceneSave();
+    }
+  };
+
+  const resolveReplyProposal=async(id:string,decision:'confirm'|'cancel')=>{
+    const api=excalidrawAPI,msg=messages.find(m=>m.id===id);
+    if(!api||msg?.nativeEditProposal?.state!=='pending'||!projectState.project||attachmentLockRef.current||isChatLoading||abortControllerRef.current)return;
+    attachmentLockRef.current=true;projectState.ignoreSceneSaveRef.current=true;
+    setNativeEditBusy(true);setNativeEditError(undefined);
+    const viewModeEnabled=Boolean(api.getAppState().viewModeEnabled);
+    api.updateScene({appState:{viewModeEnabled:true},captureUpdate:'NEVER'});
+    let applied=false;
+    try{
+      const next=await projectState.resolveChatProposal(id,decision);
+      const resolved=next.messages?.find(m=>m.id===id);
+      if(decision==='confirm'&&resolved?.nativeEdit&&next.excalidrawData?.elements){
+        api.updateScene({elements:structuredClone(next.excalidrawData.elements),captureUpdate:'IMMEDIATELY'});
+        projectState.cancelPendingSceneSave(api.getSceneElementsIncludingDeleted());applied=true;
+      }
+      setMessages(next.messages||[]);
+    }catch(error){
+      setNativeEditError({id,text:locale==='en'
+        ?'This proposal could not be safely applied. The drawing was not changed. Please reload or send the request again.'
+        :'这份修改无法安全应用，画布未更改。请刷新或重新发送请求。'});
+    }finally{
+      api.updateScene({appState:{viewModeEnabled},captureUpdate:'NEVER'});
+      projectState.ignoreSceneSaveRef.current=false;attachmentLockRef.current=false;setNativeEditBusy(false);
+      if(!applied)projectState.resumeSceneSave();
     }
   };
 
@@ -277,6 +304,8 @@ export default function ExcalidrawWorkspace() {
       assistantProps={{
         onMessagesChange: setMessages,
         onNativeEditAction: toggleReplyEdit,
+        onNativeProposalAction:resolveReplyProposal,
+        nativeEditDraftSession:projectState.project?projectDraftSession(projectState.project):null,
         nativeEditBusy: nativeEditBusy || isChatLoading,
         nativeEditError,
         nativeEditDraftId: projectState.project && projectDraftId(projectState.project) || undefined,

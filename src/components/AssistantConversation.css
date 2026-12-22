@@ -169,3 +169,9 @@
   .editor-shell .editor-messages { padding: 14px 13px 12px; }
   .editor-shell .editor-assistant .editor-composer { margin: 0 8px 8px; padding: 8px 9px 6px; border-radius: 12px; }
 }
+.editor-shell .assistant-proposal-control .assistant-edit-status { align-items: flex-start; }
+.editor-shell .assistant-proposal-control[data-state=pending] .assistant-edit-status svg { color: var(--conversation-fail); }
+.editor-shell .assistant-proposal-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.editor-shell .assistant-proposal-actions .assistant-edit-action { margin-inline-start: 0; white-space: normal; max-width: 100%; }
+.editor-shell .assistant-proposal-actions .assistant-proposal-confirm { color: var(--conversation-fail); }
+.editor-shell .assistant-proposal-actions .assistant-proposal-confirm:hover:not(:disabled) { border-color: var(--conversation-fail); }

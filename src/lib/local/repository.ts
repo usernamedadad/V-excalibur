@@ -3,6 +3,7 @@ import type { ChatMessage, ProjectRecord, ProjectVersionRecord, VersionSource } 
 import { projectGenerationUpdates } from "../server/projectGenerationMetadata";
 import { SceneConflictError, storedSceneRevision } from "../diagram/planning/draftScene";
 import {advanceNativeChatEdit,NativeChatEditError} from '../excalidraw/native/chatEditAction';
+import {applyNativeChatProposal,closeNativeChatProposal} from '../excalidraw/native/chatEditProposal';
 import type {SceneElement} from '../excalidraw/native/design';
 import {currentComposition} from '../excalidraw/composition/document';
 import { hasDraftContent, projectDraftId, projectDraftSession } from '../projectDrafts';
@@ -50,14 +51,42 @@ function mergeNativeMessages(saved:ChatMessage[],incoming:ChatMessage[]):ChatMes
   }
   return next;
 }
-export async function writeProject(id:string,input:Partial<ProjectRecord>&{generatedTitle?:string;expectedSceneRevision?:string;expectedDraftSessionId?:string|null;startNewDraft?:boolean;sameDraftChatEdit?:boolean;toggleChatEdit?:{messageId:string;state:'applied'|'undone'}},signal?:AbortSignal) {
+export async function writeProject(id:string,input:Partial<ProjectRecord>&{generatedTitle?:string;expectedSceneRevision?:string;expectedDraftSessionId?:string|null;startNewDraft?:boolean;sameDraftChatEdit?:boolean;toggleChatEdit?:{messageId:string;state:'applied'|'undone'};resolveChatProposal?:{messageId:string;decision:'confirm'|'cancel'}},signal?:AbortSignal) {
   signal?.throwIfAborted();
   return workspace.transaction("rw",workspace.projects,workspace.versions,async()=>{
-    const current=await requireProject(id),{expectedSceneRevision,expectedDraftSessionId,startNewDraft,sameDraftChatEdit,toggleChatEdit,...payload}=input;
+    const current=await requireProject(id),{expectedSceneRevision,expectedDraftSessionId,startNewDraft,sameDraftChatEdit,toggleChatEdit,resolveChatProposal,...payload}=input;
     if(expectedDraftSessionId!==undefined && projectDraftSession(current)!==expectedDraftSessionId)throw new Error('图稿已切换，旧图稿的保存未覆盖当前内容');
     if (expectedSceneRevision !== undefined && storedSceneRevision(current) !== expectedSceneRevision) throw new SceneConflictError();
-    if ((toggleChatEdit || sameDraftChatEdit) && startNewDraft) throw new Error('A chat edit cannot create a draft');
-    if (toggleChatEdit) {
+    if ((toggleChatEdit || resolveChatProposal || sameDraftChatEdit) && startNewDraft) throw new Error('A chat edit cannot create a draft');
+    if (resolveChatProposal) {
+      const msg=current.messages?.find(m=>m.id===resolveChatProposal.messageId);
+      const proposal=msg?.nativeEditProposal;
+      if(!msg||proposal?.state!=='pending'||proposal.projectId!==current.id||proposal.draftId!==projectDraftId(current))
+        throw new NativeChatEditError('draft','No pending proposal belongs to this drawing.');
+      const live=payload.excalidrawData;
+      // Never write a supplied scene when cancelling or expiring an old action.
+      delete payload.excalidrawData;
+      let nextMessage:ChatMessage;
+      if(resolveChatProposal.decision==='cancel'){
+        nextMessage={...msg,nativeEditProposal:closeNativeChatProposal(proposal,'cancelled')};
+      }else{
+        let next:ReturnType<typeof applyNativeChatProposal>|undefined;
+        try{
+          if(!live?.elements)throw new NativeChatEditError('conflict','Missing current drawing.');
+          next=applyNativeChatProposal(current,live,proposal);
+        }catch(error){
+          if(!(error instanceof NativeChatEditError))throw error;
+        }
+        if(next){
+          const {nativeEditProposal:_,...rest}=msg;
+          nextMessage={...rest,nativeEdit:next.action};
+          payload.excalidrawData={...live,elements:next.elements};
+          payload.nativeComposition=currentComposition(next.elements,null)
+            ?? currentComposition(next.elements,current.nativeComposition);
+        }else nextMessage={...msg,nativeEditProposal:closeNativeChatProposal(proposal,'expired')};
+      }
+      payload.messages=current.messages!.map(m=>m.id===msg.id?nextMessage:m);
+    } else if (toggleChatEdit) {
       const msg=current.messages?.find(m=>m.id===toggleChatEdit.messageId);
       if (!msg?.nativeEdit || msg.nativeEdit.state!==toggleChatEdit.state) throw new NativeChatEditError('conflict','The action changed in another view.');
       const scene=payload.excalidrawData;
@@ -85,7 +114,7 @@ export async function writeProject(id:string,input:Partial<ProjectRecord>&{gener
     await workspace.projects.put(updated);
     const sceneChange=(['excalidrawData','diagramDocument','mermaidCode'] as const).some(
       key=>key in changes && JSON.stringify(current[key])!==JSON.stringify(changes[key]));
-    if(!sameDraftChatEdit && !toggleChatEdit && (startNewDraft || sceneChange || "name" in changes))await recordVersion(updated,sceneChange?"ai":"user");
+    if(!sameDraftChatEdit && !toggleChatEdit && !resolveChatProposal && (startNewDraft || sceneChange || "name" in changes))await recordVersion(updated,sceneChange?"ai":"user");
     signal?.throwIfAborted();return updated;
   });
 }

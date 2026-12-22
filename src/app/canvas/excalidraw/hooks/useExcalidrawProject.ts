@@ -413,7 +413,22 @@ export function useExcalidrawProject(options: Options) {
     return result;
   },[options.excalidrawAPI,saveProject]);
 
+  const resolveChatProposal=useCallback(async(id:string,decision:'confirm'|'cancel')=>{
+    const api=options.excalidrawAPI;
+    if(!api||!initialSceneReadyRef.current||!projectIdRef.current)throw Error('Canvas not ready');
+    const live=api.getSceneElementsIncludingDeleted();
+    cancelSceneSave(saveTimerRef);
+    const result=await saveProject({resolveChatProposal:{messageId:id,decision},
+      excalidrawData:{elements:live,appState:persistedAppState(api.getAppState()),files:api.getFiles()}},{strict:true});
+    if(!result)throw Error('Canvas changed; try again');
+    if(result.messages?.find(m=>m.id===id)?.nativeEdit){
+      manualDurableRef.current=manualObservedRef.current;
+    }
+    return result;
+  },[options.excalidrawAPI,saveProject]);
+
   return {
+    resolveChatProposal,
     toggleChatEdit,
     direction,
     acceptAttachmentSnapshot: (updated:ProjectRecord) => {
