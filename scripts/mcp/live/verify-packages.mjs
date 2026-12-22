@@ -17,7 +17,7 @@ function unpack(version){
 const environment={...process.env,MCP_OPEN_BROWSER:'0',QA_BASELINE_ENTRY:unpack('1.4.5'),QA_CANDIDATE_ENTRY:unpack(current)};
 delete environment.MCP_LEGACY_TOOLS;
 delete environment.MCP_BENCHMARK_MODE;
-execFileSync(process.execPath,['--import','tsx','--test','scripts/mcp/live/state.test.ts','scripts/mcp/live/drawing.test.ts'],{env:environment,stdio:'inherit',timeout:60000});
+execFileSync(process.execPath,['--import','tsx','--test','scripts/mcp/prepareArtwork.test.ts','scripts/mcp/live/edit.test.ts','scripts/mcp/live/state.test.ts','scripts/mcp/live/drawing.test.ts'],{env:environment,stdio:'inherit',timeout:60000});
 for(const test of ['capture-canvas-first-baseline.mjs','verify-canvas-first.mjs']){
   execFileSync(process.execPath,[join('scripts','mcp','live',test)],{env:environment,stdio:'inherit',timeout:300000});
 }

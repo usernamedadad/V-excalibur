@@ -1,4 +1,4 @@
-import { prepareArtwork } from './prepareArtwork';
+import { prepareArtwork,ArtworkInputError,type ArtworkIdRepair } from './prepareArtwork';
 import { compositionGuide, subjectGuide, architectureHint } from '../../src/lib/excalidraw/native/drawingGuidance';
 import {neutralResolver} from '../../src/lib/excalidraw/library/visualRoles';
 import { writeFile } from 'node:fs/promises';
@@ -141,6 +141,15 @@ function get(revision:string) {
   if (!draft) throw Error('Unknown or expired revision. Supply the graph again.');
   return draft;
 }
+function finalIdRepairs(repairs:ArtworkIdRepair[],elements:SceneElement[],prefix=''){
+  return repairs.map(repair=>{
+    const authored=new Set(repair.shapeIds.map(id=>prefix+id));
+    return {...repair,finalIds:elements.filter(element=>{
+      const instance=(element.customData as {autoFlowLibrary?:{instanceId?:string}}|undefined)?.autoFlowLibrary?.instanceId;
+      return authored.has(element.id)||(instance!==undefined&&authored.has(instance));
+    }).map(element=>element.id)};
+  });
+}
 function response(data:unknown, png?:string) {
   return { content:[{type:'text' as const,text:JSON.stringify(data)},
     ...(png ? [{type:'image' as const, mimeType:'image/png',data:png}] : [])] };
@@ -266,16 +275,23 @@ server.registerTool('scene_create',{
         }
         const {image,quality}=await renderArtwork(prepared,true);
         const scene=appendArtwork(base.scene,image.data.elements,prefix);
-        return {scene,result:{added:image.data.elements.length,quality}};
+        return {scene,result:{added:image.data.elements.length,quality,idRepairs:finalIdRepairs(prepared.idRepairs,scene.elements,prefix)}};
       },extra.signal);
       return response({...drawing.meta(),revision:snapshot.revision,replayed,...result,
         message:'Drawing is saved in the shared canvas. Deliver its link, not an image. For edits use canvas_read.'});
     }
-    const {image,quality}=await renderArtwork(prepareArtwork(title,elements),false);
-    return response({scene:image.data,quality},image.png);
+    const prepared=prepareArtwork(title,elements);
+    const {image,quality}=await renderArtwork(prepared,false);
+    return response({scene:image.data,quality,idRepairs:finalIdRepairs(prepared.idRepairs,image.data.elements)},image.png);
   }catch(error){
     if(error instanceof LiveError)return errorResponse(error);
-    throw error;
+    if(error instanceof ArtworkInputError){
+      const details={code:error.code,message:error.message,...error.details,action:error.code==='invalid-artwork'?'fix-invalid-element':'fix-element-ids-and-references',retryable:true};
+      return {isError:true,content:[{type:'text' as const,text:JSON.stringify(details)}],structuredContent:details};
+    }
+    const details={code:'artwork-render-failed',message:'Could not render the complete drawing. No changes were committed. Check the element geometry and explicit relationships before retrying.',action:'check-drawing-input',retryable:true};
+    return {isError:true,content:[{type:'text' as const,text:JSON.stringify(details)}],structuredContent:details};
+
   }
 });
 

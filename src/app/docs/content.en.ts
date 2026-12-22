@@ -110,8 +110,8 @@ export const englishGuide: GuideContent = {
   ],
   mcp: [
     {type:'paragraph',text:'Your coding agent reads the code you allow it to access. MCP turns the relationships it supplies into editable drawings on your device.'},
-    {type:'list',ordered:true,items:['Send the setup prompt to your agent or follow the instructions for your client. Reconnect the client.','Ask the agent to open a live canvas and map sign-in. Open the local link and draw a Forgot password step.','Ask the agent to connect your new step to a reset email. Download the drawing before closing the session.','To present a call path, ask for a relationship diagram and an offline HTML walkthrough. Save the graph JSON to adjust its layout later.']},
-    {type:'note',title:'Check the whole drawing before sharing',text:'Highlighted paths only dim other objects. The full scene stays available in the walkthrough.'},
+    {type:'list',ordered:true,items:['Send the setup prompt to your agent or follow the instructions for your client. Reconnect the client.','Ask the agent to map sign-in. Open the local canvas link and keep the editor visible; drawing begins when it is ready. If the client stops after sharing the link, say you have opened it. Once the drawing finishes, add a Forgot password step by hand.','Ask the agent to connect your new step to a reset email. Download the drawing before closing the session.','To examine a call path, ask the agent to trace it in the committed relationship diagram. Save the editable drawing to adjust its layout later.']},
+    {type:'note',title:'Check the whole drawing before sharing',text:'An explicit path preview dims other objects without changing the saved canvas. Check the full diagram and remove private information before exporting.'},
     {type:'links',items:[{label:'Watch the shared canvas demo and set up MCP',href:'/mcp'}]},
   ],
   model: [

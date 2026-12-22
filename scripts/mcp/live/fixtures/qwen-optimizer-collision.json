@@ -1,0 +1,1370 @@
+{
+  "title": "Optimization Chapter Revision — Failure Modes, Selection Workflow & Summary Infographic",
+  "elements": [
+    {
+      "id": "bg",
+      "type": "rectangle",
+      "x": 0,
+      "y": 0,
+      "width": 1680,
+      "height": 1280,
+      "backgroundColor": "#F5F7FB",
+      "fillStyle": "solid",
+      "strokeColor": "#F5F7FB"
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "x": 60,
+      "y": 40,
+      "width": 1300,
+      "height": 44,
+      "text": "Optimization: Failure Modes & Algorithm Selection",
+      "fontSize": 32,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "subtitle",
+      "type": "text",
+      "x": 60,
+      "y": 90,
+      "width": 1200,
+      "height": 24,
+      "text": "Reviewer revision — illustrated failure cases, a decision workflow, and a quick-reference summary",
+      "fontSize": 15,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "p1",
+      "type": "rectangle",
+      "x": 60,
+      "y": 140,
+      "width": 740,
+      "height": 640,
+      "backgroundColor": "#FFFFFF",
+      "fillStyle": "solid",
+      "strokeColor": "#D6DEE9"
+    },
+    {
+      "id": "p1t",
+      "type": "text",
+      "x": 90,
+      "y": 162,
+      "width": 680,
+      "height": 28,
+      "text": "1 · Failure gallery — why a good algorithm stalls",
+      "fontSize": 21,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "cA",
+      "type": "rectangle",
+      "x": 90,
+      "y": 210,
+      "width": 310,
+      "height": 200,
+      "backgroundColor": "#FBFCFE",
+      "fillStyle": "solid",
+      "strokeColor": "#E2E8F1"
+    },
+    {
+      "id": "aAxX",
+      "type": "line",
+      "x": 120,
+      "y": 375,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          250,
+          0
+        ]
+      ],
+      "strokeColor": "#9AA8BC"
+    },
+    {
+      "id": "aAxY",
+      "type": "line",
+      "x": 120,
+      "y": 230,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          145
+        ]
+      ],
+      "strokeColor": "#9AA8BC"
+    },
+    {
+      "id": "aC1",
+      "type": "ellipse",
+      "x": 200,
+      "y": 268,
+      "width": 180,
+      "height": 64,
+      "backgroundColor": "#EEF3FB",
+      "fillStyle": "solid",
+      "strokeColor": "#C3D2E8"
+    },
+    {
+      "id": "aC2",
+      "type": "ellipse",
+      "x": 250,
+      "y": 286,
+      "width": 80,
+      "height": 28,
+      "backgroundColor": "#DCE7F7",
+      "fillStyle": "solid",
+      "strokeColor": "#A9C0E0"
+    },
+    {
+      "id": "aPath",
+      "type": "line",
+      "x": 150,
+      "y": 250,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          28,
+          85
+        ],
+        [
+          56,
+          25
+        ],
+        [
+          84,
+          68
+        ],
+        [
+          112,
+          38
+        ],
+        [
+          136,
+          55
+        ],
+        [
+          152,
+          46
+        ]
+      ],
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "aDot",
+      "type": "ellipse",
+      "x": 297,
+      "y": 291,
+      "width": 10,
+      "height": 10,
+      "backgroundColor": "#E5484D",
+      "fillStyle": "solid",
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "aT",
+      "type": "text",
+      "x": 90,
+      "y": 418,
+      "width": 310,
+      "height": 20,
+      "text": "A · Ill-conditioned valley",
+      "fontSize": 15,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "aB",
+      "type": "text",
+      "x": 90,
+      "y": 440,
+      "width": 310,
+      "height": 46,
+      "text": "GD zig-zags: the steep axis caps the step, the flat axis crawls. Fix: rescale features, precondition, add momentum.",
+      "fontSize": 11.5,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "cB",
+      "type": "rectangle",
+      "x": 440,
+      "y": 210,
+      "width": 310,
+      "height": 200,
+      "backgroundColor": "#FBFCFE",
+      "fillStyle": "solid",
+      "strokeColor": "#E2E8F1"
+    },
+    {
+      "id": "bAxX",
+      "type": "line",
+      "x": 470,
+      "y": 375,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          260,
+          0
+        ]
+      ],
+      "strokeColor": "#9AA8BC"
+    },
+    {
+      "id": "bAxY",
+      "type": "line",
+      "x": 470,
+      "y": 230,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          145
+        ]
+      ],
+      "strokeColor": "#9AA8BC"
+    },
+    {
+      "id": "bCurve",
+      "type": "line",
+      "x": 478,
+      "y": 250,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          22,
+          45
+        ],
+        [
+          45,
+          62
+        ],
+        [
+          68,
+          48
+        ],
+        [
+          90,
+          22
+        ],
+        [
+          112,
+          48
+        ],
+        [
+          140,
+          92
+        ],
+        [
+          168,
+          112
+        ],
+        [
+          195,
+          96
+        ],
+        [
+          222,
+          52
+        ],
+        [
+          248,
+          8
+        ]
+      ],
+      "strokeColor": "#2F6FEB"
+    },
+    {
+      "id": "bBall",
+      "type": "ellipse",
+      "x": 516,
+      "y": 305,
+      "width": 14,
+      "height": 14,
+      "backgroundColor": "#E5484D",
+      "fillStyle": "solid",
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "bGlobal",
+      "type": "ellipse",
+      "x": 639,
+      "y": 355,
+      "width": 14,
+      "height": 14,
+      "backgroundColor": "#17A673",
+      "fillStyle": "solid",
+      "strokeColor": "#17A673"
+    },
+    {
+      "id": "bEsc",
+      "type": "arrow",
+      "x": 536,
+      "y": 306,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          95,
+          45
+        ]
+      ],
+      "strokeColor": "#98A6BA"
+    },
+    {
+      "id": "bT",
+      "type": "text",
+      "x": 440,
+      "y": 418,
+      "width": 310,
+      "height": 20,
+      "text": "B · Local minimum trap",
+      "fontSize": 15,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "bB",
+      "type": "text",
+      "x": 440,
+      "y": 440,
+      "width": 310,
+      "height": 46,
+      "text": "A single descent run stops in the shallow basin. Fix: multi-start, noise/annealing, or a global search stage.",
+      "fontSize": 11.5,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "cC",
+      "type": "rectangle",
+      "x": 90,
+      "y": 490,
+      "width": 310,
+      "height": 200,
+      "backgroundColor": "#FBFCFE",
+      "fillStyle": "solid",
+      "strokeColor": "#E2E8F1"
+    },
+    {
+      "id": "cAxX",
+      "type": "line",
+      "x": 120,
+      "y": 655,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          250,
+          0
+        ]
+      ],
+      "strokeColor": "#9AA8BC"
+    },
+    {
+      "id": "cAxY",
+      "type": "line",
+      "x": 120,
+      "y": 510,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          145
+        ]
+      ],
+      "strokeColor": "#9AA8BC"
+    },
+    {
+      "id": "cBowl",
+      "type": "line",
+      "x": 140,
+      "y": 520,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          25,
+          60
+        ],
+        [
+          50,
+          95
+        ],
+        [
+          75,
+          115
+        ],
+        [
+          100,
+          120
+        ],
+        [
+          125,
+          115
+        ],
+        [
+          150,
+          95
+        ],
+        [
+          175,
+          60
+        ],
+        [
+          200,
+          0
+        ]
+      ],
+      "strokeColor": "#2F6FEB"
+    },
+    {
+      "id": "cPath",
+      "type": "line",
+      "x": 215,
+      "y": 617,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          60,
+          -17
+        ],
+        [
+          -20,
+          -47
+        ],
+        [
+          85,
+          -72
+        ],
+        [
+          -45,
+          -112
+        ]
+      ],
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "cDot",
+      "type": "ellipse",
+      "x": 165,
+      "y": 500,
+      "width": 10,
+      "height": 10,
+      "backgroundColor": "#E5484D",
+      "fillStyle": "solid",
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "cT",
+      "type": "text",
+      "x": 90,
+      "y": 700,
+      "width": 310,
+      "height": 20,
+      "text": "C · Learning rate too large",
+      "fontSize": 15,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "cB",
+      "type": "text",
+      "x": 90,
+      "y": 722,
+      "width": 310,
+      "height": 46,
+      "text": "Each step overshoots the minimizer and climbs the walls. Fix: decay/warm-up the LR, line search, gradient clipping.",
+      "fontSize": 11.5,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "cD",
+      "type": "rectangle",
+      "x": 440,
+      "y": 490,
+      "width": 310,
+      "height": 200,
+      "backgroundColor": "#FBFCFE",
+      "fillStyle": "solid",
+      "strokeColor": "#E2E8F1"
+    },
+    {
+      "id": "dAxX",
+      "type": "line",
+      "x": 470,
+      "y": 655,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          260,
+          0
+        ]
+      ],
+      "strokeColor": "#9AA8BC"
+    },
+    {
+      "id": "dAxY",
+      "type": "line",
+      "x": 470,
+      "y": 510,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          145
+        ]
+      ],
+      "strokeColor": "#9AA8BC"
+    },
+    {
+      "id": "dCurve",
+      "type": "line",
+      "x": 478,
+      "y": 640,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          40,
+          -3
+        ],
+        [
+          80,
+          -5
+        ],
+        [
+          120,
+          -6
+        ],
+        [
+          150,
+          -9
+        ],
+        [
+          172,
+          -32
+        ],
+        [
+          192,
+          -80
+        ],
+        [
+          216,
+          -115
+        ],
+        [
+          248,
+          -126
+        ]
+      ],
+      "strokeColor": "#2F6FEB"
+    },
+    {
+      "id": "dD1",
+      "type": "ellipse",
+      "x": 505,
+      "y": 633,
+      "width": 9,
+      "height": 9,
+      "backgroundColor": "#E5484D",
+      "fillStyle": "solid",
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "dD2",
+      "type": "ellipse",
+      "x": 545,
+      "y": 631,
+      "width": 9,
+      "height": 9,
+      "backgroundColor": "#E5484D",
+      "fillStyle": "solid",
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "dD3",
+      "type": "ellipse",
+      "x": 585,
+      "y": 630,
+      "width": 9,
+      "height": 9,
+      "backgroundColor": "#E5484D",
+      "fillStyle": "solid",
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "dNote",
+      "type": "text",
+      "x": 496,
+      "y": 580,
+      "width": 200,
+      "height": 18,
+      "text": "gradient ≈ 0 → premature stop",
+      "fontSize": 11,
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "dT",
+      "type": "text",
+      "x": 440,
+      "y": 700,
+      "width": 310,
+      "height": 20,
+      "text": "D · Plateau / saddle region",
+      "fontSize": 15,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "dB",
+      "type": "text",
+      "x": 440,
+      "y": 722,
+      "width": 310,
+      "height": 46,
+      "text": "Tiny gradients trip the tolerance test far from the solution. Fix: momentum, noise, curvature-aware steps.",
+      "fontSize": 11.5,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "p2",
+      "type": "rectangle",
+      "x": 840,
+      "y": 140,
+      "width": 780,
+      "height": 640,
+      "backgroundColor": "#FFFFFF",
+      "fillStyle": "solid",
+      "strokeColor": "#D6DEE9"
+    },
+    {
+      "id": "p2t",
+      "type": "text",
+      "x": 870,
+      "y": 162,
+      "width": 700,
+      "height": 28,
+      "text": "2 · Selection workflow — pick the solver, not the habit",
+      "fontSize": 21,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "wStart",
+      "type": "rectangle",
+      "x": 990,
+      "y": 200,
+      "width": 290,
+      "height": 48,
+      "backgroundColor": "#E8F0FE",
+      "fillStyle": "solid",
+      "strokeColor": "#2F6FEB"
+    },
+    {
+      "id": "wStartT",
+      "type": "text",
+      "x": 1004,
+      "y": 212,
+      "width": 262,
+      "height": 26,
+      "text": "State objective, constraints, budget",
+      "fontSize": 14,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "wA0",
+      "type": "arrow",
+      "x": 1135,
+      "y": 248,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          26
+        ]
+      ],
+      "strokeColor": "#7C8CA3"
+    },
+    {
+      "id": "wD1",
+      "type": "diamond",
+      "x": 1000,
+      "y": 274,
+      "width": 270,
+      "height": 92,
+      "backgroundColor": "#FFF7E8",
+      "fillStyle": "solid",
+      "strokeColor": "#E8A33D"
+    },
+    {
+      "id": "wD1T",
+      "type": "text",
+      "x": 1035,
+      "y": 302,
+      "width": 200,
+      "height": 36,
+      "text": "Gradients available and smooth?",
+      "fontSize": 13,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "wA1",
+      "type": "arrow",
+      "x": 1270,
+      "y": 320,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          70,
+          0
+        ]
+      ],
+      "strokeColor": "#7C8CA3"
+    },
+    {
+      "id": "wL1",
+      "type": "rectangle",
+      "x": 1340,
+      "y": 292,
+      "width": 250,
+      "height": 58,
+      "backgroundColor": "#F1F5FB",
+      "fillStyle": "solid",
+      "strokeColor": "#C3D2E8"
+    },
+    {
+      "id": "wL1T",
+      "type": "text",
+      "x": 1354,
+      "y": 302,
+      "width": 222,
+      "height": 40,
+      "text": "Derivative-free: Nelder–Mead, CMA-ES, Bayesian optimization",
+      "fontSize": 12,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "wNo1",
+      "type": "text",
+      "x": 1286,
+      "y": 296,
+      "width": 34,
+      "height": 16,
+      "text": "no",
+      "fontSize": 12,
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "wA2",
+      "type": "arrow",
+      "x": 1135,
+      "y": 366,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          32
+        ]
+      ],
+      "strokeColor": "#7C8CA3"
+    },
+    {
+      "id": "wYes1",
+      "type": "text",
+      "x": 1145,
+      "y": 372,
+      "width": 36,
+      "height": 16,
+      "text": "yes",
+      "fontSize": 12,
+      "strokeColor": "#17A673"
+    },
+    {
+      "id": "wD2",
+      "type": "diamond",
+      "x": 1000,
+      "y": 398,
+      "width": 270,
+      "height": 92,
+      "backgroundColor": "#FFF7E8",
+      "fillStyle": "solid",
+      "strokeColor": "#E8A33D"
+    },
+    {
+      "id": "wD2T",
+      "type": "text",
+      "x": 1040,
+      "y": 430,
+      "width": 190,
+      "height": 26,
+      "text": "Hard constraints?",
+      "fontSize": 13,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "wA3",
+      "type": "arrow",
+      "x": 1270,
+      "y": 444,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          70,
+          0
+        ]
+      ],
+      "strokeColor": "#7C8CA3"
+    },
+    {
+      "id": "wL2",
+      "type": "rectangle",
+      "x": 1340,
+      "y": 416,
+      "width": 250,
+      "height": 58,
+      "backgroundColor": "#F1F5FB",
+      "fillStyle": "solid",
+      "strokeColor": "#C3D2E8"
+    },
+    {
+      "id": "wL2T",
+      "type": "text",
+      "x": 1354,
+      "y": 426,
+      "width": 222,
+      "height": 40,
+      "text": "Projected gradient (simple sets), SQP or interior-point",
+      "fontSize": 12,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "wYes2",
+      "type": "text",
+      "x": 1286,
+      "y": 420,
+      "width": 36,
+      "height": 16,
+      "text": "yes",
+      "fontSize": 12,
+      "strokeColor": "#17A673"
+    },
+    {
+      "id": "wA4",
+      "type": "arrow",
+      "x": 1135,
+      "y": 490,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          32
+        ]
+      ],
+      "strokeColor": "#7C8CA3"
+    },
+    {
+      "id": "wNo2",
+      "type": "text",
+      "x": 1145,
+      "y": 496,
+      "width": 34,
+      "height": 16,
+      "text": "no",
+      "fontSize": 12,
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "wD3",
+      "type": "diamond",
+      "x": 1000,
+      "y": 522,
+      "width": 270,
+      "height": 92,
+      "backgroundColor": "#FFF7E8",
+      "fillStyle": "solid",
+      "strokeColor": "#E8A33D"
+    },
+    {
+      "id": "wD3T",
+      "type": "text",
+      "x": 1035,
+      "y": 550,
+      "width": 200,
+      "height": 36,
+      "text": "Huge / noisy data or streaming?",
+      "fontSize": 13,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "wA5",
+      "type": "arrow",
+      "x": 1270,
+      "y": 568,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          70,
+          0
+        ]
+      ],
+      "strokeColor": "#7C8CA3"
+    },
+    {
+      "id": "wL3",
+      "type": "rectangle",
+      "x": 1340,
+      "y": 540,
+      "width": 250,
+      "height": 58,
+      "backgroundColor": "#F1F5FB",
+      "fillStyle": "solid",
+      "strokeColor": "#C3D2E8"
+    },
+    {
+      "id": "wL3T",
+      "type": "text",
+      "x": 1354,
+      "y": 550,
+      "width": 222,
+      "height": 40,
+      "text": "SGD + momentum or Adam, LR decay, best-checkpoint",
+      "fontSize": 12,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "wYes3",
+      "type": "text",
+      "x": 1286,
+      "y": 544,
+      "width": 36,
+      "height": 16,
+      "text": "yes",
+      "fontSize": 12,
+      "strokeColor": "#17A673"
+    },
+    {
+      "id": "wA6",
+      "type": "arrow",
+      "x": 1135,
+      "y": 614,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ],
+      "strokeColor": "#7C8CA3"
+    },
+    {
+      "id": "wNo3",
+      "type": "text",
+      "x": 1145,
+      "y": 620,
+      "width": 34,
+      "height": 16,
+      "text": "no",
+      "fontSize": 12,
+      "strokeColor": "#E5484D"
+    },
+    {
+      "id": "wL4",
+      "type": "rectangle",
+      "x": 990,
+      "y": 648,
+      "width": 290,
+      "height": 64,
+      "backgroundColor": "#E9F7F1",
+      "fillStyle": "solid",
+      "strokeColor": "#17A673"
+    },
+    {
+      "id": "wL4T",
+      "type": "text",
+      "x": 1004,
+      "y": 660,
+      "width": 262,
+      "height": 42,
+      "text": "L-BFGS or Newton trust-region; add multi-start if nonconvex",
+      "fontSize": 12.5,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "wNote",
+      "type": "text",
+      "x": 870,
+      "y": 734,
+      "width": 720,
+      "height": 20,
+      "text": "Every branch: scale inputs, log the objective curve, cap iterations, verify feasibility and gradient checks.",
+      "fontSize": 12,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "p3",
+      "type": "rectangle",
+      "x": 60,
+      "y": 810,
+      "width": 1560,
+      "height": 430,
+      "backgroundColor": "#FFFFFF",
+      "fillStyle": "solid",
+      "strokeColor": "#D6DEE9"
+    },
+    {
+      "id": "p3t",
+      "type": "text",
+      "x": 90,
+      "y": 832,
+      "width": 1200,
+      "height": 28,
+      "text": "3 · Summary infographic — signal → solver, plus the pitfall check",
+      "fontSize": 21,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "s1",
+      "type": "rectangle",
+      "x": 90,
+      "y": 880,
+      "width": 350,
+      "height": 170,
+      "backgroundColor": "#FBFCFE",
+      "fillStyle": "solid",
+      "strokeColor": "#E2E8F1"
+    },
+    {
+      "id": "s1a",
+      "type": "rectangle",
+      "x": 90,
+      "y": 880,
+      "width": 350,
+      "height": 6,
+      "backgroundColor": "#2F6FEB",
+      "fillStyle": "solid",
+      "strokeColor": "#2F6FEB"
+    },
+    {
+      "id": "s1t",
+      "type": "text",
+      "x": 108,
+      "y": 902,
+      "width": 314,
+      "height": 24,
+      "text": "Smooth + cheap gradients",
+      "fontSize": 16,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "s1b",
+      "type": "text",
+      "x": 108,
+      "y": 936,
+      "width": 314,
+      "height": 100,
+      "text": "L-BFGS when memory is tight; Newton / trust-region when n is small and Hessians are affordable.\nWatch for: ill-conditioning, bad scaling.",
+      "fontSize": 13,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "s2",
+      "type": "rectangle",
+      "x": 470,
+      "y": 880,
+      "width": 350,
+      "height": 170,
+      "backgroundColor": "#FBFCFE",
+      "fillStyle": "solid",
+      "strokeColor": "#E2E8F1"
+    },
+    {
+      "id": "s2a",
+      "type": "rectangle",
+      "x": 470,
+      "y": 880,
+      "width": 350,
+      "height": 6,
+      "backgroundColor": "#17A673",
+      "fillStyle": "solid",
+      "strokeColor": "#17A673"
+    },
+    {
+      "id": "s2t",
+      "type": "text",
+      "x": 488,
+      "y": 902,
+      "width": 314,
+      "height": 24,
+      "text": "Huge or noisy data",
+      "fontSize": 16,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "s2b",
+      "type": "text",
+      "x": 488,
+      "y": 936,
+      "width": 314,
+      "height": 100,
+      "text": "SGD + momentum or Adam; decay the rate, track validation, keep the best iterate.\nWatch for: divergence, plateau stalls.",
+      "fontSize": 13,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "s3",
+      "type": "rectangle",
+      "x": 850,
+      "y": 880,
+      "width": 350,
+      "height": 170,
+      "backgroundColor": "#FBFCFE",
+      "fillStyle": "solid",
+      "strokeColor": "#E2E8F1"
+    },
+    {
+      "id": "s3a",
+      "type": "rectangle",
+      "x": 850,
+      "y": 880,
+      "width": 350,
+      "height": 6,
+      "backgroundColor": "#E8A33D",
+      "fillStyle": "solid",
+      "strokeColor": "#E8A33D"
+    },
+    {
+      "id": "s3t",
+      "type": "text",
+      "x": 868,
+      "y": 902,
+      "width": 314,
+      "height": 24,
+      "text": "Constraints present",
+      "fontSize": 16,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "s3b",
+      "type": "text",
+      "x": 868,
+      "y": 936,
+      "width": 314,
+      "height": 100,
+      "text": "Projected gradient for simple sets; SQP or interior-point for general constraints.\nWatch for: infeasible steps, active-set churn.",
+      "fontSize": 13,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "s4",
+      "type": "rectangle",
+      "x": 1230,
+      "y": 880,
+      "width": 350,
+      "height": 170,
+      "backgroundColor": "#FBFCFE",
+      "fillStyle": "solid",
+      "strokeColor": "#E2E8F1"
+    },
+    {
+      "id": "s4a",
+      "type": "rectangle",
+      "x": 1230,
+      "y": 880,
+      "width": 350,
+      "height": 6,
+      "backgroundColor": "#8B5CF6",
+      "fillStyle": "solid",
+      "strokeColor": "#8B5CF6"
+    },
+    {
+      "id": "s4t",
+      "type": "text",
+      "x": 1248,
+      "y": 902,
+      "width": 314,
+      "height": 24,
+      "text": "Black box or rugged",
+      "fontSize": 16,
+      "strokeColor": "#1B2A41"
+    },
+    {
+      "id": "s4b",
+      "type": "text",
+      "x": 1248,
+      "y": 936,
+      "width": 314,
+      "height": 100,
+      "text": "Nelder–Mead in low dimensions, CMA-ES / Bayesian opt for costly calls, multi-start for many basins.\nWatch for: local minima.",
+      "fontSize": 13,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "strip",
+      "type": "rectangle",
+      "x": 90,
+      "y": 1075,
+      "width": 1490,
+      "height": 130,
+      "backgroundColor": "#FFF4F0",
+      "fillStyle": "solid",
+      "strokeColor": "#F0B4A0"
+    },
+    {
+      "id": "stripT",
+      "type": "text",
+      "x": 112,
+      "y": 1092,
+      "width": 900,
+      "height": 24,
+      "text": "Pitfall check before you trust a result",
+      "fontSize": 16,
+      "strokeColor": "#B3402F"
+    },
+    {
+      "id": "chip1",
+      "type": "rectangle",
+      "x": 112,
+      "y": 1130,
+      "width": 340,
+      "height": 52,
+      "backgroundColor": "#FFFFFF",
+      "fillStyle": "solid",
+      "strokeColor": "#F0B4A0"
+    },
+    {
+      "id": "chip1t",
+      "type": "text",
+      "x": 126,
+      "y": 1142,
+      "width": 312,
+      "height": 32,
+      "text": "Loss oscillates or explodes → lower the learning rate",
+      "fontSize": 12.5,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "chip2",
+      "type": "rectangle",
+      "x": 482,
+      "y": 1130,
+      "width": 340,
+      "height": 52,
+      "backgroundColor": "#FFFFFF",
+      "fillStyle": "solid",
+      "strokeColor": "#F0B4A0"
+    },
+    {
+      "id": "chip2t",
+      "type": "text",
+      "x": 496,
+      "y": 1142,
+      "width": 312,
+      "height": 32,
+      "text": "Slow zig-zag progress → rescale or precondition",
+      "fontSize": 12.5,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "chip3",
+      "type": "rectangle",
+      "x": 852,
+      "y": 1130,
+      "width": 340,
+      "height": 52,
+      "backgroundColor": "#FFFFFF",
+      "fillStyle": "solid",
+      "strokeColor": "#F0B4A0"
+    },
+    {
+      "id": "chip3t",
+      "type": "text",
+      "x": 866,
+      "y": 1142,
+      "width": 312,
+      "height": 32,
+      "text": "One start, one answer → multi-start or add noise",
+      "fontSize": 12.5,
+      "strokeColor": "#5A6B82"
+    },
+    {
+      "id": "chip4",
+      "type": "rectangle",
+      "x": 1222,
+      "y": 1130,
+      "width": 340,
+      "height": 52,
+      "backgroundColor": "#FFFFFF",
+      "fillStyle": "solid",
+      "strokeColor": "#F0B4A0"
+    },
+    {
+      "id": "chip4t",
+      "type": "text",
+      "x": 1236,
+      "y": 1142,
+      "width": 312,
+      "height": 32,
+      "text": "Stopped on a flat region → check gradient norm and feasibility",
+      "fontSize": 12.5,
+      "strokeColor": "#5A6B82"
+    }
+  ]
+}

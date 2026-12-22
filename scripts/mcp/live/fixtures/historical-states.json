@@ -1,0 +1,77 @@
+{
+  "title": "WarCard empty & error illustration set — empty · no-results · not-found · server-error",
+  "elements": [
+    {"id": "bg", "type": "rectangle", "x": 0, "y": 0, "width": 1420, "height": 560, "backgroundColor": "#F7F6F3", "strokeColor": "#F7F6F3", "fillStyle": "solid"},
+
+    {"id": "title", "type": "text", "x": 60, "y": 26, "width": 900, "height": 30, "text": "WarCard · empty & error illustrations", "fontSize": 22, "strokeColor": "#2B2A33"},
+    {"id": "subtitle", "type": "text", "x": 60, "y": 62, "width": 1100, "height": 20, "text": "Four variants, one 280 × 290 frame, shared ink outline weight and generous breathing room", "fontSize": 13, "strokeColor": "#8A8794"},
+
+    {"id": "panel-empty", "type": "rectangle", "x": 60, "y": 100, "width": 280, "height": 290, "backgroundColor": "#FFFFFF", "strokeColor": "#E6E3EC", "fillStyle": "solid"},
+    {"id": "panel-nores", "type": "rectangle", "x": 400, "y": 100, "width": 280, "height": 290, "backgroundColor": "#FFFFFF", "strokeColor": "#E6E3EC", "fillStyle": "solid"},
+    {"id": "panel-nf", "type": "rectangle", "x": 740, "y": 100, "width": 280, "height": 290, "backgroundColor": "#FFFFFF", "strokeColor": "#E6E3EC", "fillStyle": "solid"},
+    {"id": "panel-err", "type": "rectangle", "x": 1080, "y": 100, "width": 280, "height": 290, "backgroundColor": "#FFFFFF", "strokeColor": "#E6E3EC", "fillStyle": "solid"},
+
+    {"id": "e-shadow", "type": "ellipse", "x": 126, "y": 300, "width": 148, "height": 14, "backgroundColor": "#EFEFF4", "strokeColor": "#EFEFF4", "fillStyle": "solid"},
+    {"id": "e-trayback", "type": "rectangle", "x": 136, "y": 232, "width": 128, "height": 40, "backgroundColor": "#F4F2F8", "strokeColor": "#CFCBD9", "fillStyle": "solid"},
+    {"id": "e-slant-l", "type": "line", "x": 136, "y": 232, "points": [[0, 0], [-12, 30]], "strokeColor": "#CFCBD9", "strokeWidth": 2},
+    {"id": "e-slant-r", "type": "line", "x": 264, "y": 232, "points": [[0, 0], [12, 30]], "strokeColor": "#CFCBD9", "strokeWidth": 2},
+    {"id": "e-trayfront", "type": "rectangle", "x": 124, "y": 262, "width": 152, "height": 44, "backgroundColor": "#FFFFFF", "strokeColor": "#B9B5C6", "fillStyle": "solid", "strokeWidth": 2},
+    {"id": "e-lip", "type": "line", "x": 148, "y": 284, "points": [[0, 0], [104, 0]], "strokeColor": "#E4E1EA", "strokeWidth": 2},
+    {"id": "e-plusdisc", "type": "ellipse", "x": 176, "y": 166, "width": 48, "height": 48, "backgroundColor": "#E9E5FB", "strokeColor": "#E9E5FB", "fillStyle": "solid"},
+    {"id": "e-plus-v", "type": "line", "x": 200, "y": 178, "points": [[0, 0], [0, 24]], "strokeColor": "#6C5CE7", "strokeWidth": 3},
+    {"id": "e-plus-h", "type": "line", "x": 188, "y": 190, "points": [[0, 0], [24, 0]], "strokeColor": "#6C5CE7", "strokeWidth": 3},
+    {"id": "e-dot-a", "type": "ellipse", "x": 146, "y": 198, "width": 9, "height": 9, "backgroundColor": "#DCD6F8", "strokeColor": "#DCD6F8", "fillStyle": "solid"},
+    {"id": "e-dot-b", "type": "ellipse", "x": 248, "y": 182, "width": 6, "height": 6, "backgroundColor": "#DCD6F8", "strokeColor": "#DCD6F8", "fillStyle": "solid"},
+
+    {"id": "n-card", "type": "rectangle", "x": 464, "y": 170, "width": 140, "height": 104, "backgroundColor": "#FFFFFF", "strokeColor": "#D3CFDC", "fillStyle": "solid", "strokeWidth": 2},
+    {"id": "n-head", "type": "rectangle", "x": 464, "y": 170, "width": 140, "height": 20, "backgroundColor": "#F3F1F7", "strokeColor": "#D3CFDC", "fillStyle": "solid"},
+    {"id": "n-row1", "type": "line", "x": 464, "y": 218, "points": [[0, 0], [140, 0]], "strokeColor": "#E7E4EE", "strokeWidth": 2},
+    {"id": "n-row2", "type": "line", "x": 464, "y": 246, "points": [[0, 0], [140, 0]], "strokeColor": "#E7E4EE", "strokeWidth": 2},
+    {"id": "n-col", "type": "line", "x": 534, "y": 190, "points": [[0, 0], [0, 84]], "strokeColor": "#E7E4EE", "strokeWidth": 2},
+    {"id": "n-lens", "type": "ellipse", "x": 552, "y": 208, "width": 76, "height": 76, "backgroundColor": "transparent", "strokeColor": "#2B2A33", "fillStyle": "solid", "strokeWidth": 2},
+    {"id": "n-glint", "type": "line", "x": 568, "y": 230, "points": [[0, 0], [13, -9]], "strokeColor": "#6C5CE7", "strokeWidth": 2},
+    {"id": "n-handle", "type": "line", "x": 617, "y": 273, "points": [[0, 0], [28, 28]], "strokeColor": "#2B2A33", "strokeWidth": 5},
+    {"id": "n-handle-rtl", "type": "line", "x": 563, "y": 273, "points": [[0, 0], [-28, 28]], "strokeColor": "#C6C2D0", "strokeWidth": 3, "strokeStyle": "dashed"},
+    {"id": "n-ltr", "type": "text", "x": 634, "y": 306, "width": 40, "height": 14, "text": "LTR", "fontSize": 10, "strokeColor": "#8A8794"},
+    {"id": "n-rtl", "type": "text", "x": 504, "y": 306, "width": 40, "height": 14, "text": "RTL", "fontSize": 10, "strokeColor": "#B0ACBB"},
+
+    {"id": "f-shadow", "type": "ellipse", "x": 826, "y": 302, "width": 112, "height": 12, "backgroundColor": "#EFEFF4", "strokeColor": "#EFEFF4", "fillStyle": "solid"},
+    {"id": "f-card", "type": "rectangle", "x": 822, "y": 168, "width": 116, "height": 140, "backgroundColor": "#F5F4F9", "strokeColor": "#B7B3C2", "fillStyle": "solid", "strokeWidth": 2},
+    {"id": "f-corner-mask", "type": "rectangle", "x": 898, "y": 163, "width": 48, "height": 48, "backgroundColor": "#FFFFFF", "strokeColor": "#FFFFFF", "fillStyle": "solid"},
+    {"id": "f-tear", "type": "line", "x": 898, "y": 168, "points": [[0, 0], [10, 4], [4, 12], [16, 14], [8, 24], [22, 26], [14, 34], [28, 36], [24, 40], [40, 40]], "strokeColor": "#2B2A33", "strokeWidth": 2},
+    {"id": "f-chip", "type": "rectangle", "x": 838, "y": 190, "width": 40, "height": 16, "backgroundColor": "#E9E5FB", "strokeColor": "#E9E5FB", "fillStyle": "solid"},
+    {"id": "f-line1", "type": "line", "x": 838, "y": 226, "points": [[0, 0], [64, 0]], "strokeColor": "#C6C2D0", "strokeWidth": 3},
+    {"id": "f-line2", "type": "line", "x": 838, "y": 246, "points": [[0, 0], [84, 0]], "strokeColor": "#C6C2D0", "strokeWidth": 3},
+    {"id": "f-line3", "type": "line", "x": 838, "y": 266, "points": [[0, 0], [52, 0]], "strokeColor": "#C6C2D0", "strokeWidth": 3},
+    {"id": "f-scrap", "type": "line", "x": 944, "y": 146, "points": [[0, 0], [24, 8], [6, 24], [0, 0]], "strokeColor": "#B7B3C2", "backgroundColor": "#F5F4F9", "fillStyle": "solid", "strokeWidth": 2},
+
+    {"id": "s-card", "type": "rectangle", "x": 1160, "y": 170, "width": 120, "height": 140, "backgroundColor": "#FBE4E4", "strokeColor": "#2B2A33", "fillStyle": "solid", "strokeWidth": 2},
+    {"id": "s-head", "type": "rectangle", "x": 1160, "y": 170, "width": 120, "height": 22, "backgroundColor": "#F5D2D2", "strokeColor": "#2B2A33", "fillStyle": "solid", "strokeWidth": 2},
+    {"id": "s-bang", "type": "line", "x": 1220, "y": 210, "points": [[0, 0], [0, 42]], "strokeColor": "#2B2A33", "strokeWidth": 6},
+    {"id": "s-bang-dot", "type": "ellipse", "x": 1216, "y": 262, "width": 9, "height": 9, "backgroundColor": "#2B2A33", "strokeColor": "#2B2A33", "fillStyle": "solid"},
+    {"id": "s-meta", "type": "line", "x": 1180, "y": 288, "points": [[0, 0], [80, 0]], "strokeColor": "#C0A9A9", "strokeWidth": 3},
+    {"id": "s-plug", "type": "rectangle", "x": 1160, "y": 322, "width": 30, "height": 22, "backgroundColor": "#FFFFFF", "strokeColor": "#2B2A33", "fillStyle": "solid", "strokeWidth": 2},
+    {"id": "s-prong1", "type": "line", "x": 1190, "y": 328, "points": [[0, 0], [12, 0]], "strokeColor": "#2B2A33", "strokeWidth": 2},
+    {"id": "s-prong2", "type": "line", "x": 1190, "y": 338, "points": [[0, 0], [12, 0]], "strokeColor": "#2B2A33", "strokeWidth": 2},
+    {"id": "s-cable-l", "type": "line", "x": 1160, "y": 333, "points": [[0, 0], [-20, 0], [-30, 13]], "strokeColor": "#2B2A33", "strokeWidth": 2},
+    {"id": "s-socket", "type": "rectangle", "x": 1234, "y": 322, "width": 30, "height": 22, "backgroundColor": "#FFFFFF", "strokeColor": "#2B2A33", "fillStyle": "solid", "strokeWidth": 2},
+    {"id": "s-hole1", "type": "ellipse", "x": 1238, "y": 326, "width": 6, "height": 6, "backgroundColor": "#2B2A33", "strokeColor": "#2B2A33", "fillStyle": "solid"},
+    {"id": "s-hole2", "type": "ellipse", "x": 1238, "y": 335, "width": 6, "height": 6, "backgroundColor": "#2B2A33", "strokeColor": "#2B2A33", "fillStyle": "solid"},
+    {"id": "s-cable-r", "type": "line", "x": 1264, "y": 333, "points": [[0, 0], [20, 0], [30, 13]], "strokeColor": "#2B2A33", "strokeWidth": 2},
+    {"id": "s-spark1", "type": "line", "x": 1213, "y": 318, "points": [[0, 0], [-5, -9]], "strokeColor": "#8A8794", "strokeWidth": 2},
+    {"id": "s-spark2", "type": "line", "x": 1226, "y": 318, "points": [[0, 0], [6, -8]], "strokeColor": "#8A8794", "strokeWidth": 2},
+    {"id": "s-spark3", "type": "line", "x": 1219, "y": 350, "points": [[0, 0], [0, 9]], "strokeColor": "#8A8794", "strokeWidth": 2},
+
+    {"id": "cap-empty", "type": "text", "x": 60, "y": 404, "width": 280, "height": 22, "text": "empty", "fontSize": 16, "strokeColor": "#2B2A33"},
+    {"id": "cap-nores", "type": "text", "x": 400, "y": 404, "width": 280, "height": 22, "text": "no-results", "fontSize": 16, "strokeColor": "#2B2A33"},
+    {"id": "cap-nf", "type": "text", "x": 740, "y": 404, "width": 280, "height": 22, "text": "not-found", "fontSize": 16, "strokeColor": "#2B2A33"},
+    {"id": "cap-err", "type": "text", "x": 1080, "y": 404, "width": 280, "height": 22, "text": "server-error", "fontSize": 16, "strokeColor": "#2B2A33"},
+
+    {"id": "desc-empty", "type": "text", "x": 60, "y": 430, "width": 280, "height": 56, "text": "Nothing created yet. Open tray with a soft accent plus. Accent role only — no status role, no error tone.", "fontSize": 12, "strokeColor": "#8A8794"},
+    {"id": "desc-nores", "type": "text", "x": 400, "y": 430, "width": 280, "height": 56, "text": "Data exists, the query matched nothing. Magnifier over empty grid rows; handle points inline-end and mirrors in RTL.", "fontSize": 12, "strokeColor": "#8A8794"},
+    {"id": "desc-nf", "type": "text", "x": 740, "y": 430, "width": 280, "height": 56, "text": "Missing page or record. Torn card corner, no number drawn. Muted + ink + accent-soft; no danger role.", "fontSize": 12, "strokeColor": "#8A8794"},
+    {"id": "desc-err", "type": "text", "x": 1080, "y": 430, "width": 280, "height": 56, "text": "Unexpected failure. WarCard, disconnected plug and an exclamation shape so meaning survives without colour.", "fontSize": 12, "strokeColor": "#8A8794"},
+
+    {"id": "footer", "type": "text", "x": 60, "y": 502, "width": 1300, "height": 32, "text": "Shared rules: 2 px ink outlines, one accent hue, generous padding inside a 280 × 290 frame. Danger container appears only in server-error, as a soft fill behind ink line work.", "fontSize": 12, "strokeColor": "#8A8794"}
+  ]
+}

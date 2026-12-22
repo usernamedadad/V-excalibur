@@ -105,7 +105,7 @@ export async function editScene(base:Document,batch:Batch,render:LiveRenderer){
     }
   }
   if(shapes.length){
-    const additions=prepareArtwork('',shapes);
+    const additions=prepareArtwork('',shapes,{repairDuplicateIds:false,validateComplete:false});
     const out=await render([],[],additions.shapes).catch(liveErrorMessage);
     if(!out.length)reject('No new shapes were rendered.');
     for(const e of out){
