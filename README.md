@@ -81,8 +81,6 @@ https://github.com/user-attachments/assets/1f83f80d-6309-44c7-b5d4-6b25672f5bc5
 
 在编程工具里打开一张共享的 Excalidraw 画布。你可以直接修改图形，让 Agent 读取改动，在原图上接着画。关闭本地会话前可以下载可编辑原稿。
 
-https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
-
 ### 让 Agent 帮你安装
 
 本机需要 Node.js 22 或 24 和 npm。把下面这段话发给能修改项目配置的 Agent。绘图服务在本机运行，无需另配模型密钥。
@@ -95,6 +93,8 @@ https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 ```
 
 [查看各客户端配置与手动安装步骤](https://v-excalibur.top/mcp#install)
+
+https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 
 ## 快速开始
 

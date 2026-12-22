@@ -81,8 +81,6 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 
 Use your coding agent to draw on a shared Excalidraw canvas. You can edit shapes by hand and ask the agent to continue from your changes. Download the editable drawing before closing your local session.
 
-https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
-
 ### Connect your agent
 
 With Node.js 22 or 24 and npm installed, send this to an agent that can edit project settings. The local drawing server needs no additional model key.
@@ -95,6 +93,8 @@ Verify the drawing tools are available and open a live canvas. Tell me if I need
 ```
 
 [Client setup and manual installation](https://v-excalibur.top/mcp#install)
+
+https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 
 ## Quick start
 
