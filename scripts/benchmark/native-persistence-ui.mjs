@@ -16,8 +16,8 @@ try{
         window.qaFailCommit=false;window.qaFailed=true;throw new DOMException('QA simulated quota','QuotaExceededError');
       }
       if(this.name==='projects'&&window.qaDelayCommit&&value?.messages?.some(m=>m.nativeEdit&&m.role==='assistant'&&m.content.includes('Deleted'))){
-        window.qaDelayCommit=false;window.qaDelayed=true;const store=this,until=Date.now()+1100;
-        function keepAlive(){if(Date.now()>=until)return;const r=store.get(value.id);r.onsuccess=keepAlive;}
+        window.qaDelayCommit=false;window.qaDelayed=true;const until=Date.now()+1100;
+        const keepAlive=()=>{if(Date.now()>=until)return;const r=this.get(value.id);r.onsuccess=keepAlive;};
         const request=put.call(this,value,...rest);keepAlive();return request;
       }
       return put.call(this,value,...rest);
