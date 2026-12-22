@@ -105,7 +105,7 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});await ready();await checkLive(a.ids);
  assert.deepEqual((await stored()).messages,a.messages,'success reload must not turn a committed request into an interruption');
  assert.equal(await input.inputValue(),'');assert.equal(received.length,countAtA);
- 
+
  // Abrupt page reload is different from Stop: no partial save or auto retry.
  const reloadPrompt='Draw another new diagram that will be interrupted by a refresh.';
  one=await dispatch(reloadPrompt);await partial(one,'reload-ghost');const requestsAtReload=received.length;
@@ -117,7 +117,7 @@ try{
  assert.equal(await input.inputValue(),reloadPrompt);
  await wait(async()=>{const current=(await stored()).messages;const i=current.findLastIndex(m=>m[0]==='user'&&m[1]===reloadPrompt);
   return i>=0&&current[i+1]?.[0]==='assistant'&&current[i+1]?.[1].includes('previous request was interrupted');},'interrupted request and explanatory reply persisted');
- 
+
  console.log('abrupt refresh:',JSON.stringify({retryable,hadUserMessage:interrupted.messages.some(m=>m[1]===reloadPrompt),composer:await input.inputValue()}));
  await finish(one,'Late refresh response',[{type:'upsert',elements:[rect('late-refresh')]}]);end(one);await checkLive(a.ids);
  // Existing diagram: failure after half a real stream must repaint original A.
@@ -156,5 +156,3 @@ try{
  }
  console.log(JSON.stringify({checks:'passed',requests:received.length,drafts:(await stored()).drafts.length}));
 }finally{await browser.close();for(const r of received)if(!r.res.destroyed)r.res.destroy();server.closeAllConnections();await new Promise(r=>server.close(r));}
-
-
