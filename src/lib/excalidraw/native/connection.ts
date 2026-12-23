@@ -187,14 +187,17 @@ function resolveFixedConnection(id: string, connection: FixedConnection, measure
 }
 
 /** Resolve default ports from measured geometry. An impossible model-selected
- * side is a recoverable preference; explicit outer channels remain deliberate. */
+ * side is a recoverable preference; explicit outer channels remain deliberate.
+ * If a declared port cannot reach its channel, try other ports while retaining
+ * the same endpoint identities and every channel constraint. Never discard a
+ * channel simply to make an edge render. */
 export function resolveConnection(id:string,connection:Connection,measured:SceneElement[]){
   const sides:Side[]=['right','left','bottom','top'];
   const fixed=(side:Connection['start']['side']):side is Side=>!!side&&side!=='auto';
   const preferred={starts:fixed(connection.start.side)?[connection.start.side]:sides,
     ends:fixed(connection.end.side)?[connection.end.side]:sides};
   const constrained=fixed(connection.start.side)||fixed(connection.end.side);
-  const passes=constrained&&!connection.channels?.length?[preferred,{starts:sides,ends:sides}]:[preferred];
+  const passes=constrained?[preferred,{starts:sides,ends:sides}]:[preferred];
   let lastError:unknown;
   for(const {starts,ends} of passes){
     let best:ReturnType<typeof resolveFixedConnection>|undefined,bestCost=Infinity;

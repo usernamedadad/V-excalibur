@@ -188,3 +188,48 @@ it.each([false,true])('joins staggered facing rectangles without an unnecessary 
   expect([result.x,result.y]).toEqual(transpose?[85,100]:[100,85]);
   expect(result.points).toEqual(transpose?[[0,0],[0,100]]:[[0,0],[100,0]]);
 });
+
+it.each([false,true].flatMap(transpose=>[false,true].map(reverse=>({transpose,reverse}))))
+('recovers a blocked declared face without dropping its outer channel, transpose=$transpose reverse=$reverse',({transpose,reverse})=>{
+  const nodes=[
+    {id:'a',type:'rectangle',x:0,y:0,width:100,height:100},
+    {id:'b',type:'rectangle',x:108,y:0,width:100,height:100},
+  ].map(n=>transpose?{...n,x:n.y,y:n.x,width:n.height,height:n.width}:n);
+  const before=structuredClone(nodes);
+  const ports={start:{id:'a',side:transpose?'bottom':'right'},end:{id:'b',side:transpose?'top':'left'}} as const;
+  const connection:Connection={...(reverse?{start:ports.end,end:ports.start}:ports),
+    channels:[{axis:transpose?'x':'y',side:'min',of:['a','b'],gap:40}]};
+  const edge=resolveConnection('narrow-gap-return',connection,nodes);
+  const path=edge.points.map(([x,y])=>[x+edge.x,y+edge.y] as [number,number]);
+  expect(edge.start.id).toBe(connection.start.id);expect(edge.end.id).toBe(connection.end.id);
+  expect(path.some(point=>point[transpose?0:1]===-40)).toBe(true);
+  expect(path.length).toBeLessThanOrEqual(6);
+  for(const node of nodes)expect(path.slice(1).some((p,i)=>crossesBox(path[i],p,
+    {x:node.x,y:node.y,right:node.x+node.width,bottom:node.y+node.height}))).toBe(false);
+  expect(nodes).toEqual(before);
+});
+
+it('does not invent a route when a declared channel has no known scope',()=>{
+  const nodes=[
+    {id:'a',type:'rectangle',x:0,y:0,width:100,height:100},
+    {id:'b',type:'rectangle',x:108,y:0,width:100,height:100},
+  ];
+  expect(()=>resolveConnection('unknown-scope',{start:{id:'a',side:'right'},end:{id:'b',side:'left'},
+    channels:[{axis:'y',side:'min',of:['not-present'],gap:40}]},nodes)).toThrow();
+});
+
+it('keeps ordered multi-channel detours after recovering blocked ports',()=>{
+  const nodes=[
+    {id:'a',type:'rectangle',x:0,y:0,width:100,height:100},
+    {id:'b',type:'rectangle',x:108,y:0,width:100,height:100},
+    {id:'zone',type:'rectangle',x:-20,y:-20,width:260,height:180},
+  ];
+  const edge=resolveConnection('outer-detour',{start:{id:'a',side:'right'},end:{id:'b',side:'left'},
+    channels:[{axis:'y',side:'min',of:['zone'],gap:32},{axis:'x',side:'max',of:['zone'],gap:40}]},nodes);
+  const path=edge.points.map(([x,y])=>[x+edge.x,y+edge.y] as [number,number]);
+  const first=path.findIndex(p=>p[1]===-52);
+  const second=path.findIndex(p=>p[0]===280);
+  expect(first).toBeGreaterThan(0);expect(second).toBeGreaterThanOrEqual(first);
+  for(const node of nodes.slice(0,2))expect(path.slice(1).some((p,i)=>crossesBox(path[i],p,
+    {x:node.x,y:node.y,right:node.x+node.width,bottom:node.y+node.height}))).toBe(false);
+});
