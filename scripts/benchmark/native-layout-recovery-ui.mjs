@@ -9,9 +9,11 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const origin=new URL(process.argv[2]||'http://127.0.0.1:4397');
 assert.ok(['localhost','127.0.0.1'].includes(origin.hostname),'local preview only');
 const readScene=path=>{const file=JSON.parse(readFileSync(path,'utf8'));return typeof file.content==='string'?JSON.parse(file.content):file;};
+const clientOnly=process.argv.includes('--client-only');
+const clientRecords=clientOnly?JSON.parse(readFileSync(process.argv[process.argv.indexOf('--client-only')+1],'utf8')):null;
 const baseline=process.argv.includes('--expect-failure'); const correction=baseline?readScene(process.argv[4]):null;
 const cases=[{prompt:'Add a deployment diagram for AWS\nUse matching icons from the asset library for AWS services where appropriate.',scene:readScene(process.argv[3]),name:'AWS replay'}];
-if(process.argv[4]&&!baseline)cases.push({prompt:'Draw a new deployment diagram with the original relationships preserved.',scene:readScene(process.argv[4]),name:'recoverable geometry'});
+if(process.argv[4]&&!baseline&&!clientOnly)cases.push({prompt:'Draw a new deployment diagram with the original relationships preserved.',scene:readScene(process.argv[4]),name:'recoverable geometry'});
 let active,requests=0;
 const evidence=[];
 const mock=createServer(async(req,res)=>{
@@ -36,15 +38,25 @@ const mock=createServer(async(req,res)=>{
   }catch(e){console.error(e);res.writeHead(500);res.end();}
 });
 await new Promise(r=>mock.listen(0,'127.0.0.1',r));
-const baseUrl='http://127.0.0.1:'+mock.address().port+'/v1';
+const baseUrl=clientOnly?'https://never-called.invalid/v1':'http://127.0.0.1:'+mock.address().port+'/v1';
+console.log(clientOnly?'COMPILED CLIENT replay only: SSE intercepted, production server intentionally not called':'FULL STACK replay: real Next development API, local OpenAI-wire fixture');
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||(process.platform==='win32'?'msedge':undefined),headless:true});
 try{
  const context=await browser.newContext({locale:'en',viewport:{width:1480,height:920},serviceWorkers:'block'});
  await context.addInitScript(baseUrl=>{localStorage.setItem('autoflow.locale','en');localStorage.setItem('v-excalibur:quick-guide-seen','1');localStorage.setItem('autoflow:model',JSON.stringify({baseUrl,modelId:'fixture',apiKey:'offline-fixture'}));localStorage.setItem('autoflow:modelSelection','{"source":"custom"}');},baseUrl);
- await context.route('**/*',route=>{
+ await context.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());if(u.origin!==origin.origin&&u.protocol!=='blob:'&&u.protocol!=='data:')return route.abort();
   if(req.method()==='POST'&&u.pathname!=='/api/excalidraw/stream')return route.abort();
-  if(req.method()==='POST'){const header=decodeURIComponent(req.headers()['x-autoflow-model']||'');assert.ok(header.includes(baseUrl),'never submit to a real model');}
+  if(req.method()==='POST'){const header=decodeURIComponent(req.headers()['x-autoflow-model']||'');assert.ok(header.includes(baseUrl),'never submit to a real model');
+   if(clientOnly){
+    requests++;evidence.push({case:active.name,replay:'compiled-client-sse',failure:!!active.fail});
+    const payload=req.postDataJSON();
+    const events=[{type:'started',runId:payload.runId},{type:'first-token',at:Date.now()}];
+    if(active.fail)events.push({type:'error',message:'HTTP 503: Offline provider unavailable'});
+    else events.push(...clientRecords.map(record=>({type:'record',record})),{type:'complete',title:active.scene.title});
+    return route.fulfill({status:200,contentType:'text/event-stream',body:events.map(row=>'data: '+JSON.stringify(row)+'\n\n').join('')});
+   }
+  }
   return route.continue();
  });
  const page=await context.newPage();
