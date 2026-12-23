@@ -1,13 +1,14 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { appendSelectedInstruction, builtinInstructions, composeDrawingPrompt, parseSavedInstructions, SAVED_INSTRUCTIONS_KEY } from './savedInstructions';
-import { carryInstruction, finishInstruction, instructionFor, useInstructionStore } from './stores/instructionStore';
+import { carryInstruction, finishInstruction, instructionFor, useInstructionStore, chooseHomeTemplateInstruction,
+  restoreHomeTemplateInstruction, localizeHomeTemplateInstruction } from './stores/instructionStore';
 
 const custom = { id: 'user:sample', name: 'My layout', description: '', text: 'Preserve names and use pale sections.' };
 beforeEach(() => {
   const values = new Map<string, string>();
   vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) || null,
     setItem: (key: string, value: string) => { values.set(key, value); } });
-  useInstructionStore.setState({ saved: [], loaded: false, selections: {} });
+  useInstructionStore.setState({ saved: [], loaded: false, selections: {}, homeTemplate: undefined });
 });
 it('does not select the built-in on load or make Excalidraw rules apply to Mermaid', () => {
   useInstructionStore.getState().load();
@@ -98,4 +99,100 @@ it('offers the grouped data flow style as an opt-in native instruction, not anot
     finishInstruction('home', item);
     expect(instructionFor('home', 'excalidraw')).toBeUndefined();
   }
+});
+
+const ocr = 'builtin:grouped-data-flow';
+const selectOCR = (en = false) => chooseHomeTemplateInstruction('receipt-ocr', ocr, en);
+const restoreAfterRefresh = (en = false) => {
+  const { homeTemplate, selections } = useInstructionStore.getState();
+  const snapshot = homeTemplate && structuredClone({ ...homeTemplate, selected: selections.home });
+  useInstructionStore.setState({ selections: {}, homeTemplate: undefined });
+  restoreHomeTemplateInstruction(snapshot, en);
+};
+it('selects the existing built-in only for a template requesting that instruction and restores the prior manual choice on leaving', () => {
+  useInstructionStore.getState().choose('home', custom);
+  useInstructionStore.getState().choose('other-canvas', custom);
+  chooseHomeTemplateInstruction('other-template', undefined, false);
+  expect(instructionFor('home','excalidraw')).toEqual(custom);
+  selectOCR();
+  expect(instructionFor('home','excalidraw')).toEqual(builtinInstructions()[1]);
+  expect(instructionFor('other-canvas','excalidraw')).toEqual(custom);
+  chooseHomeTemplateInstruction('other-template', undefined, false);
+  expect(instructionFor('home','excalidraw')).toEqual(custom);
+  expect(useInstructionStore.getState().homeTemplate).toBeUndefined();
+});
+it('restores a localized automatic choice with its previous selection on refresh', () => {
+  useInstructionStore.getState().choose('home', custom);
+  selectOCR();
+  restoreAfterRefresh(true);
+  expect(instructionFor('home','excalidraw')).toEqual(builtinInstructions(true)[1]);
+  localizeHomeTemplateInstruction(false);
+  expect(instructionFor('home','excalidraw')).toEqual(builtinInstructions()[1]);
+  chooseHomeTemplateInstruction('other-template', undefined, false);
+  expect(instructionFor('home','excalidraw')).toEqual(custom);
+});
+it('explicit cancellation remains cancelled after reload, language switch, and another template', () => {
+  useInstructionStore.getState().choose('home', custom);
+  selectOCR();
+  useInstructionStore.getState().choose('home');
+  restoreAfterRefresh(true);
+  localizeHomeTemplateInstruction(false);
+  chooseHomeTemplateInstruction('another-template', undefined, false);
+  expect(instructionFor('home','excalidraw')).toBeUndefined();
+});
+it('an explicit edit of the preset is not relocalized or dropped when switching templates', () => {
+  selectOCR();
+  const edited={...builtinInstructions()[1], text:'Use this edited layout once.'};
+  useInstructionStore.getState().choose('home', edited);
+  restoreAfterRefresh(true);
+  localizeHomeTemplateInstruction(true);
+  chooseHomeTemplateInstruction('other-template', undefined, false);
+  expect(instructionFor('home','excalidraw')).toEqual(edited);
+});
+it('consumes the automatic selection after a real request without making it the next draft default', () => {
+  selectOCR(true);
+  const selected=instructionFor('home','excalidraw');
+  carryInstruction('new-canvas',selected);
+  finishInstruction('home',selected);
+  expect(instructionFor('home','excalidraw')).toBeUndefined();
+  expect(useInstructionStore.getState().homeTemplate).toBeUndefined();
+  expect(instructionFor('new-canvas','excalidraw')).toEqual(selected);
+});
+it('updates the previous saved manual choice even while the temporary template is active', async () => {
+  await useInstructionStore.getState().save(custom);
+  useInstructionStore.getState().choose('home',custom);
+  selectOCR(true);
+  const revised={...custom,text:'Updated while the template was selected.'};
+  await useInstructionStore.getState().save(revised);
+  expect(instructionFor('home','excalidraw')?.id).toBe(ocr);
+  chooseHomeTemplateInstruction('other-template', undefined, true);
+  expect(instructionFor('home','excalidraw')).toEqual(revised);
+  selectOCR(true);
+  await useInstructionStore.getState().remove(custom.id);
+  chooseHomeTemplateInstruction('other-template', undefined, true);
+  expect(instructionFor('home','excalidraw')).toBeUndefined();
+});
+it('does not revive a deleted saved instruction from a stale template draft snapshot', async () => {
+  await useInstructionStore.getState().save(custom);
+  useInstructionStore.getState().choose('home',custom);
+  selectOCR();
+  const { homeTemplate, selections } = useInstructionStore.getState();
+  const snapshot=structuredClone({ ...homeTemplate!, selected: selections.home });
+  localStorage.setItem(SAVED_INSTRUCTIONS_KEY,'[]');
+  useInstructionStore.getState().refresh(); // another tab deleted the instruction
+  expect(instructionFor('home','excalidraw')?.id).toBe(ocr);
+  chooseHomeTemplateInstruction('other-template',undefined,false);
+  expect(instructionFor('home','excalidraw')).toBeUndefined();
+  useInstructionStore.setState({ selections:{},homeTemplate:undefined,loaded:false,saved:[] });
+  restoreHomeTemplateInstruction(snapshot,true); // refresh with old draft snapshot
+  chooseHomeTemplateInstruction('other-template',undefined,true);
+  expect(instructionFor('home','excalidraw')).toBeUndefined();
+});
+it('reads the latest saved instruction when leaving an inactive template even if its storage listener was unmounted',async()=>{
+  await useInstructionStore.getState().save(custom);
+  useInstructionStore.getState().choose('home',custom);
+  selectOCR();
+  localStorage.setItem(SAVED_INSTRUCTIONS_KEY,'[]');
+  chooseHomeTemplateInstruction('other-template',undefined,false);
+  expect(instructionFor('home','excalidraw')).toBeUndefined();
 });

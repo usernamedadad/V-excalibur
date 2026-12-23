@@ -83,11 +83,15 @@ it('gives a native Web OCR request only supported role hints, without another mo
 });
 
 const receiptPrompt=drawingTemplates.find(template=>template.id==='receipt-ocr')!.prompt[0];
+// Keep the detailed pre-gallery-revision request as a regression for explicitly
+// named auth and realtime services; the current template no longer names them.
+const detailedReceipt="画一张收据识别平台的技术架构总览图：前端是用 Next.js App Router 做的可安装网页应用（PWA）；后端用 Supabase 做登录认证、数据库（带行级权限控制）、文件存储、实时更新和边缘函数。收据文字识别优先用 Gemini，失败时用 OpenAI 兜底。AWS 上的收据处理流程异步运行，用 S3 存文件、SQS 排队、Lambda 执行任务，并用 CDK 部署这些资源。";
 const receiptRoleCandidates=['lib-system-symbols-50','lib-system-symbols-66'];
 it.each([
-  ['real template',receiptPrompt,[],receiptRoleCandidates],
-  ['other vendor',receiptPrompt.replace('Supabase','Azure'),[],receiptRoleCandidates],
-  ['disabled symbols',receiptPrompt,receiptRoleCandidates,[]],
+  ['original detailed request',detailedReceipt,[],receiptRoleCandidates],
+  ['other vendor',detailedReceipt.replace('Supabase','Azure'),[],receiptRoleCandidates],
+  ['disabled symbols',detailedReceipt,receiptRoleCandidates,[]],
+  ['current gallery prompt',receiptPrompt,[],[]],
 ] as const)('uses scoped Chinese role aliases on the first real Web request: %s',async(_case,prompt,disabled,expected)=>{
   const availableLibraryItems=libraryDesignCatalog().filter(item=>!(disabled as readonly string[]).includes(item.libraryItemId));
   const response=await POST(new Request('http://localhost/api/excalidraw/stream',{method:'POST',
@@ -101,6 +105,7 @@ it.each([
   const ids=sent.availableLibraryItems.rows.map((row:unknown[])=>row[0]);
   expect(ids).toEqual(events.find(event=>event.type==='context').context.initialLibraryIds);
   expect(ids.filter((id:string)=>receiptRoleCandidates.includes(id))).toEqual(expected);
+  if (_case === 'current gallery prompt') expect(ids).toContain('lib-aws-architecture-74'); // AWS S3 is explicit.
   expect(ids).not.toContain('lib-astronomy-5');
   const records=events.filter(event=>event.type==='record').map(event=>event.record);
   expect(records.flatMap(record=>record.elements||[]).map(element=>element.type)).toEqual(['ellipse']);

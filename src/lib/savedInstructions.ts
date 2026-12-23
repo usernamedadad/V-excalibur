@@ -14,6 +14,17 @@ export interface SavedInstruction {
   mode?: EditorMode;
 }
 
+/** The one-shot selection and its provenance belong to the example's home
+ * draft, not the saved instruction library or another canvas. */
+export interface HomeTemplateInstructionDraft {
+  templateId: string;
+  instructionId: string;
+  automatic: boolean;
+  previous?: SavedInstruction;
+  previousSaved?: boolean;
+  selected?: SavedInstruction;
+}
+
 function layeredArchitectureInstruction(en: boolean): SavedInstruction {
   return {
     id: 'builtin:layered-architecture', mode: 'excalidraw',

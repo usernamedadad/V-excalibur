@@ -2,6 +2,7 @@ import Dexie, { type Table } from "dexie";
 import type { EditorMode, FlowDirection } from "./shared/types";
 import type { DiagramDetailLevel } from "./diagram/ir/types";
 import type { PendingAttachment } from "./attachments/task";
+import type { HomeTemplateInstructionDraft } from "./savedInstructions";
 
 export type HomeAttachment = PendingAttachment & { exampleSample?: true };
 export interface HomeDraft {
@@ -11,6 +12,7 @@ export interface HomeDraft {
   direction: FlowDirection;
   detailLevel?: DiagramDetailLevel;
   attachments: HomeAttachment[];
+  templateInstruction?: HomeTemplateInstructionDraft;
   imageLaunchState?: 'queued' | 'started';
 }
 const database = new Dexie("AutoFlowHomeDrafts") as Dexie & { drafts: Table<HomeDraft, string> };

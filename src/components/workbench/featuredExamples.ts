@@ -4,7 +4,7 @@ import { createDocumentLayoutSample } from './documentLayoutSample';
 import { drawingTemplates, type DrawingTemplate } from './templates';
 
 type Sample = 'document' | 'image';
-export type ComposerExample = Pick<DrawingTemplate, 'id' | 'title' | 'prompt' | 'preview' | 'nativeFile' | 'mode' | 'animation'>
+export type ComposerExample = Pick<DrawingTemplate, 'id' | 'title' | 'prompt' | 'preview' | 'nativeFile' | 'mode' | 'animation' | 'instructionId'>
   & { sample?: Sample };
 
 const imagePreview = '/templates/cases/image-to-diagram.png';

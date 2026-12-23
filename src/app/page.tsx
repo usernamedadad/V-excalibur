@@ -20,7 +20,8 @@ import { useLanguage, type Locale } from "@/components/LanguageProvider";
 import { createProject, type EditorMode } from "@/lib/projectApi";
 import { attachmentTaskTimeoutMs } from '@/lib/attachments/taskTimeout';
 import type { ImageProgress } from '@/lib/shared/imageWorkflow';
-import { instructionFor, finishInstruction, carryInstruction } from '@/lib/stores/instructionStore';
+import { instructionFor, finishInstruction, carryInstruction, useInstructionStore, chooseHomeTemplateInstruction,
+  restoreHomeTemplateInstruction, localizeHomeTemplateInstruction } from '@/lib/stores/instructionStore';
 import './workbench-create.css';
 
 
@@ -51,6 +52,8 @@ export default function HomePage() {
   const [draftReady, setDraftReady] = useState(false);
   const [startError, setStartError] = useState("");
   const en = locale === 'en';
+  const homeTemplateInstruction=useInstructionStore(state=>state.homeTemplate);
+  const selectedInstruction=useInstructionStore(state=>state.selections.home);
   const { opening, open } = useTemplateProject(en);
   const ready = draftReady && !loadingExample && !opening;
   const draftId = useRef("");
@@ -69,6 +72,7 @@ export default function HomePage() {
       if (draft) {
         setPrompt(draft.prompt); setMode(["mermaid","excalidraw"].includes(draft.mode) ? draft.mode : "excalidraw"); setAttachments(draft.attachments);
       }
+      restoreHomeTemplateInstruction(draft?.templateInstruction, en);
       setDraftReady(true);
     }).catch(() => { if (!cancelled) { setStartError(locale === "en" ? "Draft storage unavailable." : "草稿存储不可用。"); setDraftReady(true); } });
     return () => { cancelled = true; };
@@ -78,10 +82,13 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!draftReady) return;
-    const draft = { id: draftId.current, prompt, mode, direction, detailLevel, attachments };
+    const draft = { id: draftId.current, prompt, mode, direction, detailLevel, attachments,
+      templateInstruction: homeTemplateInstruction ? { ...homeTemplateInstruction, selected: selectedInstruction } : undefined };
     draftQueue.current = draftQueue.current.then(async () => { await homeDrafts.put(draft); })
       .catch(() => setStartError(locale === "en" ? "Could not save draft. Please retry." : "草稿保存失败，请重试。"));
-  }, [attachments, detailLevel, direction, draftReady, locale, mode, prompt]);
+  }, [attachments, detailLevel, direction, draftReady, locale, mode, prompt, homeTemplateInstruction, selectedInstruction]);
+
+  useEffect(()=>{ if(draftReady) localizeHomeTemplateInstruction(en); },[draftReady,en]);
 
   const selectMode = (nextMode: EditorMode) => {
     setMode(nextMode);
@@ -104,6 +111,7 @@ export default function HomePage() {
 
       setPrompt(example.prompt[en ? 1 : 0]);
       setMode(example.mode);
+      chooseHomeTemplateInstruction(example.id, example.instructionId, en);
       requestAnimationFrame(() => {
         const input = promptRef.current;
         if (!input) return;
@@ -137,7 +145,9 @@ export default function HomePage() {
     try {
       await draftQueue.current;
       const project = await createProject({ lastMode: mode, direction });
-      const instruction = instructionFor('home', mode);
+      // Opening a blank canvas isn't a request to use the example's style.
+      const instruction = useInstructionStore.getState().homeTemplate?.automatic
+        ? undefined : instructionFor('home', mode);
       carryInstruction(project.id, instruction); finishInstruction('home', instruction);
       router.push(`/canvas/${mode}?mode=new&project=${project.id}`);
     } catch {
@@ -159,7 +169,8 @@ export default function HomePage() {
     try {
       await draftQueue.current;
       run.check();
-      await homeDrafts.put({ id: draftId.current, prompt: nextPrompt, mode, direction, detailLevel, attachments });
+      await homeDrafts.put({ id: draftId.current, prompt: nextPrompt, mode, direction, detailLevel, attachments,
+        templateInstruction: homeTemplateInstruction ? { ...homeTemplateInstruction, selected: selectedInstruction } : undefined });
       run.check();
       let destination = task.kind === 'auto_image'
         ? await queueHomeImageLaunch({id:draftId.current,prompt:nextPrompt,mode,direction,detailLevel,attachments},run.signal,instruction)
@@ -175,6 +186,9 @@ export default function HomePage() {
         target.searchParams.delete("reasoningEffort");
         destination = `${target.pathname}${target.search}${target.hash}`;
       }
+      // Do not let the consumed instruction trigger a final draft save after
+      // the successful handoff has already deleted that draft.
+      setDraftReady(false);
       if (task.kind === 'diagram' || task.kind === 'auto_image') finishInstruction('home', instruction);
       router.push(destination);
     } catch (error) {
