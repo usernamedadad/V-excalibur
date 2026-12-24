@@ -3,10 +3,10 @@ import type { LLMRuntimeConfig } from './requestModelConfig';
 import { nativePromptForMode } from './nativeExcalidrawPrompt';
 import {nativeLibraryContext,nativeSceneLibraryContext} from './nativeLibraryContext';
 import {nativeLibraryDirectory,nativeLibraryIntent,requestNativeLibrary} from './nativeRequestLibrary';
-import {nativeSceneLookupInstructions,streamNativeLibraryScene} from './nativeLibrarySceneStream';
+import {NativeProviderInterruption,nativeSceneLookupInstructions,streamNativeLibraryScene} from './nativeLibrarySceneStream';
 import { nativeResponseFormat } from './nativeResponseFormat';
 import { outputTokenBudget } from './outputTokenBudget';
-import { recordExperienceUsage,assertExperienceOriginalInput,experienceOutputLimit } from './experience/modelPolicy';
+import { isExperienceModelRequest,recordExperienceUsage,assertExperienceOriginalInput,experienceOutputLimit } from './experience/modelPolicy';
 import { observeNativeGeneration, observeNativeUsage, observeNativeTermination } from './nativeGenerationObservation';
 import { nativeGenerationTimeoutMs, type ReasoningEffort } from '@/lib/shared/reasoning';
 import { NativeDesign, type SceneElement } from '@/lib/excalidraw/native/design';
@@ -115,9 +115,9 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
   send({type:'context',context:{pipeline:'native-scene-v2',model:config.modelId,systemPromptChars:systemPrompt.length,
     libraryItems:chosen.map(item=>({id:item.libraryItemId,name:item.name})),
     initialLibraryIds:initiallyOffered}});
-  let reasoningChars = 0;
+  let reasoningChars = 0, transportRetried = false;
   let draft: NativeDraftRepair | undefined;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 2;) {
     const current = new AbortController(), abort = () => current.abort();
     signal.addEventListener('abort', abort, { once: true });
     if (signal.aborted) abort();
@@ -330,7 +330,17 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       return;
     } catch (error) {
       current.abort();
+      // One restart across this hosted request, before visible edits, lookups or
+      // substantial output. BYOK must not incur an extra paid call on our guess.
+      if (error instanceof NativeProviderInterruption && error.early && !attempt && !transportRetried &&
+          isExperienceModelRequest() && !signal.aborted && Date.now()-timing.requestedAt<10_000 &&
+          !design.changes.size && !design.removed.size && messages.length===2) {
+        transportRetried=true;reasoningChars=0;
+        send({type:'generation-reset',reason:'transport',attempt:1});
+        continue;
+      }
       if (attempt || signal.aborted || !(error instanceof SceneFormatError || error instanceof SceneRequirementsError) || content.length > 180_000) throw error;
+      attempt++;
       const format = error instanceof SceneFormatError;
       // Validated subjects survive even when a later streamed element is invalid.
       // Keep the partial draft; the correction must also complete missing content.

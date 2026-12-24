@@ -63,7 +63,7 @@ it('distinguishes server timeout, client cancellation and incomplete output',asy
   }
   const settle=vi.fn().mockResolvedValue(undefined);
   await new Response(meteredStream(new Response('data: {"type":"reasoning-delta","text":"secret"}\n\n').body!,new AbortController().signal,settle)).text();
-  expect(settle).toHaveBeenCalledExactlyOnceWith('failed',{category:'stream_interrupted',stage:'generating'});
+  expect(settle).toHaveBeenCalledExactlyOnceWith('failed',{category:'stream_interrupted',stage:'generating',termination:'response_eof'});
 });
 
 it('does not turn diagnostic storage failure into a generation failure or leak the error',async()=>{
@@ -71,4 +71,21 @@ it('does not turn diagnostic storage failure into a generation failure or leak t
   mocks.set.mockRejectedValueOnce(new Error('provider-secret'));
   await expect(recordGenerationFailure(task,{category:'model_output',stage:'format'},Date.now())).resolves.toBeUndefined();
   expect(warn).toHaveBeenCalledExactlyOnceWith('[generation-diagnostic] write_failed');warn.mockRestore();
+});
+
+it.each([true,false])('keeps a real native reply when the client closes immediately, iff opted in (%s)',async accepted=>{
+  const settle=vi.fn().mockResolvedValue(undefined),c=new AbortController();
+  const source=new ReadableStream<Uint8Array>({start(ctrl){ctrl.enqueue(new TextEncoder().encode('data: {"type":"reply","text":"Actual answer"}\n\n'));}});
+  const reader=meteredStream(source,c.signal,settle,accepted).getReader();
+  await reader.read();await reader.cancel();expect(settle).toHaveBeenCalledExactlyOnceWith(...(accepted?['succeeded']:['cancelled',{category:'cancelled',stage:'generating'}]));
+});
+it('does not count an empty reply as success',async()=>{
+  const settle=vi.fn().mockResolvedValue(undefined);
+  await new Response(meteredStream(new Response('data: {"type":"reply","text":"  "}\n\n').body!,new AbortController().signal,settle,true)).text();
+  expect(settle).toHaveBeenCalledExactlyOnceWith('failed',{category:'stream_interrupted',stage:'generating',termination:'response_eof'});
+});
+it('uses the same SSE terminal framing as the client for multiline data and a final frame at EOF',async()=>{
+  const payload='data: {"type":\r\ndata: "complete"}\r\n',settle=vi.fn().mockResolvedValue(undefined);
+  expect(await new Response(meteredStream(new Response(payload).body!,new AbortController().signal,settle)).text()).toBe(payload);
+  expect(settle).toHaveBeenCalledExactlyOnceWith('succeeded');
 });

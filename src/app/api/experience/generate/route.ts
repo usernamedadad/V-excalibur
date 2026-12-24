@@ -98,7 +98,7 @@ export async function POST(request:Request) {
       await settle(detail ? detail.category==='timeout'?'failed':'cancelled' : 'succeeded',detail);
       return response;
     }
-    const observed=meteredStream(response.body,signal,settle);
+    const observed=meteredStream(response.body,signal,settle,parsed.data.target==='excalidraw' && json?.success===true && json.data.replySupported===true);
     return new Response(observed,{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'}});
   } catch(error) {
     if (dispatched) await settle(request.signal.aborted ? 'cancelled' : 'failed',request.signal.aborted ? interruptionFailure(request.signal,'request') : generationFailure(error)).catch(()=>{});

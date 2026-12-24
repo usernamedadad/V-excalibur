@@ -3,7 +3,7 @@ import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 const origin=new URL(process.argv[2]||'http://127.0.0.1:4386').origin;
 if(!['127.0.0.1','localhost'].includes(new URL(origin).hostname))throw Error('Use a local preview only');
-const browser=await chromium.launch({channel:'msedge',headless:true});
+const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||(process.platform==='win32'?'msedge':undefined),headless:true});
 const ctx=await browser.newContext({locale:'en',viewport:{width:1480,height:920},serviceWorkers:'block'});
 let releaseModel;
 try{

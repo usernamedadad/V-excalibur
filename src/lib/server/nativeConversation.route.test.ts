@@ -133,3 +133,10 @@ it('uses Anthropic native text deltas as a reply without correction',async()=>{
   expect(events.some(e=>e.type==='record'||e.type==='complete')).toBe(false);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+it('does not automatically replay a customer-supplied model after an early disconnect',async()=>{
+ const fetch=vi.fn(async()=>new Response(sse({content:'{"act'})));vi.stubGlobal('fetch',fetch);
+ const events=await collect(request());
+ expect(fetch).toHaveBeenCalledTimes(1);expect(events.at(-1)?.type).toBe('error');
+ expect(events.some(e=>e.type==='generation-reset'||e.type==='complete')).toBe(false);
+});

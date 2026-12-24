@@ -148,10 +148,10 @@ export type NativeEvent =
   | { type: "note-delta"; text: string }
   | { type: "reasoning-delta"; text: string }
   | { type: "source-delta"; text: string }
-  | { type: 'generation-reset'; reason: 'format' | 'requirements' | 'presentation'; attempt: 1;diagnostic?:import('./failure').NativeFailure }
+  | { type: 'generation-reset'; reason: 'format' | 'requirements' | 'presentation' | 'transport'; attempt: 1;diagnostic?:import('./failure').NativeFailure }
   | { type: 'validation-status'; stage: 'content' | 'presentation' | 'expression'; state?: 'ready' | 'fallback' }
   | { type: 'repair-preview'; records: NativeRecord[] }
   | { type: "record"; record: NativeRecord }
   | { type: "reply"; text: string }
   | { type: "complete"; title: string; timing: NativeTiming; warnings?: string[]; diagnostics?:Array<{subject?:string;message:string}>; presentation?: { aggregated: number; omitted: number; simplified?: number } }
-  | { type: "error"; message: string; diagnostic?:import('./failure').NativeFailure };
+  | { type: "error"; message: string; termination?:'provider_eof'|'provider_read'; diagnostic?:import('./failure').NativeFailure };

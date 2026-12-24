@@ -99,7 +99,12 @@ try{
  assert.equal(await input.inputValue(),firstReload);assert.equal(received.length,firstReloadCount);
  await finish(one,'Late first refresh',[{type:'upsert',elements:[rect('late-first-reload')]}]);end(one);await checkLive([]);
  // Rapid send is one flow, successful scene saved atomically. Trailing records cannot alter it.
- one=await dispatch(firstReload,{double:true});const countAtA=received.length;await partial(one,'A');
+ one=await dispatch(firstReload,{double:true});const countAtA=received.length;
+ // A hosted pre-paint reconnect is not a format repair: the next attempt still
+ // streams normally and the user's submit and completed draft stay singular.
+ await send(one,[{type:'note-delta',text:'Partial note that must not survive'},
+   {type:'generation-reset',reason:'transport',attempt:1}]);
+ await checkLive([]);await checkStored([]);await partial(one,'A');
  await finish(one,'Diagram A');await send(one,[{type:'record',record:{type:'upsert',elements:[rect('trailing-A')]}},{type:'complete',title:'Unexpected second completion'}]);end(one);
  const a=await checkStored(['A','A__label']);await ready();await checkLive(a.ids);assert.equal(received.length,countAtA);
  await page.reload({waitUntil:'domcontentloaded'});await ready();await checkLive(a.ids);

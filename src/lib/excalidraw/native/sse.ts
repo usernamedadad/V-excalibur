@@ -1,3 +1,8 @@
+/** Decode one SSE frame identically for the client and the accounting tap. */
+export function sseData(frame:string):string {
+  return frame.split("\n").filter(line => line.startsWith("data:"))
+    .map(line => line.slice(5).trimStart()).join("\n");
+}
 /** Shared framing handles UTF-8 and SSE split at arbitrary network boundaries. */
 export async function* readSse(body: ReadableStream<Uint8Array>, signal?: AbortSignal) {
   const reader = body.getReader();
@@ -16,8 +21,7 @@ export async function* readSse(body: ReadableStream<Uint8Array>, signal?: AbortS
       buffer = frames.pop() || "";
       if (done && buffer.trim()) { frames.push(buffer); buffer = ""; }
       for (const frame of frames) {
-        const data = frame.split("\n").filter(line => line.startsWith("data:"))
-          .map(line => line.slice(5).trimStart()).join("\n");
+        const data = sseData(frame);
         if(data.trim()==='[DONE]'){yield '[DONE]';return;}
         if (data) yield data;
       }

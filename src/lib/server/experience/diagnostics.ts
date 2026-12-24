@@ -7,6 +7,7 @@ export interface GenerationFailure {
   category: typeof categories[number];
   stage: GenerationStage;
   status?: number;
+  termination?: 'provider_eof'|'provider_read'|'response_eof';
 }
 export function generationStage(value: unknown, fallback: GenerationStage): GenerationStage {
   return stages.includes(value as GenerationStage) ? value as GenerationStage : fallback;
@@ -30,7 +31,8 @@ export function generationFailure(value: unknown, stage: GenerationStage = 'requ
   else if (/连接提前结束/.test(message)) category = 'stream_interrupted';
   else if (/fetch failed|connect|ECONN|ENOTFOUND|网络|连接失败/i.test(message)) category = 'connection_error';
   else if (/模型.*失败|模型未能|HTTP \d{3}/.test(message) || code && code >= 500) category = 'provider_error';
-  return { category, stage, ...(code && Number.isInteger(code) && code >= 100 && code <= 599 ? { status: code } : {}) };
+  const t=event.termination;
+  return { category, stage, ...(category==='stream_interrupted' && (t==='provider_eof'||t==='provider_read')?{termination:t}:{}), ...(code && Number.isInteger(code) && code >= 100 && code <= 599 ? { status: code } : {}) };
 }
 
 export function interruptionFailure(signal: AbortSignal, stage: GenerationStage): GenerationFailure {
@@ -46,6 +48,7 @@ export async function recordGenerationFailure(task: { taskId: string; modelId: s
     const record = { taskId: task.taskId, modelId: task.modelId, target: task.target, outcome: task.outcome,
       category: categories.includes(detail.category) ? detail.category : 'internal_error', stage: generationStage(detail.stage, 'request'),
       ...(detail.status && Number.isInteger(detail.status) && detail.status >= 100 && detail.status <= 599 ? { status: detail.status } : {}),
+      ...(detail.category==='stream_interrupted'&&['provider_eof','provider_read','response_eof'].includes(detail.termination||'')?{termination:detail.termination}:{}),
       elapsedMs: Math.max(0, Math.min(3_600_000, Math.round(now - startedAt))), at: new Date(now).toISOString() };
     await getRedisClient().set(`autoflow:experience:diagnostic:v1:${task.taskId}`, JSON.stringify(record), { ex: 14 * 86400, nx: true });
   } catch {

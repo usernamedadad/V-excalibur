@@ -343,12 +343,14 @@ export function useNativeExcalidrawGeneration(options: Options) {
           previewQueue.invalidate();
           previousAttempts.push({ reason: event.reason, records: [...records],sourceTail:sourceText,diagnostic:event.diagnostic });
           sourceText='';
-          correcting = true;
+          correcting = event.reason !== 'transport';
+          if(!correcting){partialNote='';setReasoning({text:'',streaming:false});}
           design = new NativeDesign(base, [...selectedIds], libraryItems.map(item => item.libraryItemId));
           converter = createConverter(design);
           records.length = 0; correctedNote = '';
           action = mode === 'edit' ? 'edit' : 'create';
-          status(event.reason === 'presentation' ? '正在调整跨区连线'
+          status(event.reason === 'transport' ? (current.en?'Connection interrupted; retrying once':'连接中断，正在重试一次')
+            : event.reason === 'presentation' ? '正在调整跨区连线'
             : event.reason === 'format' ? '正在修正格式与引用' : '正在补全图表要求');
         } else if (event.type === 'repair-preview') {
           if (currentProgress !== '正在整理修正内容') status('正在整理修正内容');

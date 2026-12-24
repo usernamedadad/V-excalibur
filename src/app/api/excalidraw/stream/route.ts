@@ -1,4 +1,5 @@
 import {MAX_DESIGN_LIBRARY_ITEMS} from '@/lib/excalidraw/library/limits';
+import { NativeProviderInterruption } from '@/lib/server/nativeLibrarySceneStream';
 import { streamNativeScene } from '@/lib/server/nativeSceneGeneration';
 import { libraryDesignCatalog,libraryCatalog } from "@/lib/excalidraw/library/catalog";
 import { designLibraryItemSchema } from "@/lib/excalidraw/library/metadata";
@@ -87,7 +88,8 @@ export async function POST(request: Request) {
             : message.replaceAll(config.apiKey, "[redacted]");
           const detail=nativeFailure(error);
           const diagnostic=detail?JSON.parse(JSON.stringify(detail).replaceAll(config.apiKey,'[redacted]')):undefined;
-          send({ type: "error", message: nativeFailureMessage(diagnostic) || safeMessage,...(diagnostic?{diagnostic}:{}) });
+          send({ type: "error", message: nativeFailureMessage(diagnostic) || safeMessage,
+            ...(error instanceof NativeProviderInterruption?{termination:error.termination}:{}),...(diagnostic?{diagnostic}:{}) });
           cancel.abort(); // A rejected scene must not leave provider generation running.
         } finally {
           clearInterval(pulse);

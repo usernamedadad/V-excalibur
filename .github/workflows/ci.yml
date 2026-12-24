@@ -29,4 +29,18 @@ jobs:
       - run: npm run mcp:verify
         env:
           CHROME_CHANNEL: chrome
+      # Exercise the interactive editor with isolated, offline fault fixtures.
+      # Frozen render benchmarks alone cannot verify storage or cancellation.
+      - name: Browser recovery and persistence gate
+        timeout-minutes: 8
+        env:
+          CHROME_CHANNEL: chrome
+          NEXT_TELEMETRY_DISABLED: 1
+        run: |
+          node node_modules/next/dist/bin/next dev -H 127.0.0.1 -p 4386 > "$RUNNER_TEMP/vex-recovery.log" 2>&1 &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          curl -fsS --retry 25 --retry-all-errors --retry-delay 1 --max-time 90 http://127.0.0.1:4386/canvas/excalidraw -o /dev/null || { tail -80 "$RUNNER_TEMP/vex-recovery.log"; exit 1; }
+          node scripts/benchmark/native-lifecycle-ui.mjs http://127.0.0.1:4386
+          node scripts/benchmark/native-persistence-ui.mjs http://127.0.0.1:4386
       - run: npm run build
