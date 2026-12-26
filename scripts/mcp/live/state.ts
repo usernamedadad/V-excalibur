@@ -8,7 +8,7 @@ const revisionLimit = 8;
 const sessionLimit = 4;
 const leaseMillis = 12_000;
 const viewerLeaseMillis = 8_000;
-const waitMillis = 20_000;
+const previewGraceMillis = 3_000;
 const operationMillis = 15 * 60_000;
 const id = z.string().min(1).max(200);
 const num = z.number().finite().min(-1_000_000).max(1_000_000);
@@ -57,8 +57,8 @@ function validated(scene:unknown): Document {
 
 export type Snapshot = {revision:string; at:number; by:'start'|'agent'|'browser'; scene:Document};
 type Observation = {id:string;sequence:number};
-type ViewerLease = {until:number;revision:string;observed?:Observation};
-type ActiveDrawing = {id:string;key:string;baseRevision:string;sequence:number;scene:Document;started:number};
+type ViewerLease = {until:number;revision:string};
+type ActiveDrawing = {id:string;key:string;baseRevision:string;sequence:number;scene:Document;background?:boolean;observed?:number;started:number};
 type OperationSummary = {id:string;status:'completed'|'cancelled';revision:string};
 export class LiveError extends Error {
   constructor(public code:string,message:string,public status:number,public revision?:string) { super(message); }
@@ -113,15 +113,12 @@ export class Timeline {
       this.viewers.delete(client);
       return;
     }
-    const previous=this.viewers.get(client)?.observed;
-    if(observed&&(!this.active||observed.id!==this.active.id||observed.sequence>this.active.sequence)) observed=undefined;
-    if(previous&&this.active&&previous.id===this.active.id&&
-        (!observed||observed.sequence<previous.sequence)) observed=previous;
-    if(this.viewers.has(client)||this.viewers.size<8) this.viewers.set(client,{revision,until:this.clock()+viewerLeaseMillis,observed});
-  }
-  assertViewerReady() {
-    if(!this.viewerReady)
-      throw new LiveError('canvas-not-ready','Open the live canvas link and keep the editor visible. Start drawing only after the editor is ready.',409,this.latest.revision);
+    if(!this.viewers.has(client)&&this.viewers.size>=8)return;
+    this.viewers.set(client,{revision,until:this.clock()+viewerLeaseMillis});
+    // An acknowledged batch stays acknowledged even if its tab closes
+    // while the renderer is preparing the next batch.
+    if(observed&&this.active&&observed.id===this.active.id&&observed.sequence===this.active.sequence)
+      this.active.observed=observed.sequence;
   }
   private requireDrawing(id:string) {
     this.pruneViewers();
@@ -138,38 +135,31 @@ export class Timeline {
       throw new LiveError('operation-completed','That operation was already committed; its revision is no longer retained.',409,this.latest.revision);
     }
     this.assertAgentBase(baseRevision);
-    this.assertViewerReady();
     if(this.active)throw new LiveError('drawing-in-progress','A drawing is already in progress for this canvas. Do not repeat it.',409,this.latest.revision);
     const id=randomUUID();
     this.active={id,key:operationKey,baseRevision,sequence:0,scene:this.latest.scene,started:this.clock()};
     return {id};
   }
-  private hasObservation(id:string,sequence:number) {
-    this.pruneViewers();
-    return [...this.viewers.values()].some(viewer=>viewer.observed?.id===id&&viewer.observed.sequence>=sequence);
-  }
-  private async waitForDrawing(id:string,condition:()=>boolean,signal?:AbortSignal) {
-    const deadline=Date.now()+waitMillis;
+  // Viewer acknowledgements pace animation only. Never relax the revision,
+  // cancellation or pending browser edit guards for a background commit.
+  async waitForObservation(id:string,sequence:number,signal?:AbortSignal) {
+    const deadline=Date.now()+previewGraceMillis;
     while(true) {
       if(signal?.aborted){this.cancelDrawing(id);throw new LiveError('drawing-cancelled','Drawing was cancelled.',409,this.latest.revision);}
-      this.requireDrawing(id);
-      if(this.viewerReady&&!this.editing&&condition())return;
-      if(Date.now()>=deadline){
-        this.cancelDrawing(id);
-        throw new LiveError('viewer-timeout','The canvas stopped responding or has unsaved browser edits. Open it and retry without changing the saved canvas.',409,this.latest.revision);
+      const active=this.requireDrawing(id);
+      this.assertAgentBase(active.baseRevision);
+      if(active.background||active.observed===sequence)return;
+      if(!this.viewerReady||Date.now()>=deadline){
+        active.background=true;
+        return;
       }
       await new Promise<void>(resolve=>setTimeout(resolve,100));
     }
   }
-  waitForViewer(id:string,signal?:AbortSignal){return this.waitForDrawing(id,()=>true,signal);}
-  waitForObservation(id:string,sequence:number,signal?:AbortSignal) {
-    return this.waitForDrawing(id,()=>this.hasObservation(id,sequence),signal);
-  }
   publishDraft(id:string,scene:unknown) {
     const active=this.requireDrawing(id);
     this.assertAgentBase(active.baseRevision);
-    this.assertViewerReady();
-    if(active.sequence>0&&!this.hasObservation(id,active.sequence))
+    if(active.sequence>0&&!active.background&&active.observed!==active.sequence)
       throw new LiveError('draft-not-observed','Wait until the canvas has displayed the previous drawing batch.',409,this.latest.revision);
     active.scene=validated(scene);
     return ++active.sequence;
@@ -177,10 +167,9 @@ export class Timeline {
   commitDrawing(id:string,scene:unknown) {
     const active=this.requireDrawing(id);
     this.assertAgentBase(active.baseRevision);
-    this.assertViewerReady();
     const final=validated(scene);
-    if(active.sequence===0||!this.hasObservation(id,active.sequence)||JSON.stringify(active.scene)!==JSON.stringify(final))
-      throw new LiveError('draft-not-observed','The entire final drawing must be displayed before committing it.',409,this.latest.revision);
+    if(active.sequence===0||(!active.background&&active.observed!==active.sequence)||JSON.stringify(active.scene)!==JSON.stringify(final))
+      throw new LiveError('draft-not-observed','The final drawing must match the last staged batch.',409,this.latest.revision);
     const result=this.append(final,'agent');
     this.baseline=result;this.agentSeen=result.revision;
     this.completed.set(active.key,{id,revision:result.revision});
@@ -197,7 +186,7 @@ export class Timeline {
   }
   meta() {
     const viewerReady=this.viewerReady;
-    const working=this.active?{id:this.active.id,baseRevision:this.active.baseRevision,sequence:this.active.sequence,scene:this.active.scene,state:viewerReady&&!this.editing?'drawing' as const:'paused' as const}:undefined;
+    const working=this.active?{id:this.active.id,baseRevision:this.active.baseRevision,sequence:this.active.sequence,scene:this.active.scene,state:!this.editing?'drawing' as const:'paused' as const}:undefined;
     const cursor=[this.latest.revision,viewerReady,this.editing,working?.id,working?.sequence,working?.state,this.lastOperation?.id,this.lastOperation?.status].join(':');
     return { title:this.title, sessionId:this.id, revision:this.latest.revision, browserEditing:this.editing, viewerReady,cursor,working,lastOperation:this.lastOperation,
       history:this.versions.map(({revision,by,at})=>({revision,by,at})).reverse() };

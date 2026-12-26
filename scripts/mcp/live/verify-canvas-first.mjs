@@ -173,9 +173,9 @@ try{
  // Unauthenticated link preview fetching HTML, or a read of existing session metadata, never grants readiness.
  const preview=await fetch(a.url);assert.equal(preview.status,200);
  const badReady=await fetch(new URL('/api/ready',a.url),{method:'POST',headers:{'content-type':'application/json',origin:'https://unrelated.example'},body:'{}'});assert.equal(badReady.status,403);
- await rejected('diagram_create',createArgs(a,graph),'canvas-not-ready');
+
  assert.equal((await meta(a)).history.length,1);
- // Model output is deliberately withheld until UI is visible. A hidden page
+ // A hidden page
  // is emulated by overriding document visibility (browser background tab semantics vary in headless mode).
  const hiddenContext=await browser.newContext();
  const hidden=await hiddenContext.newPage();
@@ -186,7 +186,34 @@ try{
  await hidden.goto(a.url);await hidden.locator('.live-board').waitFor({timeout:30000});
  await sleep(1200);
  assert.equal((await meta(a)).viewerReady,false);
- await rejected('diagram_create',createArgs(a,graph),'canvas-not-ready');
+ const hiddenSession=await call('canvas_start',{title:'Background graph'});
+ await hidden.goto(hiddenSession.url);
+ await hidden.locator('.live-board').waitFor();
+ assert.equal((await meta(hiddenSession)).viewerReady,false);
+ await call('diagram_create',createArgs(hiddenSession,graph));
+ parity((await read(hiddenSession)).scene,baseline.scenes.graph,'background graph');
+ // Reverse a manually bound arrow without reversing its point order.
+ {
+ const target=new URL(hiddenSession.url);
+ const manualScene=(await read(hiddenSession)).scene;
+ manualScene.elements=[
+   {id:'left',type:'rectangle',x:0,y:0,width:80,height:60},
+   {id:'right',type:'rectangle',x:200,y:0,width:80,height:60},
+   {id:'reverse',type:'arrow',x:80,y:30,width:120,height:0,points:[[0,0],[120,0]],
+    startBinding:{elementId:'left'},endBinding:{elementId:'right'},startArrowhead:'arrow',endArrowhead:null}
+ ];
+ const saved=await fetch(target.origin+'/api/live',{method:'POST',headers:{origin:target.origin,
+   authorization:'Bearer '+target.hash.slice(1),'content-type':'application/json'},
+   body:JSON.stringify({baseRevision:(await meta(hiddenSession)).revision,clientId:crypto.randomUUID(),scene:manualScene})});
+ assert.equal(saved.status,200);
+ const revision=(await saved.json()).revision;
+ const outline=await call('canvas_read',{sessionId:hiddenSession.sessionId,includeScene:false});
+ assert.deepEqual(outline.nodes.find(n=>n.id==='right').connectsTo,['left']);
+ assert.deepEqual((await call('diagram_trace',{revision,from:'right',to:'left'})).edges,['reverse']);
+ assert.deepEqual((await call('diagram_trace',{revision,from:'left',upstream:true})).edges,['reverse']);
+ assert.deepEqual((await call('diagram_trace',{revision,from:'left'})).edges,[]);
+ }
+ await call('canvas_close',{sessionId:hiddenSession.sessionId});
  await hiddenContext.close();
  await ready(page,a);
  const first=await checkFirst('graph',a,'diagram_create',graph,digest(await canvas.screenshot()));
@@ -253,21 +280,20 @@ try{
  assert.equal(new Set(recoveredScene.scene.elements.map(e=>e.id)).size,recoveredScene.scene.elements.length);
  console.log('Cancellation held committed history unchanged; retry after cancellation and page reload recovered one final version');
   // Leave a fourth session mid-operation, withhold ACK, then close the tab.
- // The server must cancel after its bounded reconnect deadline rather than commit unseen.
+ // Closing the tab must not cancel an ongoing drawing.
  const d=await call('canvas_start',{title:'QA lost viewer'});
  await ready(page,d);
  const disconnected=await startWithHeldAck(page,d,'scene_create',createArgs(d,artwork));
  await page.close();
  try{await disconnected.done()}catch{/* closed browser */}
- const timedOut=await disconnected.pending;
- assert.ok(timedOut.isError,JSON.stringify(parse(timedOut)));
- assert.match(JSON.stringify(timedOut),/viewer-timeout|cancelled/i);
+ const background=await disconnected.pending;
+ assert.ok(!background.isError,background.content?.[0]?.text);
  const unopened=await meta(d);
- assert.equal(unopened.snapshot.revision,d.revision);
- assert.equal(unopened.history.length,1);
- assert.equal(unopened.snapshot.scene.elements.length,0);
+ assert.notEqual(unopened.snapshot.revision,d.revision);
+ assert.equal(unopened.history.length,2);
+ parity(unopened.snapshot.scene,baseline.scenes.artwork,'disconnected background artwork');
  assert.ok(!unopened.working);
- console.log('Unexpected viewer disconnect bounded timeout and preserved empty committed history');
+ console.log('Tab closed during drawing: one complete, editable version');
  assert.deepEqual(errors,[]);
  console.log('PASS: live-first real stdio + browser, no model requests, no visible desktop window.');
 }finally{await browser.close();await client.close();}

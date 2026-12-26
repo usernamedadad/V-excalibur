@@ -330,6 +330,8 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       return;
     } catch (error) {
       current.abort();
+      // A rejected answer must never be retried under the drawing-only contract.
+      if (gate?.kind==='reply'||gate?.kind==='prose') throw error;
       // One restart across this hosted request, before visible edits, lookups or
       // substantial output. BYOK must not incur an extra paid call on our guess.
       if (error instanceof NativeProviderInterruption && error.early && !attempt && !transportRetried &&

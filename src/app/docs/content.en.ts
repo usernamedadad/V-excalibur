@@ -42,7 +42,7 @@ export const englishGuide: GuideContent = {
   editing: [
     { type: 'heading', text: 'Excalidraw: edit directly, then continue with AI' },
     { type: 'paragraph', text: 'Native elements can be moved, resized, relabeled, and reconnected. Direct editing is often quicker for a single label. Use the assistant when you need to add or change a group of relationships. Selecting elements provides an explicit scope for a local revision.' },
-    {type:'note',title:'Review a change',text:'Choose Apply to keep the preview or Discard to keep the original. Use Show original and Show edit to compare. For multiple changes, open the group count to choose what to keep. Changes outside the selection start unchecked. Locked shapes stay protected.'},
+    {type:'note',title:'Review a change',text:'Ordinary edits save automatically. Undo or restore a change under the corresponding reply. Confirm or cancel proposals that may remove content. Locked shapes stay protected.' },
     { type: 'heading', text: 'Mermaid: maintain the current diagram structure' },
     { type: 'paragraph', text: 'Describe the participants, nodes, or branches to add or remove. Source in the navigation lets you inspect and copy the current Mermaid code; the corresponding Excalidraw action shows native JSON. These windows are viewers and do not write code edited elsewhere back into the canvas.' },
     { type: 'list', items: [
@@ -110,7 +110,7 @@ export const englishGuide: GuideContent = {
   ],
   mcp: [
     {type:'paragraph',text:'Your coding agent reads the code you allow it to access. MCP turns the relationships it supplies into editable drawings on your device.'},
-    {type:'list',ordered:true,items:['Send the setup prompt to your agent or follow the instructions for your client. Reconnect the client.','Ask the agent to map sign-in. Open the local canvas link and keep the editor visible; drawing begins when it is ready. If the client stops after sharing the link, say you have opened it. Once the drawing finishes, add a Forgot password step by hand.','Ask the agent to connect your new step to a reset email. Download the drawing before closing the session.','To examine a call path, ask the agent to trace it in the committed relationship diagram. Save the editable drawing to adjust its layout later.']},
+    {type:'list',ordered:true,items:['Send the setup prompt to your agent or follow the instructions for your client. Reconnect the client.','Ask the agent to map sign-in. Open the local link to watch the drawing take shape or return to the same link later. Once the drawing finishes, add a Forgot password step by hand.','Ask the agent to connect your new step to a reset email. Download the drawing before closing the session.','To examine a call path, ask the agent to trace it in the committed relationship diagram. Save the editable drawing to adjust its layout later.']},
     {type:'note',title:'Check the whole drawing before sharing',text:'An explicit path preview dims other objects without changing the saved canvas. Check the full diagram and remove private information before exporting.'},
     {type:'links',items:[{label:'Watch the shared canvas demo and set up MCP',href:'/mcp'}]},
   ],

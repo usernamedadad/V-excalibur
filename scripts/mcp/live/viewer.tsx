@@ -387,7 +387,7 @@ function Viewer() {
     return ()=>window.removeEventListener('hashchange',switchCanvas);
   },[sendReady,state]);
 
-  const status={drawing:'正在绘制',paused:'已暂停，等待画布',connecting:'正在连接',ready:'实时连接',saving:'正在保存',conflict:'有更新冲突',offline:'暂时离线',invalid:'链接不可用',unsaved:'未保存'}[stage];
+  const status={drawing:'正在绘制',paused:'正在等待本地修改保存',connecting:'正在连接',ready:'实时连接',saving:'正在保存',conflict:'有更新冲突',offline:'暂时离线',invalid:'链接不可用',unsaved:'未保存'}[stage];
   const pending=state.draft || state.committed?.scene;
   function loadLatest() {
     if(!state.conflict)return;

@@ -20,7 +20,7 @@
 
 ## What you can do
 
-- **AI drawing** — describe the connections or upload a sketch or document. Select part of the drawing and review the proposed changes before applying them.
+- **AI drawing** — describe your idea or upload a sketch or document. Ask questions about the drawing or select a part for the AI to edit.
 - **Freeform canvas and source diagrams** — draw and edit native Excalidraw shapes, or use Mermaid source to describe flows and relationships.
 - **Documents as handwritten notes** — preserve text, code, and tables, then arrange them by section on an editable canvas.
 - **Diagram animation** — animate existing connectors or generate native Excalidraw objects with motion, scale, and opacity. Exported SVGs can play independently.
@@ -73,13 +73,13 @@ Lay out Markdown text, code, and tables as editable handwritten notes.
 | Goal | How it works |
 | --- | --- |
 | Change the look | Switch between hand-drawn, pop art, and modern card styles without another model call. |
-| Keep a review focused | Select the relevant shapes. Apply or discard the preview. For multiple changes, choose which groups to keep. Locked shapes stay protected. |
+| Edit part of a drawing | Select shapes and describe the change. Ordinary edits save automatically. Undo or restore them under the corresponding reply. You’ll be asked to confirm potential unintended deletions. Locked shapes stay protected. |
 | Present a process | Play the flow along arrows or animate a shape along a path. Export animated SVG for playback outside the editor. |
 | Keep an editable copy | Save the Excalidraw file or Mermaid source. Back up your workspace before clearing browser data or switching devices. |
 
 ## V-Excalibur MCP · Draw with your coding agent
 
-Ask your coding agent for a diagram. It first shares a local canvas; once you open it, the drawing appears in editable batches. Change a shape by hand, then ask the agent to continue on the same canvas. Download the editable file before closing the session.
+Ask your coding agent for a diagram. Open the local canvas link to watch it take shape, or let it finish in the background. Change a shape by hand, then ask the agent to continue on the same canvas. Download the editable file before closing the session.
 
 https://github.com/user-attachments/assets/72603ccd-cb10-4366-8171-e227e97b4103
 
@@ -89,7 +89,7 @@ With Node.js 22 or 24 and npm installed, send this to an agent that can edit pro
 
 ```text
 Set up V-Excalibur MCP for this project only. Preserve my existing MCP servers.
-Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.6.tgz
+Use stdio and run npx -y https://v-excalibur.top/downloads/v-excalibur-mcp-1.4.7.tgz
 If project settings are unavailable, ask before changing global settings.
 Verify the drawing tools are available and open a live canvas. Tell me if I need to reconnect.
 ```

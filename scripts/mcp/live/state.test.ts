@@ -69,10 +69,10 @@ test('view link stays on loopback and private state requires the matching sessio
   }finally{host.close();}
 });
 
-test('initial viewer must explicitly be ready; previews and stale clients cannot authorize drawing',()=>{
+test('previews and stale clients cannot register as active viewers',()=>{
   let now=100;
   const c=new Timeline('ready test',()=>now), user=randomUUID(), rev=c.latest.revision;
-  assert.throws(()=>c.beginDrawing(rev,'first'),is('canvas-not-ready'));
+  assert.equal(c.viewerReady,false);
   c.ready(user,true,randomUUID());
   assert.equal(c.viewerReady,false);
   c.ready(user,true,rev);
@@ -80,8 +80,8 @@ test('initial viewer must explicitly be ready; previews and stale clients cannot
   const {id}=c.beginDrawing(rev,'first');
   assert.equal(c.meta().working?.sequence,0);
   now+=9000;
-  assert.equal(c.meta().working?.state,'paused');
-  assert.throws(()=>c.publishDraft(id,documentOf([rect])),is('canvas-not-ready'));
+  assert.equal(c.meta().working?.state,'drawing');
+  assert.equal(c.publishDraft(id,documentOf([rect])),1);
   c.ready(user,true,rev);
   assert.equal(c.meta().working?.state,'drawing');
   c.ready(user,false,rev,undefined,3);
@@ -153,7 +153,6 @@ test('HTTP ready/observation/cancel are authenticated same-origin and draft curs
     const value=await initial.json() as ReturnType<Timeline['meta']>;
     assert.equal(value.viewerReady,false);
     assert.equal(first.viewerReady,false);
-    assert.throws(()=>first.beginDrawing(revision,'http-test'),is('canvas-not-ready'));
     assert.equal((await post('/api/ready',{clientId,visible:true,revision},{Origin:'https://example.invalid'})).status,403);
     assert.equal((await post('/api/ready',{clientId,visible:true,revision},{Authorization:'Bearer '+secondCanvas.token})).status,204);
     assert.equal(first.viewerReady,false);
@@ -177,26 +176,19 @@ test('HTTP ready/observation/cancel are authenticated same-origin and draft curs
 });
 
 
-test('a disconnected viewer pauses progress and can resume the same draft after a fresh visible ready pulse',async()=>{
+test('disconnected viewers allow background completion but cannot bypass a pending edit',async()=>{
   const canvas=new Timeline,client=randomUUID(),base=canvas.latest.revision;
   canvas.ready(client,true,base);
   const {id}=canvas.beginDrawing(base,'recover');
   const seq=canvas.publishDraft(id,documentOf([rect]));
   canvas.ready(client,false,base);
-  let resumed=false;
-  const wait=canvas.waitForObservation(id,seq).then(()=>{resumed=true});
-  await new Promise(resolve=>setTimeout(resolve,120));
-  assert.equal(resumed,false);
-  const reconnected=randomUUID();
-  canvas.ready(reconnected,true,base);
-  await new Promise(resolve=>setTimeout(resolve,120));
-  assert.equal(resumed,false);
-  canvas.ready(reconnected,true,base,{id,sequence:seq});
-  await wait;
-  assert.equal(resumed,true);
+  await canvas.waitForObservation(id,seq);
   assert.equal(canvas.latest.revision,base);
-  const committed=canvas.commitDrawing(id,documentOf([rect]));
-  assert.equal(committed.scene.elements.length,1);
+  canvas.presence(client,true);
+  assert.throws(()=>canvas.commitDrawing(id,documentOf([rect])),is('browser-editing'));
+  canvas.presence(client,false);
+  assert.throws(()=>canvas.commitDrawing(id,documentOf([second])),is('draft-not-observed'));
+  canvas.commitDrawing(id,documentOf([rect]));
   assert.equal(canvas.meta().history.length,2);
 });
 
@@ -232,4 +224,19 @@ test('slow first rendering stage renews visible ready with sequence zero but nev
     assert.equal(final.scene.elements.length,1);
     assert.equal(canvas.meta().history.length,2);
   } finally { host.close(); }
+});
+
+test('closing a tab between acknowledged preview and final layout keeps the operation valid',async()=>{
+  const canvas=new Timeline,client=randomUUID(),base=canvas.latest.revision;
+  canvas.ready(client,true,base);
+  const {id}=canvas.beginDrawing(base,'between-batches');
+  const first=canvas.publishDraft(id,documentOf([rect]));
+  canvas.ready(client,true,base,{id,sequence:first});
+  await canvas.waitForObservation(id,first);
+  canvas.ready(client,false,base);
+  const final=documentOf([rect,second]);
+  const last=canvas.publishDraft(id,final);
+  await canvas.waitForObservation(id,last);
+  assert.equal(canvas.commitDrawing(id,final).scene.elements.length,2);
+  assert.equal(canvas.meta().history.length,2);
 });

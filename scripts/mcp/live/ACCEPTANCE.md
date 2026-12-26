@@ -1,14 +1,14 @@
-# Canvas-first MCP acceptance (1.4.6 candidate)
+# Canvas-first MCP acceptance (1.4.7)
 
-This is a **local release candidate** based on `c22cdf833c2dab2c98799f61699a41145ade78ee`. It does not change hosted services, client installations or the showcase video.
+Version 1.4.7 keeps the shared canvas editable when the viewer is closed. The browser checks cover foreground previews, background completion and manual arrow direction. The 1.4.5 archive remains the layout baseline.
 
 ## Contract
 
-A normal request starts or reuses a shared local drawing session. `canvas_start` returns the link without waiting indefinitely for a user; local browser launch is best effort and can be disabled using `MCP_OPEN_BROWSER=0`. A tokenized HTTP GET alone cannot mark the canvas ready. Visible, initialized editors report readiness after a paint opportunity and renew a short lease. New graphs and freeform art cannot bypass it.
+A drawing requires a shared session. A visible editor acknowledges batches to pace the preview. Opening the URL is optional and MCP_OPEN_BROWSER=0 disables automatic browser launch.
 
-Draft packets contain real native elements; the previous committed version remains intact throughout. The editable/visible stream is not token streaming: stdio tools receive complete arguments from the host. The renderer can publish a viable source subset/first graph candidate while completing the remaining local work. Dependency-safe batches are acknowledged by the viewer and committed together only at the end. Existing layout scoring, library matching and final rendering are reused. Some indivisible drawings do not have a useful first subset.
+Draft packets contain real native elements; the previous committed version remains intact throughout. The editable/visible stream is not token streaming: stdio tools receive complete arguments from the host. The renderer can publish a viable source subset/first graph candidate while completing the remaining local work. A visible viewer acknowledges batches to pace the animation. All batches commit together at the end. Existing layout scoring, library matching and final rendering are reused. Some indivisible drawings do not have a useful first subset.
 
-A disconnected viewer cannot acknowledge a new draft. Short interruptions can resume the active operation; a prolonged lack of acknowledgment cancels it without touching the committed scene. Missing or changing revisions cause a read/retry instead of silent replacement. Unsaved local hand edits can recover within the same browser tab and canvas; this is not durable storage for server sessions after the MCP process exits.
+If the viewer is absent or stops acknowledging previews, drawing can finish in the background. Pending browser edits, revision conflicts and cancellation still block the commit. Keep the server running to reopen the same link.
 
 ## Reproduce without model calls
 
@@ -19,11 +19,10 @@ A disconnected viewer cannot acknowledge a new draft. Short interruptions can re
 
 ## Acceptance scope
 
-- No standalone create/PNG result. The normal client cannot draw into an absent, unopened or hidden/unready session. An ordinary link preview does not initialize the editor. Genuine editor writes can still be performed by a browser automation that acts as a viewer: this is a readiness handshake, not proof that a human is watching the screen.
+- Creation requires a session and base revision. An unopened or hidden canvas can receive a complete drawing. A link preview never counts as a visible editor.
 - Native pixels change while the server's committed canvas is still empty; both historical chart types are compared with the old release. Repeating the same committed operation does not add a version.
 - Two independent sessions, opening a second hash in the same tab, manual browser drawing, reading it through the agent and applying an edit, original file download, explicit PNG export, closing/reopening a tab, cancellation and failed acknowledgments are covered by the acceptance sequence. Hidden-tab visibility is simulated in headless Chromium; visible initialization, browser painting, download and close/reopen are real.
-- An isolated Claude Code local configuration connected to the candidate over stdio without an inference call. The user's installed Antigravity/Helium configuration was **not** changed or rerun against this candidate. Its earlier PNG behavior is evidence about 1.4.5, not a 1.4.6 end-to-end client test.
-- A client which displays tool results only after finishing its reply may require the user to say that the canvas is open. The server cannot resume a finished model turn by itself. Ordinary streaming is host-independent; model token-level streaming is not claimed. No migration of existing drafts, monitoring, telemetry, automatic deployment or paid model calls are part of this patch.
+- These checks use real stdio and a headless browser with recorded inputs. They do not call a model or test a specific desktop client. Clients can deliver the link at the end of the turn without delaying the drawing.
 
 ## Fresh drawing ID recovery
 
@@ -33,4 +32,4 @@ The additional real-browser regression is `node scripts/mcp/live/verify-canvas-i
 
 ## Rollback
 
-Before changing a client installation, download any current editable drawing and retain its existing MCP launch configuration. Stop the candidate process, restore the previous launch target and reconnect. The base commit and original 1.4.5 archive are unchanged; local sessions belong to a running process, not to a portable cross-version session database.
+Before changing a client installation, download any current editable drawing and retain its existing MCP launch configuration. Stop the candidate process, restore the previous launch target and reconnect. The 1.4.6 package remains available for rollback; local sessions belong to a running process, not to a portable cross-version session database.

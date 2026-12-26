@@ -3,6 +3,18 @@ import type {SceneElement} from '../../../src/lib/excalidraw/native/design';
 
 const kind=new Set(['rectangle','ellipse','diamond']);
 export const normalizeNodeLabel=(value:string)=>value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+// Binding order describes the stroke. Arrowheads determine the direction.
+// A connector without heads carries no direction, so traverse it both ways.
+export function canvasConnections(elements:readonly SceneElement[]){
+  return elements.flatMap(e=>{
+    if(e.isDeleted||e.type!=='arrow')return [];
+    const start=(e.startBinding as {elementId?:string}|null)?.elementId;
+    const end=(e.endBinding as {elementId?:string}|null)?.elementId;
+    if(!start||!end)return [];
+    const reverse=!!e.startArrowhead&&!e.endArrowhead;
+    return [{id:e.id,a:reverse?end:start,b:reverse?start:end,both:!!e.startArrowhead===!!e.endArrowhead}];
+  });
+}
 export function canvasNodes(scene:Document){
   const shapes=scene.elements.filter(e=>kind.has(e.type)&&!e.isDeleted);
   const byId=new Map(scene.elements.map(e=>[e.id,e]));
@@ -13,11 +25,15 @@ export function canvasNodes(scene:Document){
     if(e.type==='text'&&typeof e.containerId==='string'&&typeof e.text==='string'&&e.text.trim()){
       const bucket=labels.get(e.containerId)??[]; bucket.push(e);labels.set(e.containerId,bucket);
     }
-    if(e.type==='arrow'){
-      const a=(e.startBinding as {elementId?:string}|null)?.elementId;
-      const b=(e.endBinding as {elementId?:string}|null)?.elementId;
-      if(a&&b){const bucket=arrows.get(a)??[];bucket.push(b);arrows.set(a,bucket);}
-    }
+  }
+  const connect=(a:string,b:string)=>{
+    const bucket=arrows.get(a)??[];bucket.push(b);arrows.set(a,bucket);
+  };
+  const connected=new Set<string>();
+  for(const {a,b,both} of canvasConnections(scene.elements)){
+    connected.add(a);connected.add(b);
+    connect(a,b);
+    if(both)connect(b,a);
   }
   return shapes.map(e=>{
     let texts=labels.get(e.id)??[];
@@ -37,7 +53,7 @@ export function canvasNodes(scene:Document){
     return {id:e.id,type:e.type,label:texts.map(t=>String(t.originalText??t.text)).join(' / '),
       textIds:texts.map(t=>t.id),x:Math.round(Number(e.x)),y:Math.round(Number(e.y)),locked:Boolean(e.locked),
       source:tagged?'agent':'native',connectsTo:arrows.get(e.id)??[]};
-  }).filter(e=>e.label||e.source==='agent');
+  }).filter(e=>e.label||e.source==='agent'||connected.has(e.id));
 }
 export function findCanvasNode(scene:Document,label:string,id?:string){
   if(id){

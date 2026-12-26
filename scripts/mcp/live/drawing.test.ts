@@ -1,5 +1,6 @@
 import {describe,it} from 'node:test';
 import assert from 'node:assert/strict';
+import {canvasNodes,canvasConnections} from './nodes';
 import {documentOf,Timeline} from './state';
 import {draftSequence,operationKey,drawOperation,extensionBase} from './drawing';
 import {sceneQuality} from '../../../src/lib/excalidraw/native/quality';
@@ -41,7 +42,7 @@ describe('real native drawing stages',()=>{
   });
 });
 
-it('does not call the renderer until ready, publishes early before final render, and commits once',async()=>{
+it('publishes early before final render, and commits once',async()=>{
   const previous=process.env.MCP_OPEN_BROWSER;
   process.env.MCP_OPEN_BROWSER='0';
   const t=new Timeline(),base=t.latest.revision;
@@ -57,7 +58,12 @@ it('does not call the renderer until ready, publishes early before final render,
   let sawEarly=false;
   let timer:ReturnType<typeof setInterval>|undefined;
   try {
-    await assert.rejects(drawOperation(t,base,'art',{},make),{code:'canvas-not-ready'});
+    const offline=new Timeline();
+    const background=await drawOperation(offline,offline.latest.revision,'art',{},async()=>({
+      scene:documentOf([box('a')]),result:42
+    }));
+    assert.equal(background.snapshot.scene.elements.length,1);
+    assert.equal(offline.meta().history.length,2);
     assert.equal(rendered,0);
     assert.equal(t.latest.scene.elements.length,0);
     t.ready('viewer',true,base);
@@ -108,4 +114,17 @@ it('a cancellation immediately after final acknowledgement cannot commit',async(
     assert.equal(t.latest.scene.elements.length,0);
     assert.equal(t.meta().history.length,1);
   }finally{clearInterval(timer);}
+});
+
+it('uses visible arrowheads for manual connections, including unnamed shape IDs',()=>{
+  const a=box('a'),b=box('b',200);
+  const edge={...box('edge'),type:'arrow',startBinding:{elementId:'a'},endBinding:{elementId:'b'}};
+  for(const [startArrowhead,endArrowhead,ab,ba] of [
+    ['arrow',null,false,true],[null,'arrow',true,false],['arrow','arrow',true,true],[null,null,true,true]
+  ] as const){
+    const elements=[a,b,{...edge,startArrowhead,endArrowhead}];
+    assert.deepEqual(canvasConnections(elements),[{id:'edge',a:ab?'a':'b',b:ab?'b':'a',both:ab&&ba}]);
+    const nodes=canvasNodes(documentOf(elements));
+    assert.deepEqual(nodes.map(n=>n.connectsTo),[ab?['b']:[],ba?['a']:[]]);
+  }
 });

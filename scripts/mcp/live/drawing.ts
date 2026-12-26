@@ -107,24 +107,21 @@ export function extensionBase(drawing:Timeline,allowDuplicateLabel?:boolean,base
 export async function drawOperation<T>(drawing:Timeline,baseRevision:string,kind:string,input:unknown,
   make:(base:Snapshot,preview:(scene:Document)=>Promise<void>,prefix:string)=>Promise<{scene:Document,result:T}>,signal?:AbortSignal) {
   const key=operationKey(kind,baseRevision,input);
-  // A fresh desktop window may take a moment to initialize. Give it a short
-  // bounded grace period, without starting the drawing or blocking an agent
-  // indefinitely. Explicit link-only clients fail fast and can resume later.
-  const deadline=Date.now()+(process.env.MCP_OPEN_BROWSER==='0'||process.env.MCP_BENCHMARK_MODE==='1'?0:3000);
-  let operation:ReturnType<Timeline['beginDrawing']>;
-  for(;;){
-    if(signal?.aborted)throw new LiveError('drawing-cancelled','Drawing cancelled before starting.',409,drawing.latest.revision);
-    try{operation=drawing.beginDrawing(baseRevision,key);break;}
-    catch(error){
-      if(!(error instanceof LiveError)||error.code!=='canvas-not-ready'||Date.now()>=deadline)throw error;
-      await new Promise<void>(resolve=>setTimeout(resolve,120));
-    }
-  }
+  if(signal?.aborted)throw new LiveError('drawing-cancelled','Drawing cancelled before starting.',409,drawing.latest.revision);
+  const operation=drawing.beginDrawing(baseRevision,key);
   if(operation.completed)return {snapshot:operation.completed,replayed:true as const,result:undefined};
   try{
     const base=drawing.assertAgentBase(baseRevision);
+    let firstBatch=true;
     const publish=async (draft:Document)=>{
-      await drawing.waitForViewer(operation.id,signal);
+      // Give an auto-opened window a chance to join the first preview.
+      if(firstBatch && !drawing.viewerReady && base.by==='start' && process.env.MCP_OPEN_BROWSER!=='0' &&
+          process.env.MCP_BENCHMARK_MODE!=='1'){
+        const deadline=Date.now()+3000;
+        while(!drawing.viewerReady && Date.now()<deadline && !signal?.aborted && drawing.meta().working?.id===operation.id)
+          await new Promise<void>(resolve=>setTimeout(resolve,100));
+      }
+      firstBatch=false;
       const sequence=drawing.publishDraft(operation.id,draft);
       await drawing.waitForObservation(operation.id,sequence,signal);
     };

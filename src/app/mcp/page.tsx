@@ -78,7 +78,7 @@ export default function McpPage(){
       <p>{json ? (client==='Cursor'?'.cursor/mcp.json':'MCP · mcp_config.json')+(en?' · Merge this entry into your existing configuration.':' · 将服务条目合并到已有配置中。')
         :client==='Codex'?(en?'Terminal · User configuration':'终端执行 · 用户级配置'):(en?'Run in the project root · Project configuration':'在项目根目录执行 · 项目级配置')}</p>
       <Snippet key={client} en={en} text={command}/>
-      <p>{en?'Reconnect and ask for a diagram. Open the canvas link and keep the editor visible. Drawing begins when it is ready. If the client stops after sharing the link, say you have opened it.':'重新连接客户端，直接说想画什么。打开画布链接并保持编辑器可见，就绪后开始绘图。如果客户端发出链接后停住，告诉它你已打开。'}</p>
+      <p>{en?'Reconnect and ask for a diagram. Open the link to watch the drawing take shape, or return to the same link when it’s ready.':'重新连接客户端，直接说想画什么。打开链接可以看绘制过程，也可以让它在后台画完，稍后用同一链接查看。'}</p>
     </section>
     <details id="manual" className="mcp-manual">
     <summary>{en?'Manual setup and test prompt':'手动安装、浏览器配置与文件导出'}</summary>

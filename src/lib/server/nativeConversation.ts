@@ -6,7 +6,7 @@ const replySchema = z.union([
   z.object({action:z.literal('reply'),text:answer}).strict(),
   // Keep the constrained provider envelope compatible with an ordinary
   // native scene, without requiring providers to support root-level unions.
-  z.object({action:z.literal('reply'),note:answer.max(1200),title:z.string().min(1).max(120),
+  z.object({action:z.literal('reply'),note:answer,title:z.string().min(1).max(120),
     removeIds:empty.optional(),elements:empty}).strict(),
 ]);
 

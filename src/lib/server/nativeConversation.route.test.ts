@@ -67,6 +67,24 @@ it.each([
   expect(events.at(-1)?.type).toBe('error');
   expect(events.some(e=>e.type==='reply'||e.type==='complete')).toBe(false);
 });
+it('accepts long explanations within the ordinary reply limit',async()=>{
+  const note='x'.repeat(1201);
+  const mock=vi.fn(async()=>new Response(stream(JSON.stringify({...replyEnvelope,note}))));
+  vi.stubGlobal('fetch',mock);
+  expect((await collect(request())).at(-1)).toEqual({type:'reply',text:note});
+  expect(mock).toHaveBeenCalledTimes(1);
+});
+it.each([JSON.stringify({...replyEnvelope,note:'x'.repeat(12001)}),
+  JSON.stringify({...replyEnvelope,elements:[shape]}),'{"action":"reply","text":"unfinished',
+  'x'.repeat(12001)])('never repairs an invalid answer as a drawing',async content=>{
+  const mock=vi.fn().mockResolvedValueOnce(new Response(stream(content)))
+    .mockResolvedValueOnce(new Response(stream(JSON.stringify(drawing))));
+  vi.stubGlobal('fetch',mock);
+  const events=await collect(request());
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(events.at(-1)?.type).toBe('error');
+  expect(events.some(e=>e.type==='record'||e.type==='complete')).toBe(false);
+});
 it('does not promote structural correction to a reply',async()=>{
   let count=0;vi.stubGlobal('fetch',vi.fn(async()=>new Response(stream(++count===1?'{"action":"edit",':answer))));
   const events=await collect(request());

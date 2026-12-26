@@ -34,7 +34,7 @@ export function registerLiveTools(server:McpServer,renderGraph:(graph:Graph,onCa
   const live=new Canvases(), host=liveHost(live);
   server.registerTool('canvas_start',{
     title:'Open a local V-Excalibur drawing session',
-    description:'Required first step for every new drawing. Opens the local editable canvas and immediately returns its link, session ID and revision. Present the link to the user promptly. The canvas must be visible and ready before any drawing can begin. If automatic opening is unavailable, share the URL; continue once the user has opened it. Pass an existing sessionId to recover the same canvas.',
+    description:'Required first step for every new drawing. Opens the local editable canvas and immediately returns its link, session ID and revision. Present the link to the user promptly. Continue drawing even if the link has not been opened. Pass an existing sessionId to recover the same canvas.',
     inputSchema:{title:z.string().trim().min(1).max(100).optional(), sessionId:key.optional()},
   }, async ({title,sessionId})=>safely(async()=>{
     const origin=await host.start();
@@ -42,7 +42,7 @@ export function registerLiveTools(server:McpServer,renderGraph:(graph:Graph,onCa
     if(!sessionId)warm?.();
     const url=origin+'/#'+drawing.token;
     if(!sessionId)openLocalCanvas(url);
-    return output({...drawing.meta(),url},'Open the live V-Excalibur canvas: '+url+'\nUse this sessionId and revision as baseRevision. Use scene_create for freeform artwork or diagram_create for a connected graph. The viewer must be ready first. If it is not ready, share the URL and let the user open it; do not repeatedly retry. Keep the link and continue on this canvas.\n'+JSON.stringify(drawing.meta()));
+    return output({...drawing.meta(),url},'Open the live V-Excalibur canvas: '+url+'\nUse this sessionId and revision as baseRevision. Use scene_create for freeform artwork or diagram_create for a connected graph. Continue without waiting for the browser. Keep the link and continue on this canvas.\n'+JSON.stringify(drawing.meta()));
   }));
 
   server.registerTool('canvas_read',{
@@ -120,7 +120,7 @@ export function registerLiveTools(server:McpServer,renderGraph:(graph:Graph,onCa
 
   server.registerTool('canvas_edit',{
     title:'Continue on the current live canvas',
-    description:'Edit the current shared canvas only when its viewer is ready. For one connected box use sessionId and extend:{anchorLabel,newLabel} directly unless the canvas changed manually or a duplicate label is explicitly wanted; in those cases read the canvas and supply baseRevision. Otherwise use canvas_read then send baseRevision and all local edits together. On conflict read again.',
+    description:'Edit the current shared canvas. For one connected box use sessionId and extend:{anchorLabel,newLabel} directly unless the canvas changed manually or a duplicate label is explicitly wanted; in those cases read the canvas and supply baseRevision. Otherwise use canvas_read then send baseRevision and all local edits together. On conflict read again.',
     inputSchema:{sessionId:key,baseRevision:key.optional(),extend:extension.optional(),...operations},
   }, async ({sessionId,baseRevision,extend:shortcut,...batch},extra)=>safely(async()=>{
     if(shortcut){

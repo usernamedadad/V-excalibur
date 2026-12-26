@@ -15,7 +15,7 @@ import type { SceneElement } from '../../src/lib/excalidraw/native/design';
 import {appendArtwork,links} from './live/fragments';
 import {LiveError} from './live/state';
 import {drawOperation} from './live/drawing';
-import {canvasNodes,normalizeNodeLabel} from './live/nodes';
+import {canvasConnections,canvasNodes,normalizeNodeLabel} from './live/nodes';
 import {errorResponse,registerLiveTools} from './live/register';
 import {mcpVersion} from './version';
 import { z } from 'zod';
@@ -163,7 +163,7 @@ const benchmark=process.env.MCP_BENCHMARK_MODE==='1';
 const server = new McpServer({name:'v-excalibur', version:mcpVersion},{
   instructions: benchmark
     ? 'Internal rendering benchmark. Exercise the standalone rendering tools or live session tools as the test requires.'
-    : 'Every drawing uses a shared editable canvas. First call canvas_start, present its link promptly, then use diagram_create for auto-layout graphs or scene_create for authored layouts, sequence diagrams, illustrations, interfaces and teaching pages. The viewer must be ready. If it has not opened, share the existing link and wait for the user; do not retry continuously, create another session or return a picture instead. Pass sessionId and revision as baseRevision. Continue editing that same canvas with canvas_edit after canvas_read, or use its extend shortcut. Deliver the canvas link, not an attachment; export only when expressly requested. Stop when complete.',
+    : 'Every drawing uses a shared editable canvas. First call canvas_start, present its link promptly, then use diagram_create for auto-layout graphs or scene_create for authored layouts, sequence diagrams, illustrations, interfaces and teaching pages. Continue drawing without waiting for the user to open the link. Pass sessionId and revision as baseRevision. Continue editing that same canvas with canvas_edit after canvas_read, or use its extend shortcut. Deliver the canvas link, not an attachment; export only when expressly requested. Stop when complete.',
 });
 async function renderLiveEdit(elements:SceneElement[], selectedIds:string[], changes:unknown[]) {
   if(disconnected)throw Error('Client disconnected');
@@ -225,7 +225,7 @@ if(legacy)server.registerTool('diagram_from_paths',{
   return show(draft);
 });
 server.registerTool('scene_create',{
-  description:`Draw a complete positioned scene. ${compositionGuide} Use canvas_start first and pass its sessionId and baseRevision; the viewer must be ready. Appends below existing content.`,
+  description:`Draw a complete positioned scene. ${compositionGuide} Use canvas_start first and pass its sessionId and baseRevision. Appends below existing content.`,
   inputSchema:{
     sessionId:benchmark?z.string().uuid().optional():z.string().uuid(),baseRevision:benchmark?z.string().uuid().optional():z.string().uuid(),
     title:z.string().trim().min(1).max(120),
@@ -296,7 +296,7 @@ server.registerTool('scene_create',{
 });
 
 server.registerTool('diagram_create',{
-  description:`Auto-layout paths (shared names merge) or nodes and edges. Product labels match built-in art automatically. For architecture: ${architectureHint} Use canvas_start first and pass its sessionId and baseRevision together; the viewer must be ready. Optional attach links existing shapes to new node IDs.`,
+  description:`Auto-layout paths (shared names merge) or nodes and edges. Product labels match built-in art automatically. For architecture: ${architectureHint} Use canvas_start first and pass its sessionId and baseRevision together. Optional attach links existing shapes to new node IDs.`,
   inputSchema:{...graphSchema.shape,nodes:graphSchema.shape.nodes.optional(),edges:graphSchema.shape.edges.optional(),
     paths:pathSchema.shape.paths.optional(),symbols:pathSchema.shape.symbols,
     sessionId:benchmark?z.string().uuid().optional():z.string().uuid(),baseRevision:benchmark?z.string().uuid().optional():z.string().uuid(),attach:links.optional()},
@@ -362,14 +362,9 @@ if(!benchmark)server.registerTool('diagram_trace',{
   };
   const start=identify(from),end=to?identify(to):undefined;
   const available=new Set(nodes.map(n=>n.id));
-  const arrows=snapshot.scene.elements.flatMap(e=>{
-    if(e.type!=='arrow')return [];
-    const a=(e.startBinding as {elementId?:string}|null)?.elementId;
-    const b=(e.endBinding as {elementId?:string}|null)?.elementId;
-    if(!a||!b||!available.has(a)||!available.has(b))return [];
-    const both=Boolean(e.startArrowhead)&&Boolean(e.endArrowhead);
-    return [{id:e.id,a:upstream?b:a,b:upstream?a:b,both}];
-  });
+  const arrows=canvasConnections(snapshot.scene.elements)
+    .filter(({a,b})=>available.has(a)&&available.has(b))
+    .map(edge=>upstream?{...edge,a:edge.b,b:edge.a}:edge);
   const queue=[start],visited=new Set(queue),edges=new Set<string>();
   const prev=new Map<string,{node:string,edge:string}>();
   for(const current of queue)for(const arrow of arrows){
