@@ -158,3 +158,25 @@ it('does not automatically replay a customer-supplied model after an early disco
  expect(fetch).toHaveBeenCalledTimes(1);expect(events.at(-1)?.type).toBe('error');
  expect(events.some(e=>e.type==='generation-reset'||e.type==='complete')).toBe(false);
 });
+
+
+it('recovers valid scene JSON wrapped in polite prose without wasting a retry',async()=>{
+ const wrapped=`好的，这是为您绘制的架构图：\n\`\`\`json\n${JSON.stringify(drawing)}\n\`\`\`\n希望符合您的需求。`;
+ const fetch=vi.fn(async()=>new Response(stream(wrapped)));vi.stubGlobal('fetch',fetch);
+ const events=await collect(request());
+ expect(fetch).toHaveBeenCalledTimes(1);
+ expect(events.at(-1)?.type).toBe('complete');
+ expect(events.some(e=>e.type==='record'&&e.record.type==='upsert')).toBe(true);
+});
+
+it('allows structural repair when prose wraps a malformed drawing fragment instead of failing immediately',async()=>{
+ const broken='好的，我先为您生成：\n{"action":"edit","note":"说明","title":"图","elements":[{"id":"bad","type":"rectangle"';
+ const fetch=vi.fn()
+  .mockResolvedValueOnce(new Response(stream(broken)))
+  .mockResolvedValueOnce(new Response(stream(JSON.stringify(drawing))));
+ vi.stubGlobal('fetch',fetch);
+ const events=await collect(request());
+ expect(fetch).toHaveBeenCalledTimes(2);
+ expect(events.some(e=>e.type==='generation-reset')).toBe(true);
+ expect(events.at(-1)?.type).toBe('complete');
+});

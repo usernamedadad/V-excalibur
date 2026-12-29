@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeNativeArrows } from './localRouting';
+import { routeNativeArrows, separateDraftBranches } from './localRouting';
 import { sceneObstacles, unrelatedObstacles } from './pathObstacles';
 import { pathHits, pathPoints } from './pathGeometry';
 import { inspectNativeReadability } from './inspection';
@@ -135,4 +135,23 @@ describe('bounded native connector routing', () => {
     expect(route(corner)).toEqual(corner);
     expect(inspectNativeReadability(corner)).toEqual([]);
   });
+});
+
+
+it('separates overlapping branches exiting a diamond decision node', () => {
+  const decision: SceneElement = { id: 'gate', type: 'diamond', x: 0, y: 80, width: 120, height: 100 };
+  const targetA = node('yes', 260, 100, 120, 60);
+  const targetB = node('no', 260, 220, 120, 60);
+  // Both arrows exit gate's right vertex along the same overlapping corridor.
+  const branchYes: SceneElement = { id: 'e1', type: 'arrow', x: 120, y: 130, points: [[0, 0], [140, 0]],
+    width: 140, height: 0, startBinding: { elementId: 'gate', focus: 0, gap: 1 }, endBinding: { elementId: 'yes', focus: 0, gap: 1 } };
+  const branchNo: SceneElement = { id: 'e2', type: 'arrow', x: 120, y: 130, points: [[0, 0], [70, 0], [70, 120], [140, 120]],
+    width: 140, height: 120, startBinding: { elementId: 'gate', focus: 0, gap: 1 }, endBinding: { elementId: 'no', focus: 0, gap: 1 } };
+  const scene = [decision, targetA, targetB, branchYes, branchNo];
+  const routed = separateDraftBranches(scene, new Set(['e1', 'e2']));
+  const r1 = routed.find(e => e.id === 'e1')!;
+  const r2 = routed.find(e => e.id === 'e2')!;
+  expect(pathPoints(r1)).not.toEqual(pathPoints(r2));
+  // One of the overlapping diamond branches should be rerouted cleanly to eliminate shared-stem overlap.
+  expect(pathPoints(r2)?.[0]).not.toEqual([120, 130]);
 });

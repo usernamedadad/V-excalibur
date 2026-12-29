@@ -187,29 +187,60 @@ function resolveFixedConnection(id: string, connection: FixedConnection, measure
 }
 
 /** Resolve default ports from measured geometry. An impossible model-selected
- * side is a recoverable preference; explicit outer channels remain deliberate.
- * If a declared port cannot reach its channel, try other ports while retaining
- * the same endpoint identities and every channel constraint. Never discard a
- * channel simply to make an edge render. */
+ * side or deadlocked corridor falls back cleanly so one edge never aborts a drawing. */
 export function resolveConnection(id:string,connection:Connection,measured:SceneElement[]){
   const sides:Side[]=['right','left','bottom','top'];
   const fixed=(side:Connection['start']['side']):side is Side=>!!side&&side!=='auto';
   const preferred={starts:fixed(connection.start.side)?[connection.start.side]:sides,
     ends:fixed(connection.end.side)?[connection.end.side]:sides};
   const constrained=fixed(connection.start.side)||fixed(connection.end.side);
-  const passes=constrained?[preferred,{starts:sides,ends:sides}]:[preferred];
-  let lastError:unknown;
-  for(const {starts,ends} of passes){
-    let best:ReturnType<typeof resolveFixedConnection>|undefined,bestCost=Infinity;
-    for(const [start,end] of starts.flatMap(start=>ends.map(end=>[start,end] as const))){
-    try{
-      const result=resolveFixedConnection(id,{...connection,start:{id:connection.start.id,side:start},end:{id:connection.end.id,side:end}},measured);
-      const distance=result.points.slice(1).reduce((sum,p,i)=>sum+Math.abs(p[0]-result.points[i][0])+Math.abs(p[1]-result.points[i][1]),0);
-      const cost=distance+Math.max(0,result.points.length-2)*18;
-      if(cost<bestCost){best=result;bestCost=cost;}
-    }catch(error){lastError=error;}
+  const tryPasses=(conn:Connection)=>{
+    const passes=constrained?[preferred,{starts:sides,ends:sides}]:[preferred];
+    let error:unknown;
+    for(const {starts,ends} of passes){
+      let best:ReturnType<typeof resolveFixedConnection>|undefined,bestCost=Infinity;
+      for(const [start,end] of starts.flatMap(start=>ends.map(end=>[start,end] as const))){
+        try{
+          const result=resolveFixedConnection(id,{...conn,start:{id:conn.start.id,side:start},end:{id:conn.end.id,side:end}},measured);
+          const distance=result.points.slice(1).reduce((sum,p,i)=>sum+Math.abs(p[0]-result.points[i][0])+Math.abs(p[1]-result.points[i][1]),0);
+          const cost=distance+Math.max(0,result.points.length-2)*18;
+          if(cost<bestCost){best=result;bestCost=cost;}
+        }catch(err){error=err;}
+      }
+      if(best)return {result:best};
     }
-    if(best)return best;
+    return {error};
+  };
+  const primary=tryPasses(connection);
+  if(primary.result)return primary.result;
+  let lastError=primary.error;
+  const invalidChannelTarget=lastError instanceof Error
+    && (lastError.message.includes('连线通道缺少有效引用') || lastError.message.includes('缺少可用的非旋转尺寸'));
+  // If an explicit outer corridor deadlocks geometrically, drop channels and route directly.
+  if(connection.channels?.length && !invalidChannelTarget){
+    const {channels:unused,...direct}=connection;void unused;
+    const withoutChannels=tryPasses(direct);
+    if(withoutChannels.result)return withoutChannels.result;
+    lastError=withoutChannels.error;
+  }
+  // Last-resort straight edge between valid measured endpoints (e.g. overlapping nodes)
+  // so rendering never aborts an otherwise complete diagram.
+  if(!invalidChannelTarget){
+    const elements=new Map(measured.map(element=>[element.id,element]));
+    const from=elements.get(connection.start.id),to=elements.get(connection.end.id);
+    if(from&&to&&hasConnectionOutline(from)&&hasConnectionOutline(to)&&!from.angle&&!to.angle){
+      try{
+        const startSide=connectionSide(connection.start,from,to);
+        const endSide=connectionSide(connection.end,to,from);
+        const start=anchor(connection.start.id,startSide,elements);
+        const end=anchor(connection.end.id,endSide,elements);
+        const [x,y]=start;
+        const dx=end[0]-x,dy=end[1]-y;
+        const tip:Point=Math.hypot(dx,dy)<1?[16,0]:[dx,dy];
+        return {id,type:'arrow' as const,x,y,points:[[0,0],tip] as Point[],
+          start:{id:connection.start.id},end:{id:connection.end.id}};
+      }catch{ /* fall through to original error */ }
+    }
   }
   throw lastError||new Error(`连线 ${id} 尚无可用的端点几何`);
 }

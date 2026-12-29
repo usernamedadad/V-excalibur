@@ -1,9 +1,9 @@
-import { normalizeSkeleton } from './normalizeSkeleton';
+import { normalizeSkeleton, normalizeTolerantSkeleton } from './normalizeSkeleton';
 import { expandCardContent } from './cardContent';
 
 /** A stock symbol's business label is a separate caption, never text over its artwork. */
-export function expandSkeleton(value:unknown):unknown[] {
-  const normalized=normalizeSkeleton(value);
+export function expandSkeleton(value:unknown, tolerant = false):unknown[] {
+  const normalized=tolerant ? normalizeTolerantSkeleton(value) : normalizeSkeleton(value);
   if(!normalized||typeof normalized!=='object'||Array.isArray(normalized))return [normalized];
   const element=normalized as Record<string,unknown>,label=element.label as Record<string,unknown>|undefined;
   if (Object.hasOwn(element, 'cardContent')) return expandCardContent(element);
@@ -18,10 +18,10 @@ export function expandSkeleton(value:unknown):unknown[] {
   return [{...symbol,groupIds,children:[...(Array.isArray(symbol.children)?symbol.children:[]),captionId]},caption];
 }
 
-export function expandFreshSkeleton(value: unknown) {
+export function expandFreshSkeleton(value: unknown, tolerant = false) {
   // Both preview records and final validation use the same normalization.
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return expandSkeleton(value);
+    return expandSkeleton(value, tolerant);
   }
   const element = { ...value } as Record<string, unknown>;
   if (element.type === 'frame' && !('children' in element)) element.children = [];
@@ -41,5 +41,5 @@ export function expandFreshSkeleton(value: unknown) {
     element.label = { ...element.label, strokeColor: element.strokeColorLabel };
     delete element.strokeColorLabel;
   }
-  return expandSkeleton(element);
+  return expandSkeleton(element, tolerant);
 }

@@ -456,8 +456,12 @@ export function useNativeExcalidrawGeneration(options: Options) {
             id: runId+':assistant', role: "assistant", ...(nativeEdit?{nativeEdit}:{}), content: partial ? (current.en ? "Updated the editable items in scope; other items were kept." : "已修改范围内可编辑的图元，其他图元保持不变。") : [...notes, ...(event.warnings || [])].filter(Boolean).join("\n\n")
               || (deletion ? (current.en ? 'Deleted the requested items.' : '已删除指定图元。') : action === "edit" ? (current.en ? "Edits applied and saved" : "修改已完成并保存") : "图表已生成并保存"),
             code: JSON.stringify({ runId, ...(deletion?{source:'local-native-command'}:{}), context:generationContext,outcome:'saved',
-              appearance:{style, lineStyle:action === 'edit' ? 'inherit' : drawingStyle.lineStyle}, records, previousAttempts,correctedNote,libraryCalls, presentation: event.presentation, warnings: event.warnings, diagnostics:event.diagnostics,
-              omittedConnections: [...converter.omittedConnections], timing, elements }), codeLanguage: "Excalidraw generation record",
+              appearance:{style, lineStyle:action === 'edit' ? 'inherit' : drawingStyle.lineStyle},
+              elementCount: elements.length,
+              records: records.length <= 120 ? records : undefined,
+              previousAttempts: previousAttempts.map(({ reason, diagnostic }) => ({ reason, diagnostic })),
+              correctedNote, libraryCalls, presentation: event.presentation, warnings: event.warnings, diagnostics:event.diagnostics,
+              omittedConnections: [...converter.omittedConnections], timing }), codeLanguage: "Excalidraw generation record",
             durationMs: completedAt - timing.requestedAt,
             libraryActivity:{calls:libraryCalls,used:usedLibraryItems(records,elements,libraryItems)},
           }];
@@ -495,6 +499,9 @@ export function useNativeExcalidrawGeneration(options: Options) {
       if (!completed) throw new Error("生成连接提前结束，原画布已保留");
     } catch (error) {
       previewQueue.dispose();
+      // The run settled (failed or explicitly cancelled) and prompt is restored below;
+      // clear session recovery marker so refreshing does not show a phantom interruption.
+      clearNativePrompt(nativePromptSessionStorage(), current.projectId, runId);
       if (!live()) return;
       if (previewVisible && sceneEditSignature(api.getSceneElements()) === signature) {
         api.updateScene({ elements: original, appState: { viewBackgroundColor: originalState.viewBackgroundColor,

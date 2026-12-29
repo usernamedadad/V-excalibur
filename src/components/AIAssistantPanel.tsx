@@ -5,6 +5,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowUp, CheckCircle2, Code2, FileText, Image as ImageIcon, Loader2, Redo2, Square, Undo2, X } from "lucide-react";
 import AssistantWelcome from './AssistantWelcome';
+import AssistantMarkdown from './AssistantMarkdown';
 import Image from "next/image";
 import { useChatStore } from "@/lib/stores/chatStore";
 import type { ChatMessage, ContextSource } from "@/lib/shared/types";
@@ -174,7 +175,9 @@ export default function AIAssistantPanel(props: AIAssistantPanelProps) {
             {messages.map((message, index) => <div key={message.id || index} className={`assistant-message-row flex min-w-0 ${message.role === "user" ? "flex-row-reverse" : ""}`}>
               <div className={`ai-message ${message.role === "user" ? "ai-message-user" : "ai-message-assistant"}`}>
                 {index === reasoningIndex && reasoningBlock}
-                {message.content && <p className={`assistant-reply-copy whitespace-pre-wrap ${message.pending ? "ai-streaming-text" : ""}`}>{message.pending && !message.progress && <Loader2 className="mr-1.5 inline-block size-3.5 animate-spin align-[-2px]" />}{message.content}</p>}
+                {message.content && (message.role === "assistant" && !message.pending
+                  ? <AssistantMarkdown text={message.content} />
+                  : <p className={`assistant-reply-copy whitespace-pre-wrap ${message.pending ? "ai-streaming-text" : ""}`}>{message.pending && !message.progress && <Loader2 className="mr-1.5 inline-block size-3.5 animate-spin align-[-2px]" />}{message.content}</p>)}
                 {message.libraryActivity&&<LibraryActivity value={message.libraryActivity} pending={message.pending} en={locale==='en'}/>}
                 {message.attachment && <ChatImageAttachment message={message} en={locale === 'en'}
                   active={pending.activeImageBatchId === message.attachment.batchId} disabled={composerBusy}

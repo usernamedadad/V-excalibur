@@ -114,9 +114,13 @@ it.each(['error','tool_calls','insufficient_system_resource'])('does not overrid
   const body=await output().text();expect(body).toContain('"type":"error"');expect(body).not.toContain('"type":"complete"');
 });
 
-it('redacts provider errors even when they reflect a credential', async () => {
+it('redacts provider errors even when they reflect a credential and surfaces actionable status reasons', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('test-secret reflected provider body', { status: 500 })));
-  const body = await output().text();expect(body).not.toContain('test-secret');expect(body).not.toContain('reflected');expect(body).toContain('"type":"error"');
+  const body = await output().text();expect(body).not.toContain('test-secret');expect(body).not.toContain('reflected');expect(body).toContain('"type":"error"');expect(body).toContain('暂时不可用');
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('test-secret invalid key', { status: 401 })));
+  const authBody = await output().text();expect(authBody).not.toContain('test-secret');expect(authBody).toContain('API 密钥无效或已过期');
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('test-secret rate limit', { status: 429 })));
+  const rateBody = await output().text();expect(rateBody).not.toContain('test-secret');expect(rateBody).toContain('请求过于频繁');
 });
 
 it('aborts the actual upstream stream when the client cancels', async () => {

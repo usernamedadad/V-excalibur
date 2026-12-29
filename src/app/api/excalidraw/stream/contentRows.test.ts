@@ -58,15 +58,19 @@ it('streams authored cards inside a region without rows, finishes once and prese
   expect(records.findIndex(record => record.type === 'upsert')).toBeLessThan(records.findIndex(record => record.type === 'finish'));
 });
 
-it('keeps invalid explicit row references rejected without exposing the repair protocol in chat', async () => {
+it('repairs invalid explicit row references once and sanitizes them on the final attempt instead of aborting', async () => {
   const invalid = structuredClone(source);
   Object.assign(invalid.elements[0], { children: ['gateway', 'queue', 'report'], contentRows: [['gateway', 'report']] });
   vi.mocked(callLLMStream).mockImplementation(async () => upstream(invalid));
-  const events = await generate(), error = events.at(-1)!;
-  expect(error.type).toBe('error');
-  expect(error.message).toBe('这次生成的图形结构未能完成，原画布已保留。请重试。');
-  expect(error.diagnostic).toMatchObject({ stage: 'format', code: 'invalid-scene' });
-  expect(error.diagnostic.reason).toContain('实际主体');
+  const events = await generate();
+  expect(callLLMStream).toHaveBeenCalledTimes(2);
+  expect(events.some(event => event.type === 'generation-reset' && event.diagnostic?.reason?.includes('实际主体'))).toBe(true);
+  expect(events.at(-1)?.type).toBe('complete');
+  const records = events.filter(event => event.type === 'record').map(event => event.record);
+  const resetRecords = records.slice(records.findLastIndex(r => r.type === 'action'));
+  const design = new NativeDesign();
+  resetRecords.forEach(record => design.accept(record));
+  expect(() => design.assertComplete()).not.toThrow();
 });
 
 it.each([false,true])('publishes normalized final scene channels without losing arrows, literal scene=%s', async literal => {

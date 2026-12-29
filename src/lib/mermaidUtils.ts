@@ -122,7 +122,35 @@ export function sanitizeMermaidCode(code: string): string {
     }
   }
 
-  // Fix 2: erDiagram 中类似的语法问题（虽然较少见，但做防御性处理）
+  // Fix 2: flowchart / graph 中常见未加引号的特殊字符标签（如括号、冒号、花括号）
+  if (/^\s*(?:flowchart|graph)\s+/m.test(sanitized)) {
+    sanitized = sanitized
+      .split('\n')
+      .map(line => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('%%') || /^(?:subgraph|style|classDef|class|linkStyle|click|direction)\b|^end\s*$/.test(trimmed)) {
+          return line;
+        }
+        // Quote plain rectangular labels like `A[处理 (异步)]` -> `A["处理 (异步)"]`
+        // while preserving special shapes ([...]), [(...)], [[...]], [/.../], [\...\].
+        let next = line.replace(/(\b[A-Za-z_][A-Za-z0-9_]*)\[([^\]"\n]+)\]/g, (full, id: string, rawLabel: string) => {
+          const inner = rawLabel.trim();
+          const isSpecialShape = (inner.startsWith('(') && inner.endsWith(')'))
+            || (inner.startsWith('[') && inner.endsWith(']'))
+            || ((inner.startsWith('/') || inner.startsWith('\\')) && (inner.endsWith('/') || inner.endsWith('\\')));
+          if (!inner || isSpecialShape) return full;
+          if (!/[():;{}<>]/.test(inner)) return full;
+          return `${id}["${rawLabel}"]`;
+        });
+        // Rewrite bare reserved keyword `end` when used as a flowchart node ID on an edge.
+        next = next.replace(/(-->|==>|-\.->|<-->|---)\s*(\|[^|\n]*\|\s*)?end(?=\s*(?:$|[[\({]))/g, '$1 $2endNode');
+        next = next.replace(/^(\s*)end(?=\s*(?:-->|==>|-\.->|<-->|---|\s*\[|\s*\(|\s*\{))/, '$1endNode');
+        return next;
+      })
+      .join('\n');
+  }
+
+  // Fix 3: erDiagram 中类似的语法问题（虽然较少见，但做防御性处理）
   if (/^\s*erDiagram/m.test(sanitized)) {
     const erArrowUnion = "\\|\\|--o\\{|o\\o--\\|\\|\\}|\\}o--\\||\\|--\\{";
     const erPattern = new RegExp(

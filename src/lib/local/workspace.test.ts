@@ -72,3 +72,30 @@ it('rejects stale approval, chat and autosave after a background-only change', a
   expect(await getProject(original.id)).toEqual(newer);
   expect(await getProjectHistory(original.id)).toHaveLength(2);
 });
+
+it('caps stored versions while preserving every distinct draft and compacting oversized archived logs', async () => {
+  const p = await createProject({ name: '高频编辑' });
+  const bigLog = 'x'.repeat(40_000);
+  await updateProject(p.id, {
+    startNewDraft: true,
+    excalidrawSource: 'native',
+    excalidrawData: { elements: [{ id: 'd1', type: 'rectangle', x: 0, y: 0, width: 100, height: 60 }] },
+    messages: [{ id: 'm1', role: 'assistant', content: 'done', code: bigLog, codeLanguage: 'Excalidraw generation record' }],
+  });
+  const firstDraftId = (await getProject(p.id)).draftId;
+  await updateProject(p.id, {
+    startNewDraft: true,
+    excalidrawSource: 'native',
+    excalidrawData: { elements: [{ id: 'd2', type: 'rectangle', x: 20, y: 20, width: 120, height: 60 }] },
+  });
+  for (let i = 0; i < 45; i++) {
+    await updateProject(p.id, {
+      excalidrawData: { elements: [{ id: `d2-${i}`, type: 'rectangle', x: i * 10, y: 20, width: 120, height: 60 }] },
+    });
+  }
+  const versions = await getProjectHistory(p.id);
+  expect(versions.length).toBeLessThanOrEqual(40);
+  expect(versions.some(v => v.snapshot.draftId === firstDraftId)).toBe(true);
+  const archivedWithLog = versions.find(v => v.snapshot.messages?.some(m => m.id === 'm1'));
+  expect(archivedWithLog?.snapshot.messages?.find(m => m.id === 'm1')?.code).toBeUndefined();
+});

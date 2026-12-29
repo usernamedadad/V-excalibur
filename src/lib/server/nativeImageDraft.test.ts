@@ -27,11 +27,15 @@ it.each([
   expect(records.flatMap(record=>record.type==='upsert'?record.elements:[]).some(element=>element.type==='library')).toBe(false);
 });
 
-it('rejects an invalid second response without accepting a substitute or trying a third call',async()=>{
+it('downgrades persistent unknown library references on the second response without a third call, while still rejecting empty output',async()=>{
   const invalid=scene([{id:'gateway',type:'library',libraryItemId:'invented',x:0,y:0,width:100,height:50}]);
   const correct=vi.fn().mockResolvedValue(invalid);
-  await expect(validateImageDraft(invalid,correct)).rejects.toBeInstanceOf(NativeImageDraftError);
+  const records=await validateImageDraft(invalid,correct);
   expect(correct).toHaveBeenCalledOnce();
+  expect(records.flatMap(r=>r.type==='upsert'?r.elements:[])).toContainEqual(expect.objectContaining({id:'gateway',type:'rectangle'}));
+  const broken=vi.fn().mockResolvedValue('{}');
+  await expect(validateImageDraft('{}',broken)).rejects.toBeInstanceOf(NativeImageDraftError);
+  expect(broken).toHaveBeenCalledOnce();
 });
 
 it('preserves provider errors and cancellation instead of disguising them as image decoding failures',async()=>{

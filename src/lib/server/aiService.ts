@@ -150,7 +150,8 @@ export async function callLLMStream(
   messages: LLMMessage[],
   config: LLMRuntimeConfig,
   options: { signal?: AbortSignal; maxTokens?: number; timeoutMs?: number; reasoningEffort?: ReasoningEffort;
-    responseFormat?: LLMResponseFormat; includeUsage?: boolean; temperature?: number; useProviderOutputLimit?: boolean; tools?:ModelTool[] } = {},
+    responseFormat?: LLMResponseFormat; includeUsage?: boolean; temperature?: number; useProviderOutputLimit?: boolean;
+    tools?: ModelTool[]; retryTransientHttp?: boolean } = {},
 ): Promise<ReadableStream<Uint8Array>> {
   const anthropic = modelApiStyle(config) === 'anthropic';
   const host = new URL(config.baseUrl).hostname;
@@ -179,13 +180,26 @@ export async function callLLMStream(
       effort: options.reasoningEffort, initial: payload.providerParameters ?? {}, signal: lifetime.signal,
       maxTokens: payload.max_tokens ?? config.maxTokens, stream: true,
       send: outputLimitSender(payload.max_tokens, lifetime.signal, async (parameters, limit) => {
-      payload.max_tokens = limit;
-      return retryModelConnection(() => modelFetch(apiUrl(config.baseUrl, anthropic), {
-      method: "POST",
-      headers: apiHeaders(config.apiKey, anthropic),
-      body: JSON.stringify(wirePayload({ ...payload, providerParameters: parameters }, config.modelId, anthropic, config.baseUrl)),
-      signal: lifetime.signal,
-      }),lifetime.signal,isExperienceModelRequest()?async()=>{billedAttempt=await reserveExperienceAttempt();}:undefined); }),
+        payload.max_tokens = limit;
+        const beforeSend = isExperienceModelRequest() ? async () => { billedAttempt = await reserveExperienceAttempt(); } : undefined;
+        const dispatch = () => retryModelConnection(() => modelFetch(apiUrl(config.baseUrl, anthropic), {
+          method: "POST",
+          headers: apiHeaders(config.apiKey, anthropic),
+          body: JSON.stringify(wirePayload({ ...payload, providerParameters: parameters }, config.modelId, anthropic, config.baseUrl)),
+          signal: lifetime.signal,
+        }), lifetime.signal, beforeSend);
+        let res = await dispatch();
+        // One bounded pre-stream retry on transient upstream overload/gateway failures (never 401/403/400).
+        // Shared experience accounts only retry gateway blips (502/504) so 429/503 aren't amplified; BYOK retries 429/502/503/504.
+        const retryStatuses = !options.retryTransientHttp ? []
+          : isExperienceModelRequest() ? [502, 504] : [429, 502, 503, 504];
+        if (retryStatuses.includes(res.status) && !lifetime.signal.aborted) {
+          await res.body?.cancel().catch(() => {});
+          await waitForRetry(800, lifetime.signal);
+          res = await dispatch();
+        }
+        return res;
+      }),
     });
     observeNativeGeneration({ type: "request", at: Date.now(), modelId: config.modelId, providerHost: host,
       maxTokens: payload.max_tokens, reasoningEffort: typeof parameters.reasoning_effort === 'string' ? parameters.reasoning_effort : undefined,

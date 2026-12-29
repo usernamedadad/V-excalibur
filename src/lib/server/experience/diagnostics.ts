@@ -3,9 +3,12 @@ import { getRedisClient } from '@/lib/redis';
 const stages = ['request', 'reading', 'generating', 'reviewing', 'refining', 'assembling', 'saving', 'material', 'format', 'render', 'save', 'stream', 'content', 'presentation', 'expression'] as const;
 const categories = ['unsupported_image', 'invalid_image', 'context_limit', 'model_output', 'provider_auth', 'provider_rate_limit', 'provider_error', 'timeout', 'connection_error', 'stream_interrupted', 'invalid_stream', 'cancelled', 'internal_error'] as const;
 export type GenerationStage = typeof stages[number];
+const SAFE_CODE = /^[a-z0-9_-]{1,48}$/;
 export interface GenerationFailure {
   category: typeof categories[number];
   stage: GenerationStage;
+  code?: string;
+  resets?: number;
   status?: number;
   termination?: 'provider_eof'|'provider_read'|'response_eof';
 }
@@ -26,13 +29,25 @@ export function generationFailure(value: unknown, stage: GenerationStage = 'requ
   else if (/暂不适合重绘/.test(message)) category = 'unsupported_image';
   else if (/不支持图片输入|图片无法读取|有效图片|图片格式|图片.*4MB/.test(message)) category = 'invalid_image';
   else if (code === 401 || code === 403 || /密钥无效|密钥.*过期|HTTP (401|403)/.test(message)) category = 'provider_auth';
-  else if (code === 429 || /模型服务繁忙|HTTP 429/.test(message)) category = 'provider_rate_limit';
-  else if (/图形数据不完整|模型未完整输出|模型输出被截断|未能生成有效的 Mermaid|图形结构|连线布局|素材.*不匹配|不可用的素材/.test(message) || ['material', 'format', 'render'].includes(stage)) category = 'model_output';
+  else if (code === 429 || /模型服务繁忙|请求过于频繁|HTTP 429/.test(message)) category = 'provider_rate_limit';
+  else if (/图形数据不完整|模型未完整输出|模型输出被截断|思考阶段已达到服务端输出预算|未能生成有效的 Mermaid|图形结构|连线布局|素材.*不匹配|不可用的素材/.test(message) || ['material', 'format', 'render'].includes(stage)) category = 'model_output';
   else if (/连接提前结束/.test(message)) category = 'stream_interrupted';
   else if (/fetch failed|connect|ECONN|ENOTFOUND|网络|连接失败/i.test(message)) category = 'connection_error';
-  else if (/模型.*失败|模型未能|HTTP \d{3}/.test(message) || code && code >= 500) category = 'provider_error';
+  else if (/模型.*失败|模型未能|模型服务暂时不可用|HTTP \d{3}/.test(message) || code && code >= 500) category = 'provider_error';
+  const rawDiagCode = typeof diagnostic.code === 'string' && SAFE_CODE.test(diagnostic.code) ? diagnostic.code : undefined;
+  const inferredCode = rawDiagCode ?? (
+    /思考阶段已达到服务端输出预算/.test(message) ? 'thinking_budget_exhausted'
+      : /模型输出被截断/.test(message) ? 'truncated'
+      : /未能生成有效的 Mermaid/.test(message) ? 'mermaid_invalid'
+      : undefined
+  );
   const t=event.termination;
-  return { category, stage, ...(category==='stream_interrupted' && (t==='provider_eof'||t==='provider_read')?{termination:t}:{}), ...(code && Number.isInteger(code) && code >= 100 && code <= 599 ? { status: code } : {}) };
+  return {
+    category, stage,
+    ...(inferredCode ? { code: inferredCode } : {}),
+    ...(category==='stream_interrupted' && (t==='provider_eof'||t==='provider_read')?{termination:t}:{}),
+    ...(code && Number.isInteger(code) && code >= 100 && code <= 599 ? { status: code } : {}),
+  };
 }
 
 export function interruptionFailure(signal: AbortSignal, stage: GenerationStage): GenerationFailure {
@@ -45,12 +60,25 @@ export async function recordGenerationFailure(task: { taskId: string; modelId: s
     if (!/^[a-f0-9-]{36}$/i.test(task.taskId) || !/^[a-zA-Z0-9/_.:-]{1,120}$/.test(task.modelId)) return;
     if (!['excalidraw', 'mermaid', 'image'].includes(task.target) || !['failed', 'cancelled'].includes(task.outcome)) return;
     const now = Date.now();
+    const safeCode = typeof detail.code === 'string' && SAFE_CODE.test(detail.code) ? detail.code : undefined;
+    const resets = typeof detail.resets === 'number' && Number.isSafeInteger(detail.resets) && detail.resets > 0
+      ? Math.min(5, detail.resets) : undefined;
     const record = { taskId: task.taskId, modelId: task.modelId, target: task.target, outcome: task.outcome,
       category: categories.includes(detail.category) ? detail.category : 'internal_error', stage: generationStage(detail.stage, 'request'),
+      ...(safeCode ? { code: safeCode } : {}),
+      ...(resets ? { resets } : {}),
       ...(detail.status && Number.isInteger(detail.status) && detail.status >= 100 && detail.status <= 599 ? { status: detail.status } : {}),
       ...(detail.category==='stream_interrupted'&&['provider_eof','provider_read','response_eof'].includes(detail.termination||'')?{termination:detail.termination}:{}),
       elapsedMs: Math.max(0, Math.min(3_600_000, Math.round(now - startedAt))), at: new Date(now).toISOString() };
-    await getRedisClient().set(`autoflow:experience:diagnostic:v1:${task.taskId}`, JSON.stringify(record), { ex: 14 * 86400, nx: true });
+    const redis = getRedisClient();
+    await redis.set(`autoflow:experience:diagnostic:v1:${task.taskId}`, JSON.stringify(record), { ex: 14 * 86400, nx: true });
+    if (task.outcome === 'failed' && typeof redis.hincrby === 'function') {
+      const day = Math.floor((now + 28_800_000) / 86_400_000);
+      const bucketKey = `autoflow:experience:diag-counts:v1:${day}`;
+      const field = `${record.category}:${safeCode || record.stage}`;
+      await redis.hincrby(bucketKey, field, 1).catch(() => {});
+      if (typeof redis.expire === 'function') await redis.expire(bucketKey, 14 * 86400).catch(() => {});
+    }
   } catch {
     // Diagnostics must never change generation/accounting outcomes. No raw errors in logs.
     console.warn('[generation-diagnostic] write_failed');

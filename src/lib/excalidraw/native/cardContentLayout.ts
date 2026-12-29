@@ -91,8 +91,9 @@ export function layoutCardContents(scene: SceneElement[], declarations: readonly
       while (artWidth > minimum && family.cards.some(splitsWord)) artWidth = Math.max(minimum,artWidth-8);
     }
     const artHeight = horizontal ? Math.min(artworkHeight, artWidth * artworkHeight / artworkWidth) : artworkHeight;
-    const textWidth = horizontal ? availableText - artWidth : width - 2 * pad;
-    if (textWidth < 48) throw new Error('组合卡片过窄，无法保留可读文字');
+    const rawTextWidth = horizontal ? availableText - artWidth : width - 2 * pad;
+    const textWidth = Math.max(64, rawTextWidth);
+    const effectiveWidth = textWidth > rawTextWidth ? width + (textWidth - rawTextWidth) : width;
     const measured = family.cards.map(card => {
       const get = (id?: string) => id ? byId.get(id) : undefined;
       const texts: Texts = { title: wrapped(get(card.slots.title), textWidth, measureText)!,
@@ -121,7 +122,7 @@ export function layoutCardContents(scene: SceneElement[], declarations: readonly
     const alignBodyLeft = horizontal || measured.some(item => Number(item.texts.body?.height || 0) > Number(item.texts.body?.fontSize || 14) * 1.8);
     for (const { card, texts, marks } of measured) {
       const x = Number(card.frame.x), y = Number(card.frame.y);
-      replacements.set(card.frame.id, { ...card.frame, width, height });
+      replacements.set(card.frame.id, { ...card.frame, width: effectiveWidth, height });
       const textX = x + inset + (horizontal ? artWidth + artGap : 0);
       const titleY = y + (horizontal ? (height-textHeight)/2 : pad + (illustrated ? artworkHeight + 14 : 0));
       replacements.set(texts.title.id, { ...texts.title, x: textX, y: titleY, textAlign: horizontal ? 'left' : 'center' });
@@ -134,7 +135,7 @@ export function layoutCardContents(scene: SceneElement[], declarations: readonly
         const art = artworkFor(scene, [optionalId], measure);
         const members = scene.filter(e => e.id === optionalId || libraryInstanceId(e) === optionalId);
         members.forEach(e=>omitted.add(e.id));
-        const size = 44, optionalGap = 10, available = width - 2 * pad - size - optionalGap;
+        const size = 44, optionalGap = 10, available = effectiveWidth - 2 * pad - size - optionalGap;
         // Preserve the box and font. Try the same text with a narrower
         // native line break, then require actual glyph widths and real padding.
         const fTitle = wrapped(byId.get(card.slots.title),available,measureText);

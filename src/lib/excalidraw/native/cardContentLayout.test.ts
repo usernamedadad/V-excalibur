@@ -184,3 +184,12 @@ it('preserves room for labels and artwork in compact new diagrams without changi
   expect(compact.find(e=>e.text==='Support')?.width).toBeGreaterThan(100);
   expect(compact.map(e=>e.id)).toEqual(original.map(e=>e.id));
 });
+
+
+it('auto-widens ultra-narrow composite cards instead of throwing a layout error', () => {
+  const raw = card('narrow', '简短说明', 80);
+  const d = expandSkeleton({ ...raw, cardContent: { ...raw.cardContent, layout: 'icon-left' } }) as NativeSkeleton[];
+  const after = layoutCardContents(scene(d), d, measureText, bounds);
+  expect(Number(after.find(e => e.id === 'narrow')?.width)).toBeGreaterThan(80);
+  expect(Number(after.find(e => e.id === 'narrow__card_body')?.width)).toBeGreaterThanOrEqual(64);
+});

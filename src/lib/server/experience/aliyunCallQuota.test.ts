@@ -42,7 +42,7 @@ it('ignores old monetary reservations, records usage, and counts internal calls 
   await run('settle','user',{id:'calls',outcome:'failed'});
   expect(Number(await redis.hget('test',daily()))).toBe(2);
   expect(Number(await redis.hget('test','spent:aliyun-shared'))).toBe(999999999);
-  expect((await run('status')).personalDailyRequests).toBe(1);
+  expect((await run('status')).personalDailyRequests).toBe(0);
 });
 it('migrates retained historical attempts once and preserves the lifetime count across key rotation and midnight',async()=>{
   await set('t:old-today',{account:'aliyun-shared',attempts:7,billingDay:String(day()),state:'failed'});

@@ -233,3 +233,25 @@ it('keeps ordered multi-channel detours after recovering blocked ports',()=>{
   for(const node of nodes.slice(0,2))expect(path.slice(1).some((p,i)=>crossesBox(path[i],p,
     {x:node.x,y:node.y,right:node.x+node.width,bottom:node.y+node.height}))).toBe(false);
 });
+
+
+it('falls back gracefully when nodes overlap completely or a channel deadlocks',()=>{
+  const overlapping=[
+    {id:'a',type:'rectangle',x:100,y:100,width:120,height:80},
+    {id:'b',type:'rectangle',x:100,y:100,width:120,height:80},
+  ];
+  const straight=resolveConnection('overlap',{start:{id:'a',side:'right'},end:{id:'b',side:'left'}},overlapping);
+  expect(straight.start.id).toBe('a');
+  expect(straight.end.id).toBe('b');
+  expect(straight.points.length).toBeGreaterThanOrEqual(2);
+  const deadlocked=[
+    {id:'a',type:'rectangle',x:0,y:0,width:100,height:60},
+    {id:'b',type:'rectangle',x:220,y:0,width:100,height:60},
+  ];
+  // Channel passes directly through node b horizontally, deadlocking every side pair with channels active.
+  const recovered=resolveConnection('deadlock',{start:{id:'a',side:'right'},end:{id:'b',side:'left'},
+    channels:[{axis:'y',side:'min',of:['a'],gap:12},{axis:'y',side:'max',of:['a'],gap:12}]},deadlocked);
+  expect(recovered.start.id).toBe('a');
+  expect(recovered.end.id).toBe('b');
+  expect(recovered.points.length).toBeGreaterThanOrEqual(2);
+});

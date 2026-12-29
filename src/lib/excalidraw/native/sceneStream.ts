@@ -40,10 +40,13 @@ export class NativeSceneDecoder {
   get title(){return this.parsedTitle;}
   private pendingDraftRemovals = new Set<string>();
   private acceptedRecords: NativeRecord[] = [];
+  readonly skippedElementErrors: string[] = [];
   constructor(private requireAction = false,private replaceableDraftIds:ReadonlySet<string>=new Set(),
-    private readonly freshDrawing = false) {}
+    private readonly freshDrawing = false, private readonly tolerant = false) {}
 
-  private expand = (value: unknown) => this.freshDrawing ? expandFreshSkeleton(value) : expandSkeleton(value);
+  private expand = (value: unknown) => this.freshDrawing
+    ? expandFreshSkeleton(value, this.tolerant)
+    : expandSkeleton(value, this.tolerant);
 
   /** After a failed feed, retain complete validated records from that chunk.
    * The invalid element itself never enters the recoverable draft. */
@@ -84,7 +87,13 @@ export class NativeSceneDecoder {
         const rest=this.buffer.slice(this.cursor);
         if(rest.startsWith('```')){this.cursor+=3;this.fenceClosed=true;continue;}
         if(!final&&'```'.startsWith(rest))break;
+        if (this.tolerant) { this.cursor = this.buffer.length; break; }
         throw new Error('场景代码块结尾无效');
+      }
+      if (this.phase === 'done' && this.tolerant) {
+        // Ignore harmless trailing prose/newlines after a complete JSON root object.
+        this.cursor = this.buffer.length;
+        break;
       }
       if(this.phase==='start')this.jsonStart=this.cursor;
       this.consume(char);
@@ -92,10 +101,46 @@ export class NativeSceneDecoder {
     }
     if (final) {
       if (this.phase !== "done" || this.tokenStart >= 0) throw new Error("模型场景 JSON 不完整，未提交预览");
-      if(this.fenced&&!this.fenceClosed)throw new Error('场景代码块未完整结束');
+      if(this.fenced&&!this.fenceClosed&&!this.tolerant)throw new Error('场景代码块未完整结束');
       let value: unknown;
       try { value = JSON.parse(this.buffer.slice(this.jsonStart,this.jsonEnd)); } catch { throw new Error("模型场景 JSON 无效"); }
-      if(value&&typeof value==='object'&&'elements' in value&&Array.isArray(value.elements))value={...value,elements:value.elements.flatMap(this.expand)};
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        const obj = { ...(value as Record<string, unknown>) };
+        if (typeof obj.note === 'string') {
+          const trimmed = obj.note.trim();
+          obj.note = trimmed ? trimmed.slice(0, 1200) : (this.tolerant ? '已生成图表' : obj.note);
+        }
+        if (typeof obj.title === 'string') {
+          const trimmed = obj.title.trim();
+          obj.title = trimmed ? trimmed.slice(0, 120) : (this.tolerant ? '未命名图稿' : obj.title);
+        }
+        if (Array.isArray(obj.removeIds) && this.tolerant) {
+          obj.removeIds = [...new Set(obj.removeIds.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 120))];
+        }
+        if (Array.isArray(obj.elements)) {
+          if (this.tolerant) {
+            const validElements: unknown[] = [];
+            const seen = new Set<string>();
+            for (const rawElement of obj.elements) {
+              try {
+                const expanded = this.expand(rawElement);
+                const parsed = z.array(skeletonSchema).safeParse(expanded);
+                if (!parsed.success) continue;
+                const unique = parsed.data.filter(item => {
+                  if (seen.has(item.id)) return false;
+                  seen.add(item.id);
+                  return true;
+                });
+                validElements.push(...unique);
+              } catch { /* Already recorded during streaming scan */ }
+            }
+            obj.elements = validElements;
+          } else {
+            obj.elements = obj.elements.flatMap(this.expand);
+          }
+        }
+        value = obj;
+      }
       const result = sceneSchema.safeParse(value);
       if (!result.success) throw new Error(`模型场景格式无效：${result.error.issues[0]?.message}`);
       if (this.requireAction && !result.data.action) throw new Error("模型未声明生成或修改操作，原图已保留");
@@ -104,7 +149,7 @@ export class NativeSceneDecoder {
       // create/replace and an empty/no-op edit keep the full contract.
       if (result.data.elements === undefined && (result.data.action !== 'edit' || !result.data.removeIds?.length || this.freshDrawing))
         throw new Error("Only a removal-only edit may omit elements");
-      if (result.data.removeIds?.some(id => this.ids.has(id)&&!this.replaceableDraftIds.has(id))) throw new Error("同一元素不能同时更新和删除");
+      if (!this.tolerant && result.data.removeIds?.some(id => this.ids.has(id)&&!this.replaceableDraftIds.has(id))) throw new Error("同一元素不能同时更新和删除");
       const removed=[...this.pendingDraftRemovals].filter(id=>!this.ids.has(id));
       if(removed.length)records.push({type:'remove',ids:removed});
       records.push({ type: "finish", title: result.data.title });
@@ -184,24 +229,48 @@ export class NativeSceneDecoder {
       const id=value && typeof value==='object' && 'id' in value ? String(value.id).slice(0,80) : '?';
       let expanded: unknown[];
       try { expanded=this.expand(value); }
-      catch (error) { throw new Error(`模型元素格式无效（${id}）：${error instanceof Error ? error.message : '图元展开失败'}`); }
+      catch (error) {
+        const message = `模型元素格式无效（${id}）：${error instanceof Error ? error.message : '图元展开失败'}`;
+        if (this.tolerant) {
+          this.skippedElementErrors.push(message);
+          this.phase = "afterElement";
+          this.afterComma = false;
+          return;
+        }
+        throw new Error(message);
+      }
       const parsed = z.array(skeletonSchema).safeParse(expanded);
       if (!parsed.success) {
         const connectionProblem=invalidConnection(value);
-        if(connectionProblem)throw new Error(`模型元素格式无效（${id}）：${connectionProblem}`);
         const firstIssue=parsed.error.issues[0];
         const declarative=value && typeof value==='object' && 'connection' in value;
         const issue=firstIssue?.code==='invalid_union'
           ? firstIssue.errors[declarative ? 1 : 0]?.[0] ?? firstIssue : firstIssue;
-        throw new Error(`模型元素格式无效（${id} · ${issue?.path.join('.')}）：${issue?.message}`);
+        const message = connectionProblem
+          ? `模型元素格式无效（${id}）：${connectionProblem}`
+          : `模型元素格式无效（${id} · ${issue?.path.join('.')}）：${issue?.message}`;
+        if (this.tolerant) {
+          this.skippedElementErrors.push(message);
+          this.phase = "afterElement";
+          this.afterComma = false;
+          return;
+        }
+        throw new Error(message);
       }
-      const elements = parsed.data;
-      for(const element of elements){
-        if (this.ids.has(element.id)) throw new Error("模型场景包含重复元素 ID");
+      const elements: z.infer<typeof skeletonSchema>[] = [];
+      for(const element of parsed.data){
+        if (this.ids.has(element.id)) {
+          if (this.tolerant) {
+            this.skippedElementErrors.push(`重复元素 ID（${element.id}）`);
+            continue;
+          }
+          throw new Error("模型场景包含重复元素 ID");
+        }
         this.ids.add(element.id);
+        elements.push(element);
       }
       if (this.ids.size > 1500) throw new Error("模型场景元素过多");
-      this.publish({ type: "upsert", elements },records);
+      if (elements.length) this.publish({ type: "upsert", elements },records);
       this.phase = "afterElement";
       this.afterComma = false;
     } else {
@@ -211,18 +280,29 @@ export class NativeSceneDecoder {
         this.actionDeclared=true;records.push(...this.beforeAction);this.beforeAction=[];
       }
       if (this.key === "note") {
-        const record = recordSchema.parse({ type: "note", text: value });
-        this.noteText = String(value);
+        const rawNote = typeof value === 'string'
+          ? (value.trim() ? value.trim().slice(0, 1200) : (this.tolerant ? '已生成图表' : value))
+          : value;
+        const record = recordSchema.parse({ type: "note", text: rawNote });
+        this.noteText = String(rawNote);
         records.push(record);
       }
       if (this.key === "removeIds") {
-        const ids = sceneSchema.shape.removeIds.parse(value)!;
+        const rawIds = this.tolerant && Array.isArray(value)
+          ? [...new Set(value.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 120))]
+          : value;
+        const ids = sceneSchema.shape.removeIds.parse(rawIds)!;
         if (new Set(ids).size !== ids.length) throw new Error("模型场景包含重复删除 ID");
         const immediate=ids.filter(id=>!this.replaceableDraftIds.has(id));
         ids.filter(id=>this.replaceableDraftIds.has(id)).forEach(id=>this.pendingDraftRemovals.add(id));
         for (let index = 0; index < immediate.length; index += 200) this.publish({ type: "remove", ids: immediate.slice(index, index + 200) },records);
       }
-      if (this.key === "title") this.parsedTitle=sceneSchema.shape.title.parse(value);
+      if (this.key === "title") {
+        const rawTitle = typeof value === 'string'
+          ? (value.trim() ? value.trim().slice(0, 120) : (this.tolerant ? '未命名图稿' : value))
+          : value;
+        this.parsedTitle=sceneSchema.shape.title.parse(rawTitle);
+      }
       this.phase = "afterValue";
     }
   }

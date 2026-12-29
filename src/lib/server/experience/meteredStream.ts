@@ -5,14 +5,15 @@ import { generationFailure, generationStage, interruptionFailure, type Generatio
 export function meteredStream(body:ReadableStream<Uint8Array>, signal:AbortSignal,
   settle:(outcome:'succeeded'|'failed'|'cancelled', detail?:GenerationFailure)=>Promise<void>, acceptsReply=false) {
   const reader=body.getReader(), decoder=new TextDecoder();
-  let buffer='', completed=false, failed=false, settled=false, cancelled=false;
+  let buffer='', completed=false, failed=false, settled=false, cancelled=false, resets=0;
   let stage:GenerationStage='generating', failure:GenerationFailure|undefined;
   const observe=(frame:string)=>{
     const data=sseData(frame).trim();
     if(!data || data==='[DONE]')return;
     const event=JSON.parse(data);
     stage=generationStage(event.stage,stage);
-    if(event.type==='error'){failed=true;failure=generationFailure(event,stage);}
+    if(event.type==='generation-reset')resets++;
+    if(event.type==='error'){failed=true;failure={...generationFailure(event,stage),...(resets?{resets}:{})};}
     if(event.type==='complete' || (acceptsReply && event.type==='reply' &&
         typeof event.text==='string' && event.text.trim()))completed=true;
   };

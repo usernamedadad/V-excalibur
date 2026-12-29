@@ -50,8 +50,15 @@ it('fails closed on an aborted command and preserves scoped test cleanup',async(
   expect(mocks.del).toHaveBeenCalledWith('test-only-key');
 });
 
-it('preserves the statistics endpoint hash format, including missing hashes',async()=>{
-  configure();mocks.hgetall.mockResolvedValueOnce([]).mockResolvedValueOnce(['stats:dispatched','3']);
+it('preserves the statistics endpoint hash format, including missing hashes and object responses',async()=>{
+  configure();
+  mocks.hgetall
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce(['stats:dispatched','3'])
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({'stats:dispatched':'5','stats:failed':'1'});
   expect(await redisCommand(['HGETALL','missing'])).toEqual([]);
   expect(await redisCommand(['HGETALL','ledger'])).toEqual(['stats:dispatched','3']);
+  expect(await redisCommand(['HGETALL','null-hash'])).toEqual([]);
+  expect(await redisCommand(['HGETALL','object-hash'])).toEqual(['stats:dispatched','5','stats:failed','1']);
 });

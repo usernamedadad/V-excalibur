@@ -16,14 +16,45 @@ export async function requireProject(id:string) {
   if(!project)throw new Error("本地项目不存在 / Local project not found");
   return project;
 }
+const MAX_VERSIONS_PER_PROJECT = 40;
+const MAX_ARCHIVED_CODE_CHARS = 32_768;
+
+function compactSnapshotForHistory(project: ProjectRecord): ProjectRecord {
+  const copy = structuredClone(project);
+  if (copy.messages?.length) {
+    copy.messages = copy.messages.map(message =>
+      message.code && message.codeLanguage !== 'Mermaid' && message.code.length > MAX_ARCHIVED_CODE_CHARS
+        ? { ...message, code: undefined }
+        : message);
+  }
+  return copy;
+}
+
 export async function recordVersion(project:ProjectRecord,source:VersionSource,label?:string) {
   // Read only the last index key, never the full history of scene snapshots.
   const [last] = await workspace.versions.where("[projectId+versionNumber]")
     .between([project.id, 0], [project.id, Infinity]).reverse().limit(1).keys();
   const version:ProjectVersionRecord={id:localId("ver"),projectId:project.id,
-    versionNumber:Array.isArray(last) ? Number(last[1]) + 1 : 1,snapshot:structuredClone(project),
+    versionNumber:Array.isArray(last) ? Number(last[1]) + 1 : 1,snapshot:compactSnapshotForHistory(project),
     source,label,createdAt:new Date().toISOString()};
   await workspace.versions.add(version);
+  // Keep IndexedDB bounded on heavily edited projects without losing any distinct draft.
+  const all = await workspace.versions.where("[projectId+versionNumber]")
+    .between([project.id, 0], [project.id, Infinity]).toArray();
+  if (all.length > MAX_VERSIONS_PER_PROJECT) {
+    const latestPerDraft = new Map<string, string>();
+    for (const item of all) latestPerDraft.set(projectDraftId(item.snapshot), item.id);
+    const protectedIds = new Set(latestPerDraft.values());
+    let excess = all.length - MAX_VERSIONS_PER_PROJECT;
+    const removable: string[] = [];
+    for (const item of all) {
+      if (excess <= 0) break;
+      if (protectedIds.has(item.id)) continue;
+      removable.push(item.id);
+      excess--;
+    }
+    if (removable.length) await workspace.versions.bulkDelete(removable);
+  }
 }
 /** Native chat is append-only during ordinary saves. Another tab may have
  * appended messages without changing scene geometry, and a late React effect

@@ -238,15 +238,25 @@ export function useExcalidrawProject(options: Options) {
         api.scrollToContent(documentViewport(elements), project?.visualDocument
           ? { fitToViewport: true, viewportZoomFactor: 0.68, animate: false }
           : { fitToContent: true, viewportZoomFactor: 0.85, animate: false });
-      } else if (attempts++ < 40) {
+      } else if (attempts++ < 80) {
         timer = window.setTimeout(finishHydration, 50);
       } else {
-        console.error("[AutoFlow] Saved scene did not hydrate; autosave remains disabled.");
+        const fallbackElements = project?.excalidrawData?.elements;
+        if (fallbackElements?.length) {
+          expectedInitialIdsRef.current = null;
+          applyElements(api, fallbackElements);
+        } else {
+          console.error("[AutoFlow] Saved scene did not hydrate; unlocking editor with warning.");
+          expectedInitialIdsRef.current = null;
+          initialSceneReadyRef.current = true;
+          setSceneReady(true);
+          toast.error("画布初始化较慢，如内容显示不完整请刷新页面。");
+        }
       }
     };
     timer = window.setTimeout(finishHydration, 100);
     return () => window.clearTimeout(timer);
-  }, [options.excalidrawAPI, projectLoaded, project?.visualDocument,observeManualScene]);
+  }, [options.excalidrawAPI, projectLoaded, project?.visualDocument, project?.excalidrawData?.elements, applyElements, observeManualScene]);
 
   useEffect(() => () => cancelSceneSave(saveTimerRef), []);
   useEffect(() => {

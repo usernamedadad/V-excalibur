@@ -14,8 +14,12 @@ export async function redisCommand<T>(command:Array<string|number>):Promise<T> {
   if (command[0]==='DEL' && command.length>1) return await redis.del(...command.slice(1).map(String)) as T;
   if (command[0]==='HGETALL' && command.length===2) {
     const fields:unknown=await redis.hgetall(String(command[1]));
-    if (!Array.isArray(fields)) throw new Error('体验服务暂不可用');
-    return fields as T;
+    if (fields===null || fields===undefined) return [] as T;
+    if (Array.isArray(fields)) return fields as T;
+    if (typeof fields==='object') {
+      return Object.entries(fields as Record<string,unknown>).flatMap(([k,v])=>[k,String(v)]) as T;
+    }
+    throw new Error('体验服务暂不可用');
   }
   throw new Error('Redis 命令不受支持');
 }

@@ -9,8 +9,8 @@ import { publicNetworkLookup } from './publicNetworkLookup';
  * preflight lookup that can be changed between validation and connection. */
 export const modelLookup = publicNetworkLookup('INVALID_MODEL_CONFIG', true);
 
-const dispatcher = new Agent({ maxOrigins: 128, connections: 4, keepAliveTimeout: 10_000,
-  headersTimeout: 0, bodyTimeout: 0, connect: { lookup: modelLookup, timeout: 15_000 } });
+const dispatcher = new Agent({ maxOrigins: 128, connections: 32, keepAliveTimeout: 5_000,
+  headersTimeout: 0, bodyTimeout: 180_000, connect: { lookup: modelLookup, timeout: 15_000 } });
 
 /** One credential-bearing model transport, for generation and discovery.
  * Redirects require the operator to supply the final API URL; credentials and

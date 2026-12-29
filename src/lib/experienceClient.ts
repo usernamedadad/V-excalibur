@@ -37,14 +37,25 @@ export async function experienceFetch(target:'excalidraw'|'mermaid'|'image',init
     queued = true;
     await json(await fetch('/api/experience/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,target,modelId:resolvedModelId}),signal,cache:'no-store'}));
     const deadline=Date.now()+60_000;
-    let ready=false;
+    let ready=false, pollErrors=0;
     while (Date.now()<deadline) {
       signal.throwIfAborted();
-      const result=await json(await fetch(`/api/experience/tasks?id=${id}`,{signal,cache:'no-store'}));
-      if (result.state==='ready') {ready=true;break;}
-      if (result.state!=='queued') throw new Error('体验排队已结束，请重试');
-      window.dispatchEvent(new CustomEvent('autoflow:experience-queue'));
-      await wait(signal);
+      try {
+        const res=await fetch(`/api/experience/tasks?id=${id}`,{signal,cache:'no-store'});
+        if (res.status>=500 && ++pollErrors<=2) {
+          await wait(signal);
+          continue;
+        }
+        const result=await json(res);
+        pollErrors=0;
+        if (result.state==='ready') {ready=true;break;}
+        if (result.state!=='queued') throw new Error('体验排队已结束，请重试');
+        window.dispatchEvent(new CustomEvent('autoflow:experience-queue'));
+        await wait(signal);
+      } catch (error) {
+        if (signal.aborted || !(error instanceof TypeError) || ++pollErrors>2) throw error;
+        await wait(signal);
+      }
     }
     if (!ready) throw new Error('体验排队超时，请稍后重试');
     signal.throwIfAborted();

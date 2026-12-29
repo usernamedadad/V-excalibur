@@ -84,13 +84,63 @@ export class NativeOutcomeGate {
   private drawing(){this.kind='drawing';const buffered=this.prefix;this.prefix='';return buffered;}
 }
 
+export function extractSceneJson(content: string): string | undefined {
+  // Check fenced ```json ... ``` blocks first.
+  const fencedRegex = /```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```/gi;
+  let match: RegExpExecArray | null;
+  while ((match = fencedRegex.exec(content)) !== null) {
+    const candidate = match[1].trim();
+    if (isSceneJsonObject(candidate)) return candidate;
+  }
+  // Scan for a balanced top-level JSON object containing scene fields.
+  for (let start = 0; start < content.length; start++) {
+    if (content[start] !== '{') continue;
+    let depth = 0, inString = false, escaped = false;
+    for (let i = start; i < content.length; i++) {
+      const ch = content[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inString = false;
+      } else if (ch === '"') {
+        inString = true;
+      } else if (ch === '{') {
+        depth++;
+      } else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          const candidate = content.slice(start, i + 1);
+          if (isSceneJsonObject(candidate)) return candidate;
+          start = i;
+          break;
+        }
+      }
+    }
+  }
+}
+
+function isSceneJsonObject(candidate: string): boolean {
+  if (!candidate.startsWith('{') || !candidate.endsWith('}')) return false;
+  try {
+    const parsed = JSON.parse(candidate) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+    return typeof parsed.action === 'string' && ['create', 'replace', 'edit'].includes(parsed.action)
+      && (Array.isArray(parsed.elements) || Array.isArray(parsed.removeIds));
+  } catch {
+    return false;
+  }
+}
+
+export function looksLikeDrawingFragment(content: string): boolean {
+  return /\{\s*["']?(?:action|elements|removeIds|note|title)["']?\s*:/i.test(content)
+    || /["'](?:action|elements|removeIds)["']\s*:/.test(content);
+}
+
 export function parseNativeReply(content:string,kind:'reply'|'prose'):string {
   if(kind==='prose'){
     // A partial or prefixed drawing may not be promoted to chat. Genuine
     // conversation can be Markdown, but scene-like object fragments cannot.
-    if(/\{\s*["']?(?:action|elements|removeIds|note|title)["']?\s*:/i.test(content)||
-       /["'](?:action|elements|removeIds)["']\s*:/.test(content)||
-       /^\s*(?:[}\]]|\([\s]*\{)/.test(content))
+    if(looksLikeDrawingFragment(content)||/^\s*(?:[}\]]|\([\s]*\{)/.test(content))
       throw new Error('Malformed drawing response cannot be treated as a reply');
     return answer.parse(content);
   }

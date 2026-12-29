@@ -22,7 +22,7 @@ import { repairNativeMaterials } from './nativeMaterialRepair';
 import { NativeDraftRepair, type NativeAction } from './nativeDraftRepair';
 import {nativeDraftCompletion} from './nativeDraftCompletion';
 import { assertNativeGraphGeometry } from '@/lib/excalidraw/native/graphGeometry';
-import {createPictorialTextCheck,nativePictorialOutputCheck} from './nativePictorialText';
+import {createPictorialTextCheck,nativePictorialOutputCheck,stripPictorialGlyphs} from './nativePictorialText';
 import {needsSubjectPlanning} from '@/lib/excalidraw/library/subjectPlanning';
 import {prepareSubjectMaterials,subjectMaterialsForDrawing} from './nativeSubjectMaterials';
 import {assertSubjectMaterials} from '@/lib/excalidraw/library/subjectMaterials';
@@ -37,7 +37,8 @@ import {svgMotionGuidance} from './svgMotionGuidance';
 import {nativeMotionTargets} from '@/lib/svgMotion/native';
 import {nativeFileIconPatches} from './nativeFileIconRepair';
 import {nativeOptionalCardIcons} from './nativeOptionalCardIcons';
-import {NativeOutcomeGate,parseNativeReply,nativeConversationContract} from './nativeConversation';
+import {NativeOutcomeGate,parseNativeReply,nativeConversationContract,extractSceneJson,looksLikeDrawingFragment} from './nativeConversation';
+import {skeletonSchema, type NativeSkeleton} from '@/lib/excalidraw/native/protocol';
 
 type Input = { prompt: string; intentPrompt?: string; mode: 'generate' | 'edit'; reasoningEffort: ReasoningEffort; libraryCatalogue?:boolean;materialContract?:'subjects'|'composition';nativeComposition?:NativeCompositionDocument|null;
   replySupported?:boolean; elements: Record<string, unknown>[]; selectedIds: string[]; conversation?: { role: 'user' | 'assistant'; content: string }[] };
@@ -60,7 +61,6 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
   const base = input.mode === 'edit' ? input.elements as SceneElement[] : [];
   assertExperienceOriginalInput({prompt:input.prompt,intentPrompt:input.intentPrompt,conversation:input.conversation,
     ...(base.length?nativeEditContext(base,input.nativeComposition):{})});
-  const pictorialIssues=createPictorialTextCheck(base,input.intentPrompt||input.prompt);
   if (base.some(element => typeof element.id !== 'string' || typeof element.type !== 'string')) throw new Error('当前场景元素无效');
   if(input.materialContract==='composition'&&!base.length&&input.mode==='generate'&&needsSubjectPlanning(input.intentPrompt||input.prompt))
     return streamNativeComposition(input.prompt,config,library,input.reasoningEffort,signal,timing,send,
@@ -117,12 +117,32 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
     initialLibraryIds:initiallyOffered}});
   let reasoningChars = 0, transportRetried = false;
   let draft: NativeDraftRepair | undefined;
+  const allowedLibrarySet = new Set(allowedLibraryIds);
+  const downgradeLibraryElement = (element: NativeSkeleton, existingIds: ReadonlySet<string>): NativeSkeleton => {
+    const hasCaption = existingIds.has(`${element.id}__caption`);
+    const labelText = !hasCaption ? (element.name?.trim() || element.libraryItemId || element.id) : undefined;
+    return skeletonSchema.parse({
+      id: element.id,
+      type: 'rectangle',
+      x: element.x,
+      y: element.y,
+      width: Math.max(Number(element.width) || 120, 120),
+      height: Math.max(Number(element.height) || 56, 56),
+      emphasis: 'peer',
+      ...(element.groupIds ? { groupIds: element.groupIds } : {}),
+      ...(element.frameId !== undefined ? { frameId: element.frameId } : {}),
+      ...(element.children ? { children: element.children } : {}),
+      ...(labelText ? { label: { text: labelText } } : {}),
+    });
+  };
   for (let attempt = 0; attempt < 2;) {
     const current = new AbortController(), abort = () => current.abort();
     signal.addEventListener('abort', abort, { once: true });
     if (signal.aborted) abort();
     let content = '', finished = false, receivedFinish = false, correctionPreviewAt = 0;
+    let truncated = false, recoveredFromProse = false, salvaged = false;
     let assistantMessage:LLMMessage|undefined,lastTitle='';
+    const warnings: string[] = [];
     const allowReply=input.replySupported&&!attempt;
     const gate=allowReply?new NativeOutcomeGate():undefined;
     // A no-op edit must not publish operation records. Defer metadata until
@@ -137,6 +157,20 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       targetsFrame(element, design.changes) : undefined;
     const published=new Set(base.map(element=>element.id));
     const pendingLinks=new Map<string,import('@/lib/excalidraw/native/protocol').NativeSkeleton>();
+    const pictorialCheck=createPictorialTextCheck(base, input.intentPrompt || input.prompt);
+    const withheldPictorial=new Set<string>();
+    const canPreviewElement = (element: NativeSkeleton) => {
+      if (base.length) return true;
+      try {
+        const probe = new NativeDesign([...design.base.values()], [...scope], allowedLibraryIds);
+        design.changes.forEach((value, id) => probe.changes.set(id, value));
+        probe.changes.set(element.id, element);
+        probe.assertRenderable(waitForFrame);
+        return true;
+      } catch {
+        return false;
+      }
+    };
     // A forward-referenced connection waits for its endpoints, not for EOF.
     // Actual measured endpoint geometry is gated again by the shared converter.
     const publish = (record: import('@/lib/excalidraw/native/protocol').NativeRecord) => {
@@ -147,9 +181,7 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       }
       if(record.type==='upsert'){
         const elements=record.elements.filter(element=>{
-          // Quarantine the complete offending element, without editing its text.
-          // Continue consuming later valid subjects for the final local correction.
-          if(pictorialIssues([element]).length)return false;
+          if(pictorialCheck([element]).length>0){withheldPictorial.add(element.id);return false;}
           if(element.type==='arrow'){pendingLinks.set(element.id,element);return false;}
           published.add(element.id);if(element.label)published.add(design.labelId(element.id));return true;
         });
@@ -160,23 +192,52 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       }
       for(const [id,element] of pendingLinks){
         const refs=[element.start?.id,element.end?.id,...connectionReferences(element.connection)].filter(Boolean);
-        if(waitForFrame?.(element)||!design.ready(element)||refs.some(ref=>!published.has(ref!)))continue;
+        if(waitForFrame?.(element)||!design.ready(element)||refs.some(ref=>!published.has(ref!))||!canPreviewElement(element))continue;
         pendingLinks.delete(id);published.add(id);send({type:'record',record:{type:'upsert',elements:[element]}});
       }
     };
     // Within a correction of a NEW, unsaved draft, remove+upsert of the same
     // known ID is a replacement. Original user edits keep the strict contract.
-    const decoder = new NativeSceneDecoder(true,attempt&&draft&&!base.length?new Set(draft.scene.map(e=>e.id)):undefined, fresh);
+    // Tolerant mode isolates individual bad elements instead of aborting the whole stream.
+    const decoder = new NativeSceneDecoder(true,attempt&&draft&&!base.length?new Set(draft.scene.map(e=>e.id)):undefined, fresh, true);
     let pendingFinish: Extract<import('@/lib/excalidraw/native/protocol').NativeRecord, { type: 'finish' }> | undefined;
-    const accept = (text: string, final = false) => checked(() => {
+    const accept = (text: string, final = false, suppressPublish = false) => checked(() => {
       let records: import('@/lib/excalidraw/native/protocol').NativeRecord[], decodeError: unknown;
       try { records = decoder.feed(text, final); }
       catch (error) { records = decoder.drainAcceptedRecords(); decodeError = error; }
       const delta = decoder.drainNoteDelta();
-      if (delta && !attempt) send({ type: 'note-delta', text: delta });
+      if (delta && !attempt && !suppressPublish) send({ type: 'note-delta', text: delta });
       records.forEach(record => {
-        if(subjects&&record.type==='upsert')assertSubjectMaterials(record.elements,subjects.choices);
-        if(input.libraryCatalogue&&record.type==='upsert')assertNativeMaterialIdentity(record.elements,chosen);
+        if (record.type === 'upsert') {
+          if (subjects) assertSubjectMaterials(record.elements, subjects.choices);
+          const currentIds = new Set([...design.ids(), ...record.elements.map(e => e.id)]);
+          let sanitized = record.elements;
+          if (attempt > 0) {
+            // On the final attempt, downgrade unknown/mismatched library items cleanly instead of failing.
+            sanitized = record.elements.map(element => {
+              if (element.type === 'library' && !subjects && !allowedLibrarySet.has(element.libraryItemId || '')) {
+                return downgradeLibraryElement(element, currentIds);
+              }
+              if (input.libraryCatalogue && element.type === 'library') {
+                try { assertNativeMaterialIdentity([element], chosen); }
+                catch { return downgradeLibraryElement(element, currentIds); }
+              }
+              return element;
+            });
+          } else if (input.libraryCatalogue) {
+            assertNativeMaterialIdentity(record.elements, chosen);
+          }
+          // Strip decorative newly-authored emojis early so clean text streams directly.
+          record = { type: 'upsert', elements: stripPictorialGlyphs(sanitized, base, input.intentPrompt || input.prompt) };
+        }
+        if (record.type === 'remove') {
+          const existingIds = design.ids();
+          const validIds = record.ids.filter(id => design.base.has(id) || design.changes.has(id) || existingIds.has(id));
+          if (validIds.length !== record.ids.length && (validIds.length > 0 || design.changes.size > 0 || design.removed.size > 0)) {
+            if (!validIds.length) return;
+            record = { type: 'remove', ids: validIds };
+          }
+        }
         if (record.type === 'action') {
           action = record.action;
           if (record.action !== 'edit' && input.selectedIds.length) throw new Error('选区修改不能替换整个画布');
@@ -191,17 +252,30 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
             for (let i = 0; i < patches.length; i += 150) {
               const patch = { type: 'upsert' as const, elements: patches.slice(i, i + 150) };
               design.accept(patch);
-              if (!attempt) publish(patch);
+              if (!attempt && !suppressPublish) publish(patch);
             }
           }
+          // On the final attempt, prune dangling metadata (children/contentRows/channels/frameId)
+          // instead of failing the user's diagram; attempt 0 still triggers targeted repair.
+          if (attempt > 0) design.sanitizeMetadata();
         }
-        design.accept(record);
-        design.assertRenderable(waitForFrame);
+        if (record.type === 'finish' && attempt > 0) {
+          try {
+            design.accept(record);
+          } catch (finishError) {
+            // On the final attempt, salvage all valid subjects rather than failing over 1 broken arrow.
+            design.salvage(record.title);
+            if (!design.changes.size && !(base.length && design.removed.size)) throw finishError;
+            salvaged = true;
+          }
+        } else {
+          design.accept(record);
+        }
         if (record.type === 'finish') pendingFinish = record;
-        else if (!attempt) publish(record);
+        else if (!attempt && !suppressPublish) publish(record);
         else if ((record.type === 'upsert' || record.type === 'remove') && Date.now() - correctionPreviewAt >= 120) {
           const records = nativeRepairPreview(design, draft, action, base, repair.scope, allowedLibraryIds);
-          if (records && !pictorialIssues(records.flatMap(record=>record.type==='upsert'?record.elements:[])).length) {
+          if (records) {
             correctionPreviewAt = Date.now(); send({ type: 'repair-preview', records });
           }
         }
@@ -209,7 +283,7 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       });
       if(decoder.title){
         design.title=decoder.title;
-        if(!attempt&&(!allowReply||committedRecords)&&decoder.title!==lastTitle){lastTitle=decoder.title;send({type:'title',title:decoder.title});}
+        if(!attempt&&!suppressPublish&&(!allowReply||committedRecords)&&decoder.title!==lastTitle){lastTitle=decoder.title;send({type:'title',title:decoder.title});}
       }
       if (decodeError) throw decodeError;
     });
@@ -236,7 +310,11 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
         }
         if (['length', 'max_tokens'].includes(choice?.finish_reason) && reasoningChars && !timing.firstTokenAt)
           throw new Error('模型在思考阶段已达到服务端输出预算，尚未返回图形，原画布已保留');
-        if (['length', 'max_tokens', 'content_filter'].includes(choice?.finish_reason)) throw new Error('模型输出被截断，原图未更改');
+        if (choice?.finish_reason === 'content_filter') throw new Error('模型输出被截断，原图未更改');
+        if (['length', 'max_tokens'].includes(choice?.finish_reason)) {
+          if (design.changes.size >= 3) { truncated = true; break; }
+          throw new Error('模型输出被截断，原图未更改');
+        }
         const text = choice?.delta?.content;
         if (typeof text !== 'string' || !text) continue;
         if (finished && !choice?.finish_reason) throw new Error('模型在结束后继续输出，原图未更改');
@@ -246,32 +324,90 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
         const drawing=gate?gate.feed(text):text;
         if(drawing)accept(drawing);
       }
-      if (!finished) throw new Error('模型连接提前结束，原图未更改');
-      const remaining=gate?.feed('',true);
-      if(gate?.kind==='reply'||gate?.kind==='prose'){
-        const text=checked(()=>parseNativeReply(content,gate.kind as 'reply'|'prose'));
-        send({type:'reply',text});return;
+      if (truncated) {
+        if (!attempt) {
+          throw new SceneFormatError('模型输出达到长度上限被截断，已保留前面已解析的合法元素，请继续补齐剩余未完成的元素与连线');
+        }
+        design.salvage(decoder.title || '未命名图稿');
+        if (design.changes.size < 3) throw new Error('模型输出被截断，原图未更改');
+        salvaged = true;
+        warnings.push('图表内容较长，已自动保留已完成的主体部分，可继续补充细节。');
+      } else {
+        if (!finished) throw new Error('模型连接提前结束，原图未更改');
+        const remaining=gate?.feed('',true);
+        if(gate?.kind==='reply'||gate?.kind==='prose'){
+          // Recover valid scene JSON even when wrapped in polite prose/markdown.
+          const extracted = gate.kind === 'prose' ? extractSceneJson(content) : undefined;
+          if (extracted) {
+            recoveredFromProse = true;
+            accept(extracted, true, true);
+          } else {
+            const text=checked(()=>parseNativeReply(content,gate.kind as 'reply'|'prose'));
+            send({type:'reply',text});return;
+          }
+        } else {
+          if(remaining)accept(remaining);
+          accept('', true);
+        }
+        // If tolerant streaming skipped malformed elements on attempt 0, trigger the single
+        // repair pass so the model can restore the missing node(s) cleanly.
+        if (!attempt && decoder.skippedElementErrors.length > 0) {
+          checked(() => { throw new Error(decoder.skippedElementErrors.slice(0, 5).join('；')); });
+        }
       }
-      if(remaining)accept(remaining);
-      accept('', true); checked(() => design.assertComplete());
+      checked(() => design.assertComplete());
       if (allowReply && base.length && action==='edit' && !design.changes.size && !design.removed.size){
         send({type:'reply',text:/[\u3400-\u9fff]/.test(input.intentPrompt||input.prompt)
           ?'画布未发生变化。':'The drawing was not changed.'});return;
       }
       if (base.length && !design.changes.size && !design.removed.size)
         throw new Error('模型没有返回可执行的修改，原画布已保留。请明确要修改的文字、节点或关系后重试。');
-      const composed = draft ? checked(() => draft!.compose(design, base, repair.scope, allowedLibraryIds, note)) : undefined;
+      const composed = draft ? checked(() => {
+        try { return draft!.compose(design, base, repair.scope, allowedLibraryIds, note); }
+        catch (composeError) {
+          if (!attempt) throw composeError;
+          // Best-effort salvage when merging draft + correction on final attempt.
+          design.salvage(design.title || draft!.draft.title || '未命名图稿');
+          return draft!.compose(design, base, repair.scope, allowedLibraryIds, note);
+        }
+      }) : undefined;
       if (composed) design = composed.design;
       const fileIcons = nativeFileIconPatches([...design.changes.values()], base, input.intentPrompt || input.prompt, design.ids());
       if (fileIcons.length) {
-        fileIcons.forEach(element => design.changes.set(element.id, element));
+        fileIcons.forEach(element => { design.changes.set(element.id, element); withheldPictorial.delete(element.id); });
         checked(() => design.assertComplete());
-        if (!attempt) for (let offset = 0; offset < fileIcons.length; offset += 150)
+        if (!attempt && !recoveredFromProse && !salvaged) for (let offset = 0; offset < fileIcons.length; offset += 150)
           publish({type:'upsert',elements:fileIcons.slice(offset,offset+150)});
       }
-      const pictorial=pictorialIssues([...design.changes.values()]);
-      if(pictorial.length)throw new SceneRequirementsError(`新增文字含装饰 emoji：${pictorial.slice(0,20).map(i=>`${i.id} [${i.glyphs.join(' ')}]`).join('；')}。只修正这些图案与文字：保留业务文字，把有用图案画成原生图形，普通清单可用正常标点；不要删内容或重排整张图。`);
-      if (!base.length) checked(() => assertNativeGraphGeometry([...design.changes.values()]));
+      // Strip any remaining newly authored decorative emojis without failing or re-requesting.
+      const cleanedElements = stripPictorialGlyphs([...design.changes.values()], base, input.intentPrompt || input.prompt);
+      const emojiPatched: NativeSkeleton[] = [];
+      for (const element of cleanedElements) {
+        const prior = design.changes.get(element.id);
+        let next = element;
+        // If a standalone non-file text element consisted solely of decorative emoji, replace with a clean marker.
+        if (pictorialCheck([next]).length > 0 && next.type === 'text' && typeof next.text === 'string') {
+          next = { ...next, text: '•' };
+        }
+        if ((prior && prior !== next) || withheldPictorial.has(next.id)) {
+          design.changes.set(next.id, next);
+          withheldPictorial.delete(next.id);
+          emojiPatched.push(next);
+        }
+      }
+      if (emojiPatched.length && !attempt && !recoveredFromProse && !salvaged) {
+        for (let offset = 0; offset < emojiPatched.length; offset += 150)
+          publish({ type: 'upsert', elements: emojiPatched.slice(offset, offset + 150) });
+      }
+      if (!base.length && !attempt) {
+        try { assertNativeGraphGeometry([...design.changes.values()]); }
+        catch (geometryError) {
+          // Only trigger a retry when an arrow is wildly off-canvas; minor edge touches are handled by client routing.
+          if (nativeFailure(geometryError)?.code === 'unbound-connector-outside') {
+            checked(() => { throw geometryError; });
+          }
+        }
+      }
       if (!base.length && process.env.NATIVE_MATERIAL_REPAIR === '1') {
         const repaired = await repairNativeMaterials([...design.changes.values()], library, config, current.signal, input.reasoningEffort);
         if (repaired.patches.length) {
@@ -280,7 +416,7 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
             candidate.accept({ type: 'upsert', elements: repaired.elements.slice(i, i + 150) });
           candidate.accept({ type: 'finish', title: design.title });
           design = candidate;
-          if (!attempt) for (let i = 0; i < repaired.patches.length; i += 150)
+          if (!attempt && !recoveredFromProse && !salvaged) for (let i = 0; i < repaired.patches.length; i += 150)
             publish({ type: 'upsert', elements: repaired.patches.slice(i, i + 150) });
         }
       }
@@ -293,7 +429,7 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
         if (optionalIcons.length) {
           optionalIcons.forEach(element=>design.changes.set(element.id,element));
           checked(()=>design.assertComplete());
-          if (!attempt) for(let offset=0;offset<optionalIcons.length;offset+=150)
+          if (!attempt && !recoveredFromProse && !salvaged) for(let offset=0;offset<optionalIcons.length;offset+=150)
             publish({type:'upsert',elements:optionalIcons.slice(offset,offset+150)});
         }
       }
@@ -304,12 +440,12 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
         const review = await reviewNativeScene(input.prompt, input.mode, design, library, config, input.reasoningEffort, current.signal);
         if (!review.ok) throw new SceneRequirementsError(`图表仍缺少或违反明确要求：${review.issues.map(issue => `${issue.requirement}：${issue.problem}`).join('；')}`);
       }
-      if (attempt) {
+      if (attempt || recoveredFromProse || salvaged) {
         const records = [
           { type: 'action' as const, action: draft?.action ?? action }, ...(note ? [{ type: 'note' as const, text: note }] : []),
           ...[...design.removed].map(id => ({ type: 'remove' as const, ids: [id] })),
           ...[...design.changes.values()].map(element => ({ type: 'upsert' as const, elements: [element] })),
-          { type: 'finish' as const, title: design.title },
+          { type: 'finish' as const, title: design.title || '未命名图稿' },
         ];
         records.forEach(record => send({ type: 'record', record }));
       } else if (pendingFinish) {
@@ -320,23 +456,26 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
           return element?.type === 'arrow' && !design.removed.has(id) ? [element] : [];
         });
         if (normalized.length) publish({type:'upsert',elements:normalized});
-        checked(() => {
-          const missing = [...design.changes.values()].filter(e => e.type === 'arrow' && !design.removed.has(e.id) && !published.has(e.id));
-          if (missing.length) throw new Error(`连线未完整发布：${missing.map(e=>e.id).join('、')}`);
-        });
+        const remainingArrows = [...design.changes.values()].filter(e => e.type === 'arrow' && !design.removed.has(e.id) && !published.has(e.id));
+        if (remainingArrows.length) {
+          // Publish remaining valid arrows directly before finish so none are lost to deferred ordering.
+          send({ type: 'record', record: { type: 'upsert', elements: remainingArrows } });
+        }
         send({ type: 'record', record: pendingFinish });
       }
-      timing.completedAt = Date.now(); send({ type: 'complete', title: design.title, timing });
+      timing.completedAt = Date.now();
+      send({ type: 'complete', title: design.title || '未命名图稿', timing, ...(warnings.length ? { warnings } : {}) });
       return;
     } catch (error) {
       current.abort();
-      // A rejected answer must never be retried under the drawing-only contract.
-      if (gate?.kind==='reply'||gate?.kind==='prose') throw error;
-      // One restart across this hosted request, before visible edits, lookups or
+      // A rejected pure reply must never be retried under the drawing-only contract.
+      // However, prose that wrapped a broken drawing JSON fragment IS eligible for structural repair.
+      if (gate?.kind === 'reply' || (gate?.kind === 'prose' && !looksLikeDrawingFragment(content))) throw error;
+      // One restart across this hosted request, before visible edits or
       // substantial output. BYOK must not incur an extra paid call on our guess.
       if (error instanceof NativeProviderInterruption && error.early && !attempt && !transportRetried &&
-          isExperienceModelRequest() && !signal.aborted && Date.now()-timing.requestedAt<10_000 &&
-          !design.changes.size && !design.removed.size && messages.length===2) {
+          isExperienceModelRequest() && !signal.aborted && Date.now()-timing.requestedAt<45_000 &&
+          !design.changes.size && !design.removed.size) {
         transportRetried=true;reasoningChars=0;
         send({type:'generation-reset',reason:'transport',attempt:1});
         continue;

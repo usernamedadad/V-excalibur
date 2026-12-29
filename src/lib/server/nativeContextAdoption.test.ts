@@ -75,12 +75,15 @@ it('passes appearance as candidate data through the formal route without losing 
   });
 });
 
-it("still rejects invented material IDs rather than weakening the formal whitelist", async () => {
+it("requests repair for invented material IDs once and downgrades them to native rectangles on the final attempt", async () => {
   const { events } = await run({ action: "create", note: "受控", title: "图", elements: [
     { id: "invented", type: "library", libraryItemId: "not-a-formal-candidate", x: 0, y: 0, width: 100, height: 100 },
   ] }, {}, 2);
-  expect(events.at(-1)?.type).toBe("error");
-  expect(events.some(event => event.type === "complete")).toBe(false);
+  expect(events.some(event => event.type === "generation-reset")).toBe(true);
+  expect(events.at(-1)?.type).toBe("complete");
+  const finalElements = events.slice(events.findIndex(e => e.type === "generation-reset"))
+    .filter(e => e.type === "record" && e.record.type === "upsert").flatMap(e => e.record.elements);
+  expect(finalElements).toContainEqual(expect.objectContaining({ id: "invented", type: "rectangle" }));
 });
 
 it("does not change the HTTP candidate-array contract", async () => {

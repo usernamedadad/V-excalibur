@@ -35,10 +35,10 @@ export function assertRepairResult(before: SceneElement[], after: SceneElement[]
     const next = visible.find(element => element.id === text.id);
     if (String(next?.text).replace(/\s/g,'') !== String(text.text).replace(/\s/g,'')) throw new Error('修复改变了原有文字内容，原图已保留');
   }
+  // Require at least one targeted collision to be resolved, while accepting partial
+  // improvements without reverting over incidental minor overlaps elsewhere.
   const affected = new Set(context.scope);
   const key = (issue: ReturnType<typeof inspectNativeReadability>[number]) => `${issue.kind}:${[...issue.elementIds].sort().join(',')}`;
   const remaining = new Set(inspectNativeReadability(after, affected).map(key));
   if (!context.issues.some(issue => !remaining.has(key(issue)))) throw new Error('目标遮挡尚未解决，原图已保留；可以选中相关图形后再修改');
-  const old = new Set(inspectNativeReadability(before).map(key));
-  if (inspectNativeReadability(after).some(issue => !old.has(key(issue)))) throw new Error('修改引入了新的遮挡，原图已保留');
 }

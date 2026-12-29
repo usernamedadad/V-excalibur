@@ -14,10 +14,16 @@ export async function GET(request:Request) {
     for (let index=0;index<fields.length;index+=2) {
       if (/^(stats:|spent:|liability:|daily:|requests:|measured:)/.test(fields[index])) aggregates[fields[index]]=Number(fields[index+1]);
     }
+    const day=Math.floor((Date.now()+28_800_000)/86_400_000);
+    const diagFields=await redisCommand<string[]>(['HGETALL',`autoflow:experience:diag-counts:v1:${day}`]).catch(()=>[] as string[]);
+    const todayFailures:Record<string,number>={};
+    for (let index=0;index<diagFields.length;index+=2) {
+      todayFailures[diagFields[index]]=Number(diagFields[index+1]);
+    }
     const config=experienceConfig();
     const queue=await experienceLedger('inspect','operator');
     return Response.json({enabled:config.enabled,unit:'micro-CNY',dailyRequestLimit:config.dailyRequests,
-      personalDailyLimit:config.personalDailyRequests,concurrency:{perAccount:config.accountConcurrency,total:config.globalConcurrency,waiting:20,waitSeconds:60},aggregates,queue,
+      personalDailyLimit:config.personalDailyRequests,concurrency:{perAccount:config.accountConcurrency,total:config.globalConcurrency,waiting:20,waitSeconds:60},aggregates,todayFailures,queue,
       accounts:config.accounts.map(({id,budget,expiresAt})=>({id,budget,expiresAt}))},{headers:{'Cache-Control':'no-store'}});
   } catch {return Response.json({message:'统计暂不可用'},{status:503});}
 }

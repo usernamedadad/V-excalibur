@@ -160,28 +160,53 @@ function MermaidContent() {
       const contextualPrompt = composeDrawingPrompt(userPrompt, useChatStore.getState().contextSources,
         readDrawingPreferences().instructions, instruction, 50_000);
       const edit = !wantsNewDiagram(userPrompt) && Boolean(mermaidCode);
-      const response = await modelFetch("/api/mermaid/stream", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: contextualPrompt, operation: edit ? 'edit' : 'create',
-          reasoningEffort, direction: edit ? direction : undefined, currentCode: edit ? mermaidCode : undefined,
-          currentTitle: edit ? mermaidTitle(mermaidCode) : undefined }),
-        signal: controller.signal,
-      });
-      if (!response.ok) throw await generationResponseError(response);
-      const streamed = await consumeMermaidStream(response, controller.signal, value => {
-        if (abortControllerRef.current === controller && !controller.signal.aborted) {
-          setGenerationProgress(value);
-          if (value.reasoning) setSessionReasoning(value.reasoning);
-        }
-      });
-      controller.signal.throwIfAborted();
-      const mermaidStr = sanitizeMermaidCode(fixMermaidLineBreaks(streamed.mermaid_code));
+      const requestMermaid = async (payload: Record<string, unknown>) => {
+        const response = await modelFetch("/api/mermaid/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw await generationResponseError(response);
+        const streamed = await consumeMermaidStream(response, controller.signal, value => {
+          if (abortControllerRef.current === controller && !controller.signal.aborted) {
+            setGenerationProgress(value);
+            if (value.reasoning) setSessionReasoning(value.reasoning);
+          }
+        });
+        controller.signal.throwIfAborted();
+        return sanitizeMermaidCode(fixMermaidLineBreaks(streamed.mermaid_code));
+      };
       const MERMAID_VALID = ["graph ", "flowchart ", "block-beta", "sequenceDiagram", "classDiagram", "erDiagram", "mindmap", "gantt", "pie", "gitGraph", "stateDiagram", "journey"];
-      if (!mermaidStr || !MERMAID_VALID.some(kw => mermaidDiagramBody(mermaidStr).startsWith(kw))) {
-        throw new Error(locale === "en" ? "The returned diagram format is invalid. Please retry." : "返回的图表格式无效，请重试。");
+      const validateOrThrow = async (code: string) => {
+        if (!code || !MERMAID_VALID.some(kw => mermaidDiagramBody(code).startsWith(kw))) {
+          throw new Error(locale === "en" ? "The returned diagram format is invalid. Please retry." : "返回的图表格式无效，请重试。");
+        }
+        return validateMermaidSource(code, appearance, controller.signal);
+      };
+      let mermaidStr = await requestMermaid({
+        prompt: contextualPrompt, operation: edit ? 'edit' : 'create',
+        reasoningEffort, direction: edit ? direction : undefined, currentCode: edit ? mermaidCode : undefined,
+        currentTitle: edit ? mermaidTitle(mermaidCode) : undefined,
+      });
+      let rendered;
+      try {
+        rendered = await validateOrThrow(mermaidStr);
+      } catch (syntaxError) {
+        if (controller.signal.aborted) throw syntaxError;
+        // One automatic syntax self-repair round with the exact parser error before failing.
+        const reason = syntaxError instanceof Error ? syntaxError.message.slice(0, 600) : 'Mermaid 语法解析失败';
+        setGenerationProgress({ phase: 'waiting', code: mermaidStr });
+        mermaidStr = await requestMermaid({
+          prompt: `修复以下 Mermaid 语法错误，保留原图的全部节点、关系和含义，仅输出合法可渲染的纯 Mermaid 代码。\n报错信息：${reason}`,
+          operation: 'edit',
+          reasoningEffort,
+          direction: mermaidSourceDirection(mermaidStr) || direction,
+          currentCode: mermaidStr,
+          currentTitle: mermaidTitle(mermaidStr) || (edit ? mermaidTitle(mermaidCode) : undefined),
+        });
+        rendered = await validateOrThrow(mermaidStr);
       }
-      const rendered = await validateMermaidSource(mermaidStr, appearance, controller.signal);
       controller.signal.throwIfAborted();
       setGenerationProgress({ phase: 'saving', code: mermaidStr });
       await persistProject({ direction: mermaidSourceDirection(mermaidStr) || direction, lastMode: "mermaid", prompt: userPrompt, mermaidCode: mermaidStr,

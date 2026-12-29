@@ -167,8 +167,9 @@ export function separateDraftBranches(scene: SceneElement[], flexible: ReadonlyS
     if (!current.length) continue;
     const [a, b] = endpointIds(edge);
     const start = a && byId.get(a), end = b && byId.get(b);
-    if (!start || !end || a === b || start.type !== 'rectangle' || end.type !== 'rectangle' || start.angle || end.angle) continue;
-    if (++attempts > 12) break;
+    const separable = (type: string) => ['rectangle', 'diamond', 'ellipse'].includes(type);
+    if (!start || !end || a === b || !separable(start.type) || !separable(end.type) || start.angle || end.angle) continue;
+    if (++attempts > 24) break;
     const limit = length(path) + (label ? Math.min(420, length(path)*.5 + 140) : 24);
     const others = unrelatedObstacles(edge, nodes);
     const targets = nodes.filter(n => n.id === a || n.id === b);

@@ -35,7 +35,7 @@ it.each(['error','complete'])('keeps the observed %s result when the client clos
   const reader=meteredStream(source,controller.signal,settle).getReader();
   await reader.read();controller.abort(new DOMException('late timeout','TimeoutError'));await reader.cancel();
   expect(settle).toHaveBeenCalledTimes(1);
-  expect(settle.mock.calls[0]).toEqual(type==='complete'?['succeeded']:['failed',{category:'model_output',stage:'generating'}]);
+  expect(settle.mock.calls[0]).toEqual(type==='complete'?['succeeded']:['failed',{category:'model_output',code:'truncated',stage:'generating'}]);
 });
 
 it('retains native validation stage when the client disconnects',async()=>{

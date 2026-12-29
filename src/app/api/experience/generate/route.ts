@@ -91,7 +91,7 @@ export async function POST(request:Request) {
       const detail=signal.aborted ? interruptionFailure(signal,'generating') : generationFailure(problem,'request',response.status);
       await settle(detail.category==='cancelled'?'cancelled':'failed',detail);
       if (image) return response;
-      return Response.json({message:'本次体验生成未完成，已发送的模型请求仍计入今日限额，请稍后重试或配置自己的模型'},{status:response.status>=400 ? response.status : 502});
+      return Response.json({message:'本次体验生成未完成，未扣除您的个人今日体验次数，请稍后重试或配置自己的模型'},{status:response.status>=400 ? response.status : 502});
     }
     if (image && !response.headers.get('content-type')?.includes('text/event-stream')) {
       const detail=signal.aborted ? interruptionFailure(signal,'generating') : undefined;

@@ -201,14 +201,14 @@ it('enforces per-account and global concurrency, one task per credential and dis
   await run('settle','u0',{id:'t0',outcome:'succeeded'});
   expect(await run('poll','u4',{id:'t4'})).toHaveProperty('state','ready');
 });
-it('does not charge a queue cancellation; dispatched failures count once and retain provider cost',async()=>{
+it('does not charge a queue cancellation; dispatched failures refund personal quota while retaining provider cost',async()=>{
   await run('enqueue','u',{id:'cancel',target:'mermaid'});
   expect(await run('cancel','u',{id:'cancel'})).toMatchObject({remaining:10});
   await run('enqueue','u',{id:'fail',target:'mermaid'});await run('poll','u',{id:'fail'});
   await run('begin','u',{id:'fail',target:'mermaid'});
   await run('attempt','u',{id:'fail'});
-  expect(await run('settle','u',{id:'fail',outcome:'failed'})).toMatchObject({remaining:9});
-  expect(await run('settle','u',{id:'fail',outcome:'failed'})).toMatchObject({remaining:9});
+  expect(await run('settle','u',{id:'fail',outcome:'failed'})).toMatchObject({remaining:10});
+  expect(await run('settle','u',{id:'fail',outcome:'failed'})).toMatchObject({remaining:10});
   expect(Number(await redis.hget('test','spent:a'))).toBe(CALL_COST_MICRO);
   expect(Number(await redis.hget('test','stats:failed'))).toBe(1);
 });

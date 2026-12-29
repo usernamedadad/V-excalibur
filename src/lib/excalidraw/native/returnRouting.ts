@@ -44,7 +44,7 @@ export function* sparePortRoutes(edge: SceneElement, start: SceneElement, end: S
   const faces = (node: SceneElement) => (['left','right','top','bottom'] as const).flatMap(side => {
     const vertical = side === 'left' || side === 'right';
     const low = Number(vertical ? node.y : node.x), span = Number(vertical ? node.height : node.width);
-    return (span >= 64 ? [.5,.24,.76] : [.5]).map(f => ({
+    return (node.type === 'rectangle' && span >= 64 ? [.5,.24,.76] : [.5]).map(f => ({
       node, side, low, high: low+span, coordinate:low+span*f,
     } satisfies FacingPort));
   });

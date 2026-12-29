@@ -177,6 +177,119 @@ export class NativeDesign {
     if (this.base.size) return;
     this.changes.forEach(element => { if (this.ready(element) && !defer?.(element)) this.validateReferences(element); });
   }
+  /** Clean non-essential dangling metadata (children, contentRows, bad channels,
+   * invalid frameId) without inventing content or dropping valid subjects. */
+  sanitizeMetadata() {
+    expandGroupMembership(this.changes, this.base, this.removed);
+    normalizeSceneChannelScope(this.changes, this.ids());
+    const ids = this.ids();
+    const target = (id: string) => this.changes.get(id) || this.base.get(id);
+    for (const [id, raw] of [...this.changes.entries()]) {
+      let element = raw;
+      let dirty = false;
+      if (element.frameId && (element.frameId === id || !ids.has(element.frameId) || target(element.frameId)?.type !== 'frame')) {
+        element = { ...element, frameId: null };
+        dirty = true;
+      }
+      if (element.children) {
+        const validChildren = [...new Set(element.children.filter(child =>
+          child !== id && ids.has(child) && target(child)?.type !== 'frame'))];
+        if (validChildren.length !== element.children.length) {
+          element = { ...element, children: validChildren };
+          if (element.contentLayout && !validChildren.length) {
+            const { contentLayout: unused, ...rest } = element; void unused;
+            element = rest;
+          }
+          dirty = true;
+        }
+      }
+      if (element.contentRows) {
+        const childSet = new Set(element.children || []);
+        const seen = new Set<string>();
+        const rows = element.contentRows
+          .map(row => row.filter(item => {
+            if (seen.has(item) || !childSet.has(item) || !ids.has(item)) return false;
+            const t = target(item);
+            if (!t || ['arrow', 'line', 'frame'].includes(String(t.type))) return false;
+            seen.add(item);
+            return true;
+          }))
+          .filter(row => row.length > 0);
+        if (JSON.stringify(rows) !== JSON.stringify(element.contentRows)) {
+          if (rows.length) element = { ...element, contentRows: rows };
+          else { const { contentRows: unused, ...rest } = element; void unused; element = rest; }
+          dirty = true;
+        }
+      }
+      if (element.connection?.channels?.length) {
+        const validChannels = element.connection.channels.filter(channel =>
+          channel.of === 'scene' || channel.of.every(ref =>
+            ref !== id && ids.has(ref) && target(ref)
+            && (hasConnectionOutline(target(ref)!) || target(ref)?.type === 'frame')
+            && !target(ref)?.angle));
+        if (validChannels.length !== element.connection.channels.length) {
+          const { channels: unused, ...restConn } = element.connection; void unused;
+          element = {
+            ...element,
+            connection: validChannels.length ? { ...restConn, channels: validChannels } : restConn,
+          };
+          dirty = true;
+        }
+      }
+      if (element.motion?.length) {
+        const validMotion = element.motion.filter(effect =>
+          effect.type !== 'path' || (ids.has(effect.pathId) && ['arrow', 'line'].includes(String(target(effect.pathId)?.type))));
+        if (validMotion.length !== element.motion.length) {
+          element = { ...element, motion: validMotion.length ? validMotion : null };
+          dirty = true;
+        }
+      }
+      if (dirty) this.changes.set(id, element);
+    }
+  }
+  /** Best-effort salvage before failing a nearly complete diagram: drops only
+   * individual broken arrows/elements whose references cannot be resolved,
+   * never modifying user base elements or weakening selection scope. */
+  salvage(title?: string) {
+    if (title && !this.title) this.title = title;
+    this.sanitizeMetadata();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      const ids = this.ids();
+      const target = (id: string) => this.changes.get(id) || this.base.get(id);
+      for (const [id, element] of [...this.changes.entries()]) {
+        // Check explicit endpoint bindings or declarative connections.
+        const missingConn = element.connection
+          ? [element.connection.start.id, element.connection.end.id].some(ref =>
+              !ids.has(ref) || ref === id || !target(ref) || !hasConnectionOutline(target(ref)!) || Boolean(target(ref)?.angle))
+          : false;
+        if (missingConn) {
+          this.changes.delete(id);
+          changed = true;
+          continue;
+        }
+        if (!element.connection && (element.start || element.end)) {
+          const invalidEnd = [element.start?.id, element.end?.id].some(ref =>
+            ref && (!ids.has(ref) || ref === id
+              || !['rectangle', 'ellipse', 'diamond', 'text', 'image', 'library', 'line'].includes(String(target(ref)?.type))));
+          if (invalidEnd) {
+            this.changes.delete(id);
+            changed = true;
+            continue;
+          }
+        }
+        try {
+          this.validateReferences(element);
+        } catch {
+          this.changes.delete(id);
+          changed = true;
+        }
+      }
+      if (changed) this.sanitizeMetadata();
+    }
+    this.finished = true;
+  }
   assertComplete() {
     if (!this.finished) throw new Error("模型没有完成场景");
     // A validated composition owns its cards, text and connectors. Artwork is

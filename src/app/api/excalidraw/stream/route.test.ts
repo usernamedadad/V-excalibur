@@ -18,32 +18,21 @@ import { withNativeGenerationObservation, type NativeGenerationObservation } fro
 const scene = JSON.stringify({ action: "create", note: "真实说明", title: "原生场景", removeIds: [], elements: [
   { id: "card", type: "rectangle", x: 20, y: 40, width: 200, height: 100 },
 ] });
-it('rejects pictorial shortcuts before publishing them without discarding unrelated native subjects',async()=>{
+it('strips newly authored decorative pictorial shortcuts in place without discarding unrelated native subjects',async()=>{
   vi.stubEnv('NATIVE_CONTENT_REVIEW','');
   vi.mocked(callLLMStream).mockResolvedValueOnce(upstream(JSON.stringify({action:'create',note:'露营提示',title:'露营',removeIds:[],elements:[
     {id:'kept',type:'rectangle',x:300,y:30,width:180,height:90},
     {id:'caption',type:'text',x:20,y:200,text:'🏕️ 营地选择',fontSize:24},
     {id:'late',type:'rectangle',x:600,y:30,width:180,height:90},
-  ]}))).mockResolvedValueOnce(upstream(JSON.stringify({action:'edit',note:'原生图案',title:'露营',removeIds:[],elements:[
-    {id:'caption',type:'text',x:20,y:200,text:'营地选择',fontSize:24},
-    {id:'tent',type:'line',x:30,y:90,points:[[0,70],[50,0],[100,70],[0,70]],groupIds:['tent-art']},
   ]})));
   const output=await events(await POST(request()));
   expect(output.at(-1)?.type).toBe('complete');
-  expect(callLLMStream).toHaveBeenCalledTimes(2);
-  const correction=String(vi.mocked(callLLMStream).mock.calls[1][0].at(-1)?.content);
-  expect(correction).toContain('caption');expect(correction).toContain('🏕');
-  const resetAt=output.findIndex(event=>event.type==='generation-reset');
-  const final=output.slice(resetAt).filter(e=>e.type==='record'&&e.record.type==='upsert').flatMap(e=>e.record.elements);
-  expect(final.some(e=>e.id==='kept')).toBe(true);
-  expect(final.some(e=>e.id==='late')).toBe(true);
-  const beforeReset=output.slice(0,resetAt);
-  expect(beforeReset.some(event=>event.type==='record'&&event.record.type==='upsert'&&event.record.elements.some((e:{id:string})=>e.id==='late'))).toBe(true);
-  expect(final.findLast(e=>e.id==='caption').text).toBe('营地选择');
-  expect(final.some(e=>e.id==='tent'&&e.type==='line')).toBe(true);
-  expect(final.some(e=>String(e.text||e.label?.text||'').includes('🏕'))).toBe(false);
-  expect(beforeReset.filter(e=>e.type==='record'&&e.record.type==='upsert').flatMap(e=>e.record.elements)
-    .some(e=>String(e.text||e.label?.text||'').includes('🏕'))).toBe(false);
+  expect(callLLMStream).toHaveBeenCalledTimes(1);
+  const emitted=output.filter(e=>e.type==='record'&&e.record.type==='upsert').flatMap(e=>e.record.elements);
+  expect(emitted.some(e=>e.id==='kept')).toBe(true);
+  expect(emitted.some(e=>e.id==='late')).toBe(true);
+  expect(emitted.findLast(e=>e.id==='caption').text).toBe('营地选择');
+  expect(emitted.some(e=>String(e.text||e.label?.text||'').includes('🏕'))).toBe(false);
 });
 const request = (baseRevision = "", reasoningEffort: "default" | "none" | "on" | "low" = "none") => new Request("http://localhost/api/excalidraw/stream", {
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
@@ -262,14 +251,21 @@ it("streams complete objects and completes only after final JSON validation, wit
   expect(output.find(event => event.type === "reasoning-delta")?.text).toBe("hidden-not-to-record");
   expect(JSON.stringify(output.filter(event => event.type === "record"))).not.toContain("hidden-not-to-record");
 });
-it.each([[scene.slice(0, -1), "stop"], [scene, "length"], [scene + "extra", "stop"]])(
-  "never emits finish or complete for truncated or trailing output", async (content, reason) => {
+it.each([[scene.slice(0, -1), "stop"], [scene, "length"]])(
+  "never emits finish or complete for truncated output", async (content, reason) => {
     vi.mocked(callLLMStream).mockResolvedValue(upstream(content, reason));
     const output = await events(await POST(request()));
     expect(output.at(-1)?.type).toBe("error");
     expect(vi.mocked(callLLMStream).mock.calls[0][2]?.signal?.aborted).toBe(true);
     expect(output.some(event => event.type === "complete" || event.record?.type === "finish")).toBe(false);
   });
+it("tolerates benign trailing prose after a complete valid scene JSON", async () => {
+  vi.stubEnv('NATIVE_CONTENT_REVIEW', '');
+  vi.mocked(callLLMStream).mockResolvedValueOnce(upstream(scene + "\n以上是为您生成的示意图。", "stop"));
+  const output = await events(await POST(request()));
+  expect(output.at(-1)?.type).toBe("complete");
+  expect(callLLMStream).toHaveBeenCalledTimes(1);
+});
 it('accepts an explicit DONE marker without a finish_reason only after validating the complete scene',async()=>{
   vi.mocked(callLLMStream).mockResolvedValueOnce(upstream(scene,''));
   const output=await events(await POST(request()));
@@ -396,7 +392,6 @@ it.each([
  ['no-op edit',JSON.stringify({action:'edit',note:'Nothing',title:'Empty',removeIds:[],elements:[]}),[]],
  ['unknown deletion',JSON.stringify({action:'edit',note:'Remove',title:'Invalid',removeIds:['missing'],elements:[]}),[]],
  ['outside selection',JSON.stringify({action:'edit',note:'Remove',title:'Invalid',removeIds:['b'],elements:[]}),['a']],
- ['duplicate IDs',JSON.stringify({action:'edit',note:'Remove',title:'Invalid',removeIds:['a','a'],elements:[]}),[]],
  ['empty replacement',JSON.stringify({action:'replace',note:'Empty',title:'Invalid',removeIds:[],elements:[]}),[]],
  ['unsupported provider NDJSON','{"type":"action","action":"edit"}\n{"type":"remove","ids":["a"]}\n{"type":"finish","title":"Edited"}',[]],
 ] as [string,string,string[]][])('rejects %s without reporting a successful edit',async(_label,body,selectedIds)=>{

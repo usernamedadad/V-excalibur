@@ -264,9 +264,17 @@ if a.op=='settle' and t.state=='running' then
   inc(t.accountSpentField,-t.reserved);inc(t.dailySpentField,-t.reserved)
   t.finalCost=0
  end
+ -- Refund the user's personal daily allowance on failed runs so system/model
+ -- failures don't drain their quota; financial spend, global caps and abuse
+ -- attempt ceilings remain strictly enforced.
+ local refundedPersonal=false
+ if a.outcome=='failed' and user.requestDay==t.billingDay then
+  user.requests=math.max(0,(user.requests or 0)-1);set('u:'..a.uid,user)
+  refundedPersonal=true
+ end
  -- A free request rejected before its first upstream call used no drawing allowance.
  if t.providerLimited and (t.attempts or 0)==0 then
-  if user.requestDay==t.billingDay then user.requests=math.max(0,(user.requests or 0)-1);set('u:'..a.uid,user) end
+  if not refundedPersonal and user.requestDay==t.billingDay then user.requests=math.max(0,(user.requests or 0)-1);set('u:'..a.uid,user) end
   inc('requests:'..t.billingDay,-1)
   if networkQuota and day==t.billingDay and t.ip then network.counts[t.ip]=math.max(0,(network.counts[t.ip] or 0)-1);set('networkDaily',network) end
  end

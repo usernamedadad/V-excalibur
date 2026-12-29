@@ -25,10 +25,14 @@ export async function* streamNativeLibraryScene(messages:LLMMessage[],config:Con
   for(let step=0;step<3;step++){
     options?.signal?.throwIfAborted();
     const tools=callbacks.allowLookups!==false&&pool.length&&lookups<2&&step<2?nativeLibraryTools:undefined;
-    const stream=await callLLMStream(messages,config,{...options,...(tools?{tools,responseFormat:undefined}:{})});
+    const stream=await callLLMStream(messages,config,{
+      retryTransientHttp: true,
+      ...options,
+      ...(tools?{tools,responseFormat:undefined}:{}),
+    });
     const calls=new Map<number,ModelToolCall>();
     let content='',reasoning='',sceneStarted=false,finish:string|undefined,providerContent:unknown[]|undefined,narrated=0,done=false;
-    const early=()=>step===0&&!calls.size&&!finish&&content.length+reasoning.length<=1024;
+    const early=()=>!calls.size&&!finish&&content.length+reasoning.length<=1024;
     const rows=async function*(){
       try{yield* readSse(stream,options?.signal);}
       catch(error){

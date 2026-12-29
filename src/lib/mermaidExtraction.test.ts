@@ -29,3 +29,11 @@ it('converts block pipe labels without changing flowcharts or quoted node text',
   expect(sanitizeMermaidCode('flowchart LR\nA -->|REST/JSON| B')).toContain('|REST/JSON|');
   expect(sanitizeMermaidCode('block-beta\nA["literal -->|value| B"]')).toContain('literal -->|value| B');
 });
+
+it('quotes flowchart labels with special punctuation and rewrites bare reserved end node ids', () => {
+  const sanitized = sanitizeMermaidCode('flowchart TD\nA[Gateway (HTTP:80)] --> end[Done]\nend --> B[Log]');
+  expect(sanitized).toContain('A["Gateway (HTTP:80)"]');
+  expect(sanitized).toContain('endNode[Done]');
+  expect(sanitized).toContain('endNode --> B[Log]');
+  expect(sanitizeMermaidCode('flowchart TD\nsubgraph S1\nA --> B\nend')).toContain('\nend');
+});

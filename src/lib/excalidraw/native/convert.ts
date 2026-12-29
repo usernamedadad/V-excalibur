@@ -64,8 +64,16 @@ export class NativeSceneConverter {
     const { convertToExcalidrawElements, FONT_FAMILY, restoreElements, getCommonBounds } = await import("@excalidraw/excalidraw");
     // Style defaults are for fresh scenes only; unrelated native edits keep saved strokes.
     const lineStyle = design.base.size ? undefined : this.drawingLineStyle;
+    const denseSchema = !design.base.size && /\bER\b|实体关系|类图|\bclass diagram\b/i.test(this.intentPrompt || design.title);
+    const isDenseFieldText = (text: Parameters<typeof nativeTextFont>[0]) => {
+      const value = String(text.text || '');
+      return denseSchema && /\n/.test(value)
+        && /\b(?:PK|FK|VARCHAR|INT|BIGINT|TEXT|UUID|DATETIME|DECIMAL|BOOLEAN|STRING|NUMBER|CHAR|DATE|FLOAT)\b|[+#-]\s*\w+\s*[:(]/i.test(value);
+    };
     const textFont = (text: Parameters<typeof nativeTextFont>[0]) =>
-      lineStyle === 'handdrawn' || lineStyle === 'default' ? FONT_FAMILY.Excalifont : lineStyle === 'plain' ? FONT_FAMILY.Helvetica
+      lineStyle === 'plain' ? FONT_FAMILY.Helvetica
+        : lineStyle !== 'handdrawn' && isDenseFieldText(text) ? FONT_FAMILY.Nunito
+        : lineStyle === 'handdrawn' || lineStyle === 'default' ? FONT_FAMILY.Excalifont
         : nativeTextFont(text);
     const roughness = (change: {type: string; roughness?: number}, previous?: SceneElement) => {
       const authored = change.roughness ?? previous?.roughness ?? 1;
@@ -236,9 +244,9 @@ export class NativeSceneConverter {
       // paths instead of aborting the stream; finish still validates strictly.
       let geometry: ReturnType<typeof resolveConnection>;
       try { geometry = resolveConnection(change.id, connection!, converted); }
-      catch (error) {
-        if (this.overview) { if (final) this.omittedConnections.add(change.id); }
-        else if (final) throw error;
+      catch {
+        // Never abort the entire diagram over one unresolvable connector; omit only this edge.
+        if (final) this.omittedConnections.add(change.id);
         continue;
       }
       const value: Record<string, unknown> = { ...previous, ...styles,
