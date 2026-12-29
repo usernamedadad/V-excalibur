@@ -93,12 +93,22 @@ export function useNativeExcalidrawGeneration(options: Options) {
   const latest = useRef(options);
   latest.current = options;
   const mounted = useRef(true);
+  const unloading = useRef(false);
   const committing = useRef<AbortController | null>(null);
   const [isCommitting, setIsCommitting] = useState(false);
   const [reasoning, setReasoning] = useState({text: "", streaming: false});
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; latest.current.abortControllerRef.current?.abort(); };
+    unloading.current = false;
+    const markUnloading = () => { unloading.current = true; };
+    window.addEventListener("beforeunload", markUnloading);
+    window.addEventListener("pagehide", markUnloading);
+    return () => {
+      mounted.current = false;
+      window.removeEventListener("beforeunload", markUnloading);
+      window.removeEventListener("pagehide", markUnloading);
+      latest.current.abortControllerRef.current?.abort();
+    };
   }, [options.projectId]);
 
   const recoveredScope = useRef<string | null>(null);
@@ -499,10 +509,10 @@ export function useNativeExcalidrawGeneration(options: Options) {
       if (!completed) throw new Error("生成连接提前结束，原画布已保留");
     } catch (error) {
       previewQueue.dispose();
-      // The run settled (failed or explicitly cancelled) and prompt is restored below;
-      // clear session recovery marker so refreshing does not show a phantom interruption.
+      if (!live() || unloading.current) return;
+      // The run settled while the page is still active (failed or explicitly stopped);
+      // clear session recovery marker so a later refresh does not show a phantom interruption.
       clearNativePrompt(nativePromptSessionStorage(), current.projectId, runId);
-      if (!live()) return;
       if (previewVisible && sceneEditSignature(api.getSceneElements()) === signature) {
         api.updateScene({ elements: original, appState: { viewBackgroundColor: originalState.viewBackgroundColor,
           ...restoreSelection,
