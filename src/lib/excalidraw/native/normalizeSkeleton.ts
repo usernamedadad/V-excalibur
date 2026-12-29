@@ -40,6 +40,14 @@ function normalizeSkeletonImpl(value: unknown, isTolerant: boolean): unknown {
   const element = normalizeStyle(raw);
 
   if (isTolerant && element.type === 'frame' && element.children === undefined) element.children = [];
+  if (isTolerant && element.type === 'text') {
+    if (typeof element.width === 'number' && element.width <= 0) delete element.width;
+    if (typeof element.height === 'number' && element.height <= 0) delete element.height;
+  }
+  if (isTolerant && Object.hasOwn(element, 'cardContent') && element.cardContent && typeof element.cardContent === 'object') {
+    if (Array.isArray(element.children) && element.children.length === 0) delete element.children;
+    if (element.label) delete element.label;
+  }
 
   // Normalize common fillStyle/backgroundColor/roundness aliases models emit.
   if (element.fillStyle === 'zigzag' || element.fillStyle === 'dots') element.fillStyle = 'hachure';
@@ -94,6 +102,30 @@ function normalizeSkeletonImpl(value: unknown, isTolerant: boolean): unknown {
   } else if (element.type === 'arrow' && element.connection && !element.points && element.width === undefined
     && element.height === undefined && element.start === undefined && element.end === undefined) {
     element.x = 0; element.y = 0;
+  }
+  if (isTolerant && (element.type === 'arrow' || element.type === 'line') && !element.connection) {
+    // Normalize explicit start/end bindings that include extra Excalidraw fields like side/focus/gap/elementId.
+    for (const key of ['start', 'end'] as const) {
+      const binding = element[key];
+      if (binding && typeof binding === 'object' && !Array.isArray(binding)) {
+        const rawBinding = binding as Record<string, unknown>;
+        const targetId = typeof rawBinding.id === 'string' && rawBinding.id.trim()
+          ? rawBinding.id.trim()
+          : typeof rawBinding.elementId === 'string' && rawBinding.elementId.trim()
+            ? rawBinding.elementId.trim()
+            : undefined;
+        element[key] = targetId ? { id: targetId } : null;
+      }
+    }
+    // Downsample overly dense hand-drawn polylines (>40 vertices) while preserving endpoints.
+    if (Array.isArray(element.points) && element.points.length > 40) {
+      const pts = element.points;
+      const sampled: unknown[] = [pts[0]];
+      const step = (pts.length - 1) / 39;
+      for (let i = 1; i < 39; i++) sampled.push(pts[Math.round(i * step)]);
+      sampled.push(pts[pts.length - 1]);
+      element.points = sampled;
+    }
   }
   // An unbound two-point decorative line may repeat the transport's explicit
   // width/height vector. Use that declared vector only when every present

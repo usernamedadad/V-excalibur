@@ -236,6 +236,27 @@ export class NativeDesign {
           dirty = true;
         }
       }
+      if (element.contentSlots) {
+        const slots = element.contentSlots;
+        const slotsInvalid = [slots.title, slots.body, slots.footer].filter(Boolean).some(ref => !ids.has(ref!) || target(ref!)?.type !== 'text')
+          || (slots.supplementalArtwork && (!ids.has(slots.supplementalArtwork) || target(slots.supplementalArtwork)?.type !== 'library'))
+          || slots.artwork.some(ref => !ids.has(ref) || !['rectangle', 'ellipse', 'diamond', 'text', 'line', 'library'].includes(String(target(ref)?.type)));
+        if (slotsInvalid) {
+          const { contentSlots: unused, ...rest } = element; void unused;
+          element = rest;
+          dirty = true;
+        }
+      }
+      if (element.label) {
+        const labelId = this.labelId(id);
+        const existing = target(labelId);
+        const conflict = (existing && (!('containerId' in existing) || existing.containerId !== id)) || this.changes.has(labelId);
+        if (conflict) {
+          const { label: unused, ...rest } = element; void unused;
+          element = rest;
+          dirty = true;
+        }
+      }
       if (element.motion?.length) {
         const validMotion = element.motion.filter(effect =>
           effect.type !== 'path' || (ids.has(effect.pathId) && ['arrow', 'line'].includes(String(target(effect.pathId)?.type))));

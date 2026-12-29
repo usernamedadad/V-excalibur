@@ -121,3 +121,91 @@ it.each(['画一个 RAG 流程图','画一个微服务架构图'])('streams conn
   pending.enqueue(chunk('}', true)); pending.close(); await run;
   expect(events.at(-1)?.type).toBe('complete');
 });
+
+
+it('recovers attempt-1 repair wrapped in prose with trailing commas, extra root keys, and omitted note/title', async () => {
+  const original = { action: 'create', note: '初始图', title: '架构', elements: [shape('a'), shape('b'), { ...shape('region'), children: ['typo'] }] };
+  const repairWithProse = '已为您修复了引用问题：\n```json\n{"summary":"fixed","removeIds":null,"elements":[{"id":"region","type":"rectangle","x":0,"y":0,"width":100,"height":70,"children":["a","b"],},],}\n```\n请查看。';
+  vi.mocked(callLLMStream)
+    .mockResolvedValueOnce(upstream(original))
+    .mockResolvedValueOnce(new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: repairWithProse }, finish_reason: 'stop' }] })}\n\n`).body!);
+  const events: NativeEvent[] = [];
+  await streamNativeScene({ prompt: '画架构图', mode: 'generate', reasoningEffort: 'none', elements: [], selectedIds: [] },
+    config, [], new AbortController().signal, { requestedAt: Date.now() }, e => events.push(e));
+  expect(vi.mocked(callLLMStream)).toHaveBeenCalledTimes(2);
+  expect(events.at(-1)?.type).toBe('complete');
+  const reset = events.findIndex(e => e.type === 'generation-reset');
+  const final = events.slice(reset + 1).flatMap(e => e.type === 'record' && e.record.type === 'upsert' ? e.record.elements : []);
+  expect(final.map(e => e.id).sort()).toEqual(['a', 'b', 'region']);
+});
+
+it('salvages merged draft+correction when attempt-0 draft had dangling refs or unknown library IDs not fully patched on attempt 1', async () => {
+  const original = {
+    action: 'create', note: '草稿', title: '系统',
+    elements: [
+      shape('a'), { ...shape('b'), x: 200 }, { ...shape('c'), x: 400 },
+      { id: 'region', type: 'rectangle', x: 0, y: 0, width: 600, height: 240, children: ['a', 'ghost'] },
+    ],
+  };
+  const partialPatch = {
+    action: 'edit', note: '更新节点', title: '系统',
+    elements: [
+      { ...shape('a'), label: { text: '入口' } },
+      { id: 'bad-icon', type: 'library', libraryItemId: 'nonexistent-icon', name: 'Gateway', x: 0, y: 120, width: 80, height: 80 },
+    ],
+  };
+  vi.mocked(callLLMStream)
+    .mockResolvedValueOnce(upstream(original))
+    .mockResolvedValueOnce(upstream(partialPatch));
+  const events: NativeEvent[] = [];
+  await streamNativeScene({ prompt: '画系统图', mode: 'generate', reasoningEffort: 'none', elements: [], selectedIds: [] },
+    config, [], new AbortController().signal, { requestedAt: Date.now() }, e => events.push(e));
+  expect(vi.mocked(callLLMStream)).toHaveBeenCalledTimes(2);
+  expect(events.at(-1)?.type).toBe('complete');
+  const reset = events.findIndex(e => e.type === 'generation-reset');
+  const final = events.slice(reset + 1).flatMap(e => e.type === 'record' && e.record.type === 'upsert' ? e.record.elements : []);
+  expect(final.find(e => e.id === 'bad-icon')?.type).toBe('rectangle');
+  expect(final.find(e => e.id === 'region')?.children).toEqual(['a']);
+});
+
+it('salvages a substantial attempt-0 draft when attempt-1 returns completely unparseable output', async () => {
+  const original = {
+    action: 'create', note: '主体', title: '流程图',
+    elements: [
+      shape('step1'), { ...shape('step2'), x: 200 }, { ...shape('step3'), x: 400 },
+      { id: 'broken-edge', type: 'arrow', x: 0, y: 0, connection: { start: { id: 'step1' }, end: { id: 'missing-step' } } },
+    ],
+  };
+  vi.mocked(callLLMStream)
+    .mockResolvedValueOnce(upstream(original))
+    .mockResolvedValueOnce(new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: '抱歉我无法修复这个 JSON' }, finish_reason: 'stop' }] })}\n\n`).body!);
+  const events: NativeEvent[] = [];
+  await streamNativeScene({ prompt: '画三步流程图', mode: 'generate', reasoningEffort: 'none', elements: [], selectedIds: [] },
+    config, [], new AbortController().signal, { requestedAt: Date.now() }, e => events.push(e));
+  expect(vi.mocked(callLLMStream)).toHaveBeenCalledTimes(2);
+  expect(events.at(-1)?.type).toBe('complete');
+  const reset = events.findIndex(e => e.type === 'generation-reset');
+  const final = events.slice(reset + 1).flatMap(e => e.type === 'record' && e.record.type === 'upsert' ? e.record.elements : []);
+  expect(final.map(e => e.id).sort()).toEqual(['step1', 'step2', 'step3']);
+});
+
+it('normalizes extra arrow start/end binding fields and long polylines in tolerant streaming', async () => {
+  const longPts = Array.from({ length: 60 }, (_, i) => [i * 4, (i % 3) * 5]);
+  const scene = {
+    action: 'create', note: '手绘连线', title: '时序',
+    elements: [
+      shape('a'), { ...shape('b'), x: 300 },
+      { id: 'msg', type: 'arrow', x: 100, y: 35, points: [[0, 0], [200, 0]], start: { elementId: 'a', side: 'right', focus: 0 }, end: { id: 'b', gap: 2 } },
+      { id: 'wave', type: 'line', x: 0, y: 120, points: longPts },
+    ],
+  };
+  vi.mocked(callLLMStream).mockResolvedValueOnce(upstream(scene));
+  const events: NativeEvent[] = [];
+  await streamNativeScene({ prompt: '画手绘时序图', mode: 'generate', reasoningEffort: 'none', elements: [], selectedIds: [] },
+    config, [], new AbortController().signal, { requestedAt: Date.now() }, e => events.push(e));
+  expect(vi.mocked(callLLMStream)).toHaveBeenCalledTimes(1);
+  expect(events.at(-1)?.type).toBe('complete');
+  const elements = events.flatMap(e => e.type === 'record' && e.record.type === 'upsert' ? e.record.elements : []);
+  expect(elements.find(e => e.id === 'msg')).toMatchObject({ start: { id: 'a' }, end: { id: 'b' } });
+  expect(elements.find(e => e.id === 'wave')?.points?.length).toBe(40);
+});

@@ -199,7 +199,10 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
     // Within a correction of a NEW, unsaved draft, remove+upsert of the same
     // known ID is a replacement. Original user edits keep the strict contract.
     // Tolerant mode isolates individual bad elements instead of aborting the whole stream.
-    const decoder = new NativeSceneDecoder(true,attempt&&draft&&!base.length?new Set(draft.scene.map(e=>e.id)):undefined, fresh, true);
+    const defaultAttemptAction: NativeAction | undefined = attempt > 0 ? (draft ? 'edit' : base.length ? 'edit' : 'create') : undefined;
+    const makeDecoder = () => new NativeSceneDecoder(true, attempt && draft && !base.length ? new Set(draft.scene.map(e => e.id)) : undefined, fresh, true, defaultAttemptAction);
+    let decoder = makeDecoder();
+    let bufferedRecovery = false;
     let pendingFinish: Extract<import('@/lib/excalidraw/native/protocol').NativeRecord, { type: 'finish' }> | undefined;
     const accept = (text: string, final = false, suppressPublish = false) => checked(() => {
       let records: import('@/lib/excalidraw/native/protocol').NativeRecord[], decodeError: unknown;
@@ -248,11 +251,26 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
         if (record.type === 'finish') {
           receivedFinish = true;
           if (fresh) {
-            const patches = framePatches(design.changes, design.ids());
-            for (let i = 0; i < patches.length; i += 150) {
-              const patch = { type: 'upsert' as const, elements: patches.slice(i, i + 150) };
-              design.accept(patch);
-              if (!attempt && !suppressPublish) publish(patch);
+            try {
+              const patches = framePatches(design.changes, design.ids());
+              for (let i = 0; i < patches.length; i += 150) {
+                const patch = { type: 'upsert' as const, elements: patches.slice(i, i + 150) };
+                design.accept(patch);
+                if (!attempt && !suppressPublish) publish(patch);
+              }
+            } catch (frameError) {
+              if (!attempt) throw frameError;
+              // On the final attempt, downgrade conflicting frames cleanly to boundary rectangles.
+              for (const [id, el] of [...design.changes.entries()]) {
+                if (el.type === 'frame') {
+                  design.changes.set(id, skeletonSchema.parse({ emphasis: 'boundary', ...el, type: 'rectangle', children: el.children ?? [] }));
+                }
+              }
+              for (const [id, el] of [...design.changes.entries()]) {
+                if (el.frameId && design.changes.get(el.frameId)?.type !== 'frame') {
+                  design.changes.set(id, { ...el, frameId: null });
+                }
+              }
             }
           }
           // On the final attempt, prune dangling metadata (children/contentRows/channels/frameId)
@@ -322,7 +340,21 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
         send({ type: 'source-delta', text });
         if (!timing.firstTokenAt) { timing.firstTokenAt = Date.now(); send({ type: 'first-token', at: timing.firstTokenAt }); }
         const drawing=gate?gate.feed(text):text;
-        if(drawing)accept(drawing);
+        if(drawing){
+          if (attempt > 0) {
+            // Never abort the final repair stream mid-flight on leading prose or a JSON slip:
+            // switch to buffered EOF extraction so the full response can still be recovered.
+            if (!bufferedRecovery) {
+              try { accept(drawing); }
+              catch (streamErr) {
+                if (streamErr instanceof SceneFormatError) { bufferedRecovery = true; }
+                else throw streamErr;
+              }
+            }
+          } else {
+            accept(drawing);
+          }
+        }
       }
       if (truncated) {
         if (!attempt) {
@@ -335,7 +367,15 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       } else {
         if (!finished) throw new Error('模型连接提前结束，原图未更改');
         const remaining=gate?.feed('',true);
-        if(gate?.kind==='reply'||gate?.kind==='prose'){
+        if (attempt > 0 && bufferedRecovery) {
+          const extracted = extractSceneJson(content, true);
+          if (!extracted) checked(() => { throw new Error('模型场景 JSON 无效'); });
+          design = new NativeDesign(draft?.scene ?? base, scope, allowedLibraryIds);
+          decoder = makeDecoder();
+          pendingFinish = undefined;
+          recoveredFromProse = true;
+          accept(extracted!, true, true);
+        } else if(gate?.kind==='reply'||gate?.kind==='prose'){
           // Recover valid scene JSON even when wrapped in polite prose/markdown.
           const extracted = gate.kind === 'prose' ? extractSceneJson(content) : undefined;
           if (extracted) {
@@ -362,15 +402,8 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
       }
       if (base.length && !design.changes.size && !design.removed.size)
         throw new Error('模型没有返回可执行的修改，原画布已保留。请明确要修改的文字、节点或关系后重试。');
-      const composed = draft ? checked(() => {
-        try { return draft!.compose(design, base, repair.scope, allowedLibraryIds, note); }
-        catch (composeError) {
-          if (!attempt) throw composeError;
-          // Best-effort salvage when merging draft + correction on final attempt.
-          design.salvage(design.title || draft!.draft.title || '未命名图稿');
-          return draft!.compose(design, base, repair.scope, allowedLibraryIds, note);
-        }
-      }) : undefined;
+      const composed = draft ? checked(() => draft!.compose(design, base, repair.scope, allowedLibraryIds, note,
+        attempt > 0 ? { tolerant: true, downgradeLibrary: !subjects ? downgradeLibraryElement : undefined } : undefined)) : undefined;
       if (composed) design = composed.design;
       const fileIcons = nativeFileIconPatches([...design.changes.values()], base, input.intentPrompt || input.prompt, design.ids());
       if (fileIcons.length) {
@@ -480,7 +513,52 @@ export async function streamNativeScene(input: Input, config: LLMRuntimeConfig, 
         send({type:'generation-reset',reason:'transport',attempt:1});
         continue;
       }
-      if (attempt || signal.aborted || !(error instanceof SceneFormatError || error instanceof SceneRequirementsError) || content.length > 180_000) throw error;
+      if (attempt || signal.aborted || !(error instanceof SceneFormatError || error instanceof SceneRequirementsError) || content.length > 180_000) {
+        // Last-resort safety net: if the final repair attempt failed to parse/validate,
+        // salvage the valid attempt-0 draft when it already holds a substantial diagram.
+        if (attempt > 0 && !signal.aborted && error instanceof SceneFormatError && draft
+          && (draft.draft.changes.size >= 3 || (base.length > 0 && draft.draft.removed.size > 0))) {
+          try {
+            const fallbackBase = draft.action === 'edit' ? base : [];
+            const fallback = new NativeDesign(fallbackBase, [...repair.scope], allowedLibraryIds);
+            const fallbackIds = new Set([...fallbackBase.map(e => e.id), ...draft.changes.keys()]);
+            if (draft.action === 'edit') {
+              const removedIds = [...draft.draft.removed];
+              for (let i = 0; i < removedIds.length; i += 150) fallback.accept({ type: 'remove', ids: removedIds.slice(i, i + 150) });
+            }
+            const rawChanges = [...draft.changes.values()].map(element => {
+              if (!subjects && element.type === 'library' && !allowedLibrarySet.has(element.libraryItemId || '')) {
+                return downgradeLibraryElement(element, fallbackIds);
+              }
+              if (!subjects && input.libraryCatalogue && element.type === 'library') {
+                try { assertNativeMaterialIdentity([element], chosen); }
+                catch { return downgradeLibraryElement(element, fallbackIds); }
+              }
+              return element;
+            });
+            const cleaned = stripPictorialGlyphs(rawChanges, base, input.intentPrompt || input.prompt);
+            for (let i = 0; i < cleaned.length; i += 150) fallback.accept({ type: 'upsert', elements: cleaned.slice(i, i + 150) });
+            fallback.salvage(draft.draft.title || '未命名图稿');
+            const icons = nativeFileIconPatches([...fallback.changes.values()], base, input.intentPrompt || input.prompt, fallback.ids());
+            icons.forEach(element => fallback.changes.set(element.id, element));
+            fallback.assertComplete();
+            if (fallback.changes.size >= 3 || (base.length > 0 && fallback.removed.size > 0)) {
+              const fallbackRecords = [
+                { type: 'action' as const, action: draft.action },
+                ...[...fallback.removed].map(id => ({ type: 'remove' as const, ids: [id] })),
+                ...[...fallback.changes.values()].map(element => ({ type: 'upsert' as const, elements: [element] })),
+                { type: 'finish' as const, title: fallback.title || '未命名图稿' },
+              ];
+              fallbackRecords.forEach(record => send({ type: 'record', record }));
+              timing.completedAt = Date.now();
+              send({ type: 'complete', title: fallback.title || '未命名图稿', timing,
+                warnings: ['已自动保留已完成的主体图形并跳过异常片段。'] });
+              return;
+            }
+          } catch { /* Fall through to report original error */ }
+        }
+        throw error;
+      }
       attempt++;
       const format = error instanceof SceneFormatError;
       // Validated subjects survive even when a later streamed element is invalid.

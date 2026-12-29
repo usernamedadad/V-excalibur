@@ -84,13 +84,36 @@ export class NativeOutcomeGate {
   private drawing(){this.kind='drawing';const buffered=this.prefix;this.prefix='';return buffered;}
 }
 
-export function extractSceneJson(content: string): string | undefined {
+/** Remove trailing commas before `}` or `]` outside JSON string literals. */
+export function stripJsonTrailingCommas(text: string): string {
+  let out = '', inString = false, escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      out += ch;
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { inString = true; out += ch; continue; }
+    if (ch === ',') {
+      let j = i + 1;
+      while (j < text.length && /\s/.test(text[j])) j++;
+      if (text[j] === '}' || text[j] === ']') continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+export function extractSceneJson(content: string, allowMissingAction = false): string | undefined {
   // Check fenced ```json ... ``` blocks first.
   const fencedRegex = /```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n?```/gi;
   let match: RegExpExecArray | null;
   while ((match = fencedRegex.exec(content)) !== null) {
-    const candidate = match[1].trim();
-    if (isSceneJsonObject(candidate)) return candidate;
+    const candidate = stripJsonTrailingCommas(match[1].trim());
+    if (isSceneJsonObject(candidate, allowMissingAction)) return candidate;
   }
   // Scan for a balanced top-level JSON object containing scene fields.
   for (let start = 0; start < content.length; start++) {
@@ -109,8 +132,8 @@ export function extractSceneJson(content: string): string | undefined {
       } else if (ch === '}') {
         depth--;
         if (depth === 0) {
-          const candidate = content.slice(start, i + 1);
-          if (isSceneJsonObject(candidate)) return candidate;
+          const candidate = stripJsonTrailingCommas(content.slice(start, i + 1));
+          if (isSceneJsonObject(candidate, allowMissingAction)) return candidate;
           start = i;
           break;
         }
@@ -119,13 +142,14 @@ export function extractSceneJson(content: string): string | undefined {
   }
 }
 
-function isSceneJsonObject(candidate: string): boolean {
+function isSceneJsonObject(candidate: string, allowMissingAction = false): boolean {
   if (!candidate.startsWith('{') || !candidate.endsWith('}')) return false;
   try {
     const parsed = JSON.parse(candidate) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
-    return typeof parsed.action === 'string' && ['create', 'replace', 'edit'].includes(parsed.action)
-      && (Array.isArray(parsed.elements) || Array.isArray(parsed.removeIds));
+    const validAction = typeof parsed.action === 'string' && ['create', 'replace', 'edit'].includes(parsed.action);
+    const hasSceneData = Array.isArray(parsed.elements) || Array.isArray(parsed.removeIds);
+    return (validAction || (allowMissingAction && parsed.action === undefined)) && hasSceneData;
   } catch {
     return false;
   }

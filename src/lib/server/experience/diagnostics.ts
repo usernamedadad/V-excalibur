@@ -35,7 +35,16 @@ export function generationFailure(value: unknown, stage: GenerationStage = 'requ
   else if (/fetch failed|connect|ECONN|ENOTFOUND|网络|连接失败/i.test(message)) category = 'connection_error';
   else if (/模型.*失败|模型未能|模型服务暂时不可用|HTTP \d{3}/.test(message) || code && code >= 500) category = 'provider_error';
   const rawDiagCode = typeof diagnostic.code === 'string' && SAFE_CODE.test(diagnostic.code) ? diagnostic.code : undefined;
-  const inferredCode = rawDiagCode ?? (
+  const diagReason = typeof diagnostic.reason === 'string' ? diagnostic.reason : '';
+  const refinedDiagCode = rawDiagCode === 'invalid-scene' && diagReason ? (
+    /JSON|括号|嵌套过深|代码块|结构无效|值类型无效|值无效|不完整|未知或重复字段/.test(diagReason) ? 'invalid-scene-json'
+      : /元素格式无效|重复元素/.test(diagReason) ? 'invalid-scene-elem'
+      : /无效引用|端点不可绑定|通道引用|frameId|内部行|组合内容角色|标签 ID|同一标签/.test(diagReason) ? 'invalid-scene-ref'
+      : /区域框/.test(diagReason) ? 'invalid-scene-frame'
+      : /未声明生成或修改|选区修改|已有画布|没有生成可显示内容|没有返回可执行的修改|removal-only/.test(diagReason) ? 'invalid-scene-action'
+      : 'invalid-scene'
+  ) : rawDiagCode;
+  const inferredCode = refinedDiagCode ?? (
     /思考阶段已达到服务端输出预算/.test(message) ? 'thinking_budget_exhausted'
       : /模型输出被截断/.test(message) ? 'truncated'
       : /未能生成有效的 Mermaid/.test(message) ? 'mermaid_invalid'

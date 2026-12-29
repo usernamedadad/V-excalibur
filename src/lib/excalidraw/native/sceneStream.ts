@@ -5,6 +5,28 @@ import { normalizeSkeleton } from "./normalizeSkeleton";
 import { expandFreshSkeleton, expandSkeleton } from './expandSkeleton';
 import { invalidConnection } from './connectionFormat';
 
+function stripTrailingCommas(text: string): string {
+  let out = '', inString = false, escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      out += ch;
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { inString = true; out += ch; continue; }
+    if (ch === ',') {
+      let j = i + 1;
+      while (j < text.length && /\s/.test(text[j])) j++;
+      if (text[j] === '}' || text[j] === ']') continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
 const sceneSchema = z.object({
   note: z.string().min(1).max(1200), title: z.string().min(1).max(120),
   action: z.enum(["create", "replace", "edit"]).optional(),
@@ -39,10 +61,12 @@ export class NativeSceneDecoder {
   private beforeAction:NativeRecord[]=[];
   get title(){return this.parsedTitle;}
   private pendingDraftRemovals = new Set<string>();
+  private skippingUnknownKey = false;
   private acceptedRecords: NativeRecord[] = [];
   readonly skippedElementErrors: string[] = [];
   constructor(private requireAction = false,private replaceableDraftIds:ReadonlySet<string>=new Set(),
-    private readonly freshDrawing = false, private readonly tolerant = false) {}
+    private readonly freshDrawing = false, private readonly tolerant = false,
+    private readonly defaultAction?: "create" | "replace" | "edit") {}
 
   private expand = (value: unknown) => this.freshDrawing
     ? expandFreshSkeleton(value, this.tolerant)
@@ -103,9 +127,22 @@ export class NativeSceneDecoder {
       if (this.phase !== "done" || this.tokenStart >= 0) throw new Error("模型场景 JSON 不完整，未提交预览");
       if(this.fenced&&!this.fenceClosed&&!this.tolerant)throw new Error('场景代码块未完整结束');
       let value: unknown;
-      try { value = JSON.parse(this.buffer.slice(this.jsonStart,this.jsonEnd)); } catch { throw new Error("模型场景 JSON 无效"); }
+      try {
+        const slice = this.buffer.slice(this.jsonStart, this.jsonEnd);
+        value = JSON.parse(this.tolerant ? stripTrailingCommas(slice) : slice);
+      } catch { throw new Error("模型场景 JSON 无效"); }
       if (value && typeof value === 'object' && !Array.isArray(value)) {
-        const obj = { ...(value as Record<string, unknown>) };
+        const obj: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+          if (this.tolerant && !["action", "note", "title", "removeIds", "elements"].includes(k)) continue;
+          obj[k] = v;
+        }
+        if (this.tolerant) {
+          if (obj.action === undefined && this.defaultAction) obj.action = this.defaultAction;
+          if (obj.note === undefined || obj.note === null) obj.note = '已生成图表';
+          if (obj.title === undefined || obj.title === null) obj.title = '未命名图稿';
+          if (obj.removeIds === null) obj.removeIds = [];
+        }
         if (typeof obj.note === 'string') {
           const trimmed = obj.note.trim();
           obj.note = trimmed ? trimmed.slice(0, 1200) : (this.tolerant ? '已生成图表' : obj.note);
@@ -144,6 +181,12 @@ export class NativeSceneDecoder {
       const result = sceneSchema.safeParse(value);
       if (!result.success) throw new Error(`模型场景格式无效：${result.error.issues[0]?.message}`);
       if (this.requireAction && !result.data.action) throw new Error("模型未声明生成或修改操作，原图已保留");
+      if (this.tolerant && this.requireAction && !this.actionDeclared && result.data.action) {
+        records.push({ type: "action", action: result.data.action });
+        this.actionDeclared = true;
+        records.push(...this.beforeAction);
+        this.beforeAction = [];
+      }
       // In JSON mode some providers omit the empty elements array. Accept
       // that omission only for an explicit nonempty removal-only edit;
       // create/replace and an empty/no-op edit keep the full contract.
@@ -163,14 +206,18 @@ export class NativeSceneDecoder {
     if (this.phase === "start") { this.expect(char, "{"); this.phase = "key"; }
     else if (this.phase === "colon") { this.expect(char, ":"); this.phase = "value"; }
     else if (this.phase === "key") {
-      if (char === "}" && !this.afterComma) { this.cursor++; this.phase = "done"; return; }
+      if (char === "}" && (!this.afterComma || this.tolerant)) { this.cursor++; this.phase = "done"; return; }
       this.beginToken(char, '"');
     } else if (this.phase === "value") {
-      if (this.key === "elements") {
+      if (this.skippingUnknownKey) {
+        this.beginAnyToken(char);
+      } else if (this.key === "elements") {
         this.expect(char, "["); this.phase = "element"; this.afterComma = false;
+      } else if (this.tolerant && char === "n" && ["removeIds", "note", "title"].includes(this.key)) {
+        this.beginAnyToken(char);
       } else this.beginToken(char, this.key === "removeIds" ? "[" : '"');
     } else if (this.phase === "element") {
-      if (char === "]" && !this.afterComma) { this.cursor++; this.phase = "afterValue"; return; }
+      if (char === "]" && (!this.afterComma || this.tolerant)) { this.cursor++; this.phase = "afterValue"; return; }
       this.beginToken(char, "{");
     } else if (this.phase === "afterElement") {
       if (char === "]") { this.cursor++; this.phase = "afterValue"; }
@@ -192,7 +239,29 @@ export class NativeSceneDecoder {
     this.inString = false;
     this.escaped = false;
   }
+  private beginAnyToken(char: string) {
+    if (!['"', '{', '[', 't', 'f', 'n', '-'].includes(char) && !/[0-9]/.test(char)) {
+      throw new Error("模型场景 JSON 值类型无效");
+    }
+    this.tokenStart = this.cursor;
+    this.stack = [];
+    this.inString = false;
+    this.escaped = false;
+  }
   private scanValue(): unknown | undefined {
+    const first = this.buffer[this.tokenStart];
+    if (first !== '"' && first !== '{' && first !== '[') {
+      while (this.cursor < this.buffer.length) {
+        const ch = this.buffer[this.cursor];
+        if (ch === ',' || ch === '}' || ch === ']' || /\s/.test(ch)) {
+          const token = this.buffer.slice(this.tokenStart, this.cursor);
+          this.tokenStart = -1;
+          try { return JSON.parse(token); } catch { throw new Error("模型场景 JSON 值无效"); }
+        }
+        this.cursor++;
+      }
+      return undefined;
+    }
     while (this.cursor < this.buffer.length) {
       const char = this.buffer[this.cursor++];
       if (this.inString) {
@@ -208,7 +277,7 @@ export class NativeSceneDecoder {
       if (this.inString || this.stack.length) continue;
       const token = this.buffer.slice(this.tokenStart, this.cursor);
       this.tokenStart = -1;
-      try { return JSON.parse(token); } catch { throw new Error("模型场景 JSON 值无效"); }
+      try { return JSON.parse(this.tolerant ? stripTrailingCommas(token) : token); } catch { throw new Error("模型场景 JSON 值无效"); }
     }
   }
   private publish(record:NativeRecord,records:NativeRecord[]) {
@@ -219,12 +288,23 @@ export class NativeSceneDecoder {
   private acceptValue(value: unknown, records: NativeRecord[]) {
     if (this.phase === "key") {
       this.key = String(value);
-      if (!["action", "note", "title", "removeIds", "elements"].includes(this.key) || this.keys.has(this.key)) {
+      const allowed = ["action", "note", "title", "removeIds", "elements"].includes(this.key);
+      if (!allowed || this.keys.has(this.key)) {
+        if (this.tolerant && !allowed) {
+          this.skippingUnknownKey = true;
+          this.phase = "colon";
+          this.afterComma = false;
+          return;
+        }
         throw new Error("模型场景包含未知或重复字段");
       }
+      this.skippingUnknownKey = false;
       this.keys.add(this.key);
       this.phase = "colon";
       this.afterComma = false;
+    } else if (this.skippingUnknownKey) {
+      this.skippingUnknownKey = false;
+      this.phase = "afterValue";
     } else if (this.phase === "element") {
       const id=value && typeof value==='object' && 'id' in value ? String(value.id).slice(0,80) : '?';
       let expanded: unknown[];
@@ -280,17 +360,19 @@ export class NativeSceneDecoder {
         this.actionDeclared=true;records.push(...this.beforeAction);this.beforeAction=[];
       }
       if (this.key === "note") {
-        const rawNote = typeof value === 'string'
-          ? (value.trim() ? value.trim().slice(0, 1200) : (this.tolerant ? '已生成图表' : value))
-          : value;
+        const rawNote = value === null && this.tolerant ? '已生成图表'
+          : typeof value === 'string'
+            ? (value.trim() ? value.trim().slice(0, 1200) : (this.tolerant ? '已生成图表' : value))
+            : value;
         const record = recordSchema.parse({ type: "note", text: rawNote });
         this.noteText = String(rawNote);
         records.push(record);
       }
       if (this.key === "removeIds") {
-        const rawIds = this.tolerant && Array.isArray(value)
-          ? [...new Set(value.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 120))]
-          : value;
+        const rawIds = this.tolerant && value === null ? []
+          : this.tolerant && Array.isArray(value)
+            ? [...new Set(value.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 120))]
+            : value;
         const ids = sceneSchema.shape.removeIds.parse(rawIds)!;
         if (new Set(ids).size !== ids.length) throw new Error("模型场景包含重复删除 ID");
         const immediate=ids.filter(id=>!this.replaceableDraftIds.has(id));
@@ -298,9 +380,10 @@ export class NativeSceneDecoder {
         for (let index = 0; index < immediate.length; index += 200) this.publish({ type: "remove", ids: immediate.slice(index, index + 200) },records);
       }
       if (this.key === "title") {
-        const rawTitle = typeof value === 'string'
-          ? (value.trim() ? value.trim().slice(0, 120) : (this.tolerant ? '未命名图稿' : value))
-          : value;
+        const rawTitle = value === null && this.tolerant ? '未命名图稿'
+          : typeof value === 'string'
+            ? (value.trim() ? value.trim().slice(0, 120) : (this.tolerant ? '未命名图稿' : value))
+            : value;
         this.parsedTitle=sceneSchema.shape.title.parse(rawTitle);
       }
       this.phase = "afterValue";
