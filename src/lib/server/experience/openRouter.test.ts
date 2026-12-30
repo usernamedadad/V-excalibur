@@ -37,7 +37,12 @@ it('selects the configured free default without granting image access to a text-
   expect(()=>experienceConfig()).toThrow('默认模型');
 });
 
-it.each(['google/gemma-4-26b-a4b-it:free','nvidia/nemotron-3.5-lightning:free'])('migrates the retired default %s to Ultra',id=>{
+it.each([
+  'google/gemma-4-26b-a4b-it:free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'baidu/ernie-5.5-flash-preview:free',
+])('migrates the retired default %s to the primary free model',id=>{
   configure();vi.stubEnv('OPENROUTER_DEFAULT_MODEL',id);
   expect(experienceConfig().models[0].id).toBe(OPENROUTER_FREE_MODEL);
 });

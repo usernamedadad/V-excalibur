@@ -88,7 +88,10 @@ export async function POST(request: Request) {
             : message.replaceAll(config.apiKey, "[redacted]");
           const detail=nativeFailure(error);
           const diagnostic=detail?JSON.parse(JSON.stringify(detail).replaceAll(config.apiKey,'[redacted]')):undefined;
+          const rawStatus = error && typeof error === 'object' && 'status' in error ? (error as { status?: unknown }).status : undefined;
+          const status = typeof rawStatus === 'number' && Number.isInteger(rawStatus) && rawStatus >= 100 && rawStatus <= 599 ? rawStatus : undefined;
           send({ type: "error", message: nativeFailureMessage(diagnostic) || safeMessage,
+            ...(status ? { status } : {}),
             ...(error instanceof NativeProviderInterruption?{termination:error.termination}:{}),...(diagnostic?{diagnostic}:{}) });
           cancel.abort(); // A rejected scene must not leave provider generation running.
         } finally {

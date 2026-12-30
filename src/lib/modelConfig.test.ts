@@ -21,9 +21,14 @@ it('notifies same-page model controls after the saved configuration and source a
   expect(seen).toEqual([{modelId:model.modelId,source:'custom'},
     {modelId:model.modelId,source:'shared'},{modelId:'updated-model',source:'shared'}]);
 });
-it.each(['google/gemma-4-26b-a4b-it:free','nvidia/nemotron-3.5-lightning:free'])('migrates retired shared selection %s without overriding custom API priority',modelId=>{
+it.each([
+  'google/gemma-4-26b-a4b-it:free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'baidu/ernie-5.5-flash-preview:free',
+])('migrates retired shared selection %s without overriding custom API priority',modelId=>{
   saveModelSelection({source:'shared',modelId});
-  expect(getModelSelection()).toEqual({source:'shared',modelId:'nvidia/nemotron-3-ultra-550b-a55b:free'});
+  expect(getModelSelection()).toEqual({source:'shared',modelId:'particle-ai/particle-1:free'});
   saveLocalModelConfig(model);
   expect(getModelSelection()).toEqual({source:'custom'});
 });

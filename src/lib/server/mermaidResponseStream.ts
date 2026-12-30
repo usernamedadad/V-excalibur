@@ -69,7 +69,8 @@ export function createMermaidResponseStream(input: z.input<typeof mermaidRequest
         const safe = statusMessage || (['模型输出被截断，原图未更改', '生成内容过大，原图未更改', '生成连接提前结束，原图未更改',
           '生成响应顺序无效，原图未更改', 'AI 未能生成有效的 Mermaid 代码'].includes(message)
           || error instanceof ThinkingCompatibilityError ? message : '生成服务连接失败，原图未更改');
-        send({ type: 'error', message: safe });request.abort();
+        const status = error instanceof LLMServiceError && error.status ? error.status : undefined;
+        send({ type: 'error', message: safe, ...(status ? { status } : {}) });request.abort();
       } finally {
         clearInterval(pulse);
         signal.removeEventListener('abort', abort);

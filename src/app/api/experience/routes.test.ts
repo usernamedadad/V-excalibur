@@ -107,7 +107,7 @@ it('advertises a Qwen-only deployment and queues that model when the client omit
   expect(mocks.ledger).toHaveBeenLastCalledWith('enqueue',visitor.id,expect.objectContaining({model:expect.objectContaining({id:'qwen4-max',textCost:9175040})}));
 });
 
-it('lists Ultra and ERNIE with verified capabilities without exposing the server key',async()=>{
+it('lists Particle 1 and Nemotron 3.5 Super with verified capabilities without exposing the server key',async()=>{
   vi.stubEnv('EXPERIENCE_PROVIDER','openrouter-free');
   vi.stubEnv('OPENROUTER_API_KEY','private-openrouter-fixture-key');
   vi.stubEnv('EXPERIENCE_BILLING_VERIFIED','false');
@@ -115,8 +115,8 @@ it('lists Ultra and ERNIE with verified capabilities without exposing the server
   const response=await status(new Request('https://example.com/api/experience',{headers}));
   const body=await response.json();
   expect(response.status).toBe(200);
-  expect(body.models).toEqual([{id:'nvidia/nemotron-3-ultra-550b-a55b:free',label:'Nemotron 3 Ultra',
+  expect(body.models).toEqual([{id:'particle-ai/particle-1:free',label:'Particle 1',
     supportsImage:false,supportsThinking:true,isDefault:true,available:true},
-    {id:'baidu/ernie-5.5-flash-preview:free',label:'ERNIE 5.5 Flash Preview',supportsImage:false,isDefault:false,available:true}]);
+    {id:'nvidia/nemotron-3.5-super-vl:free',label:'Nemotron 3.5 Super',supportsImage:false,isDefault:false,available:true}]);
   expect(JSON.stringify(body)).not.toContain('private-openrouter-fixture-key');
 });

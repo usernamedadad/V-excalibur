@@ -77,7 +77,7 @@ function detectedCapability(config: ModelProtocolConfig): ThinkingCapability {
     if (original) return { ...original, protocol: 'openrouter', lowEffort: false };
     if (['google/gemma-4-26b-a4b-it:free', 'google/gemma-4-31b-it:free',
       'nvidia/nemotron-3.5-lightning:free', 'nvidia/nemotron-3.5-super-vl:free',
-      'nvidia/nemotron-3-ultra-550b-a55b:free'].includes(id)) return known('openrouter');
+      'nvidia/nemotron-3-ultra-550b-a55b:free', 'particle-ai/particle-1:free'].includes(id)) return known('openrouter');
     return unknown;
   }
   if (host === 'api.openai.com' && /^\/v1\/?$/.test(path)) return openai(id) ?? unknown;

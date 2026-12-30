@@ -1,11 +1,11 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {experienceFetch} from './experienceClient';
 import {getSharedThinkingModes,saveSharedModelThinkingMode} from './sharedModelThinking';
-import {ULTRA_FREE_MODEL,ERNIE_FREE_MODEL} from './shared/freeModelPresets';
+import {PARTICLE_FREE_MODEL,SUPER_VL_FREE_MODEL} from './shared/freeModelPresets';
 
 const data=new Map<string,string>();
-const models=[{id:ULTRA_FREE_MODEL,isDefault:true,supportsImage:false,supportsThinking:true},
-  {id:ERNIE_FREE_MODEL,isDefault:false,supportsImage:false}];
+const models=[{id:PARTICLE_FREE_MODEL,isDefault:true,supportsImage:false,supportsThinking:true},
+  {id:SUPER_VL_FREE_MODEL,isDefault:false,supportsImage:false}];
 beforeEach(()=>{
   data.clear();
   vi.stubGlobal('localStorage',{getItem:(key:string)=>data.get(key)??null,setItem:(key:string,value:string)=>data.set(key,value)});
@@ -21,29 +21,29 @@ function transport(){
   });
   vi.stubGlobal('fetch',send);return send;
 }
-it('stores only the Ultra preference without changing the custom model or source',()=>{
+it('stores only the primary free model preference without changing the custom model or source',()=>{
   data.set('autoflow:model','private-fixture');data.set('autoflow:modelSelection','custom-fixture');
-  saveSharedModelThinkingMode(ULTRA_FREE_MODEL,'none');
-  expect(getSharedThinkingModes()).toEqual({[ULTRA_FREE_MODEL]:'none'});
+  saveSharedModelThinkingMode(PARTICLE_FREE_MODEL,'none');
+  expect(getSharedThinkingModes()).toEqual({[PARTICLE_FREE_MODEL]:'none'});
   expect(data.get('autoflow:model')).toBe('private-fixture');
   expect(data.get('autoflow:modelSelection')).toBe('custom-fixture');
-  expect(()=>saveSharedModelThinkingMode(ERNIE_FREE_MODEL,'none')).toThrow('尚未确认');
-  saveSharedModelThinkingMode(ULTRA_FREE_MODEL,'default');expect(getSharedThinkingModes()).toEqual({});
+  expect(()=>saveSharedModelThinkingMode(SUPER_VL_FREE_MODEL,'none')).toThrow('尚未确认');
+  saveSharedModelThinkingMode(PARTICLE_FREE_MODEL,'default');expect(getSharedThinkingModes()).toEqual({});
 });
 it.each(['on','none'] as const)('sends the saved %s preference for an omitted default model',async(mode)=>{
-  const send=transport();saveSharedModelThinkingMode(ULTRA_FREE_MODEL,mode);
+  const send=transport();saveSharedModelThinkingMode(PARTICLE_FREE_MODEL,mode);
   await experienceFetch('excalidraw',{method:'POST',body:'{}'});
   const call=send.mock.calls.find(([url])=>url.startsWith('/api/experience/generate'))!;
   expect(new URL(call[0],'https://example.com').searchParams.get('thinking')).toBe(mode);
-  expect(new URL(call[0],'https://example.com').searchParams.get('model')).toBe(ULTRA_FREE_MODEL);
+  expect(new URL(call[0],'https://example.com').searchParams.get('model')).toBe(PARTICLE_FREE_MODEL);
   const queued=send.mock.calls.find(([url,init])=>url==='/api/experience/tasks'&&init?.method==='POST')!;
-  expect(JSON.parse(queued[1]!.body as string).modelId).toBe(ULTRA_FREE_MODEL);
+  expect(JSON.parse(queued[1]!.body as string).modelId).toBe(PARTICLE_FREE_MODEL);
 });
-it('keeps Ultra settings out of ERNIE requests and does not send a default override',async()=>{
-  const send=transport();saveSharedModelThinkingMode(ULTRA_FREE_MODEL,'none');
-  await experienceFetch('mermaid',{method:'POST',body:'{}'},ERNIE_FREE_MODEL);
+it('keeps primary free thinking settings out of secondary model requests and does not send a default override',async()=>{
+  const send=transport();saveSharedModelThinkingMode(PARTICLE_FREE_MODEL,'none');
+  await experienceFetch('mermaid',{method:'POST',body:'{}'},SUPER_VL_FREE_MODEL);
   expect(send.mock.calls.find(([url])=>url.startsWith('/api/experience/generate'))![0]).not.toContain('thinking');
-  send.mockClear();saveSharedModelThinkingMode(ULTRA_FREE_MODEL,'default');
+  send.mockClear();saveSharedModelThinkingMode(PARTICLE_FREE_MODEL,'default');
   await experienceFetch('mermaid',{method:'POST',body:'{}'});
   expect(send.mock.calls.find(([url])=>url.startsWith('/api/experience/generate'))![0]).not.toContain('thinking');
 });

@@ -154,4 +154,4 @@ export type NativeEvent =
   | { type: "record"; record: NativeRecord }
   | { type: "reply"; text: string }
   | { type: "complete"; title: string; timing: NativeTiming; warnings?: string[]; diagnostics?:Array<{subject?:string;message:string}>; presentation?: { aggregated: number; omitted: number; simplified?: number } }
-  | { type: "error"; message: string; termination?:'provider_eof'|'provider_read'; diagnostic?:import('./failure').NativeFailure };
+  | { type: "error"; message: string; status?: number; termination?:'provider_eof'|'provider_read'; diagnostic?:import('./failure').NativeFailure };

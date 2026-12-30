@@ -47,9 +47,9 @@ docker run --rm -p 7860:7860 -e PUBLIC_API_PROTECTION=single-instance v-excalibu
 
 ### 内置免费模型
 
-通过 OpenRouter 提供 Nemotron 3 Ultra 和 ERNIE 5.5 Flash Preview 免费版，默认使用 Ultra。需要一个 OpenRouter API Key，以及用于记录共享额度的 Upstash Redis。两者均有免费使用方式。
+通过 OpenRouter 提供 Particle 1 和 Nemotron 3.5 Super 免费版，默认使用 Particle 1。需要一个 OpenRouter API Key，以及用于记录共享额度的 Upstash Redis。两者均有免费使用方式。
 
-Ultra 可在模型卡片上选择思考模式。两款内置模型均仅支持文字输入；图片转图请连接支持图片的自定义 API。免费服务可能临时限流。
+Particle 1 可在模型卡片上选择思考模式。两款内置模型均仅支持文字输入；图片转图请连接支持图片的自定义 API。免费服务可能临时限流。
 
 在服务端环境变量中填写以下配置，重启后即可在「设置 → 模型」中选择内置模型。默认只连接固定免费型号。
 

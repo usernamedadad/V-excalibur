@@ -8,7 +8,7 @@ export const mermaidEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('delta'), text: z.string().max(120_000) }),
   z.object({ type: z.literal('reasoning-delta'), text: z.string().max(60_000) }),
   z.object({ type: z.literal('complete'), data: resultSchema }),
-  z.object({ type: z.literal('error'), message: z.string().max(500) }),
+  z.object({ type: z.literal('error'), message: z.string().max(500), status: z.number().int().min(100).max(599).optional() }),
 ]);
 export type MermaidStreamEvent = z.infer<typeof mermaidEventSchema>;
 export type MermaidProgress = { phase: 'waiting' | 'thinking' | 'receiving' | 'validating' | 'saving'; code: string; reasoning?: string };

@@ -1,8 +1,8 @@
 import type { ModelThinkingMode } from './modelConfig';
-import { ULTRA_FREE_MODEL } from './shared/freeModelPresets';
+import { PARTICLE_FREE_MODEL } from './shared/freeModelPresets';
 
 export const SHARED_THINKING_KEY = 'autoflow:sharedModelThinking';
-const thinkingModels = [ULTRA_FREE_MODEL, 'qwen3.8-flash'];
+const thinkingModels = [PARTICLE_FREE_MODEL, 'qwen3.8-flash'];
 export function getSharedThinkingModes(): Record<string, ModelThinkingMode> {
   try {
     const values = JSON.parse(localStorage.getItem(SHARED_THINKING_KEY) || '{}');

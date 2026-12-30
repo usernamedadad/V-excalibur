@@ -1,18 +1,18 @@
 import type { ExperienceModel } from './models';
-import { ULTRA_FREE_MODEL, ERNIE_FREE_MODEL, currentSharedModelId } from '@/lib/shared/freeModelPresets';
+import { PARTICLE_FREE_MODEL, SUPER_VL_FREE_MODEL, currentSharedModelId } from '@/lib/shared/freeModelPresets';
 
-export const OPENROUTER_FREE_MODEL = ULTRA_FREE_MODEL;
-export const OPENROUTER_FAST_MODEL = ERNIE_FREE_MODEL;
+export const OPENROUTER_FREE_MODEL = PARTICLE_FREE_MODEL;
+export const OPENROUTER_FAST_MODEL = SUPER_VL_FREE_MODEL;
 export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 export const OPENROUTER_OUTPUT_LIMIT = 32_768;
 
 export function openRouterFreeModel(): ExperienceModel {
-  return {id:OPENROUTER_FREE_MODEL,label:'Nemotron 3 Ultra',accountIds:['openrouter'],supportsThinking:true,
+  return {id:OPENROUTER_FREE_MODEL,label:'Particle 1',accountIds:['openrouter'],supportsThinking:true,
     textCost:0,inputRate:0,outputRate:0};
 }
 
 export function openRouterFreeModels(): ExperienceModel[] {
-  const models=[openRouterFreeModel(),{id:OPENROUTER_FAST_MODEL,label:'ERNIE 5.5 Flash Preview',
+  const models=[openRouterFreeModel(),{id:OPENROUTER_FAST_MODEL,label:'Nemotron 3.5 Super',
     accountIds:['openrouter'],textCost:0,inputRate:0,outputRate:0}];
   const defaultId=currentSharedModelId(process.env.OPENROUTER_DEFAULT_MODEL || OPENROUTER_FREE_MODEL);
   if (!models.some(model=>model.id===defaultId)) throw new Error('免费默认模型配置无效');
