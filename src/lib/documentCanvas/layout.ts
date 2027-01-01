@@ -6,6 +6,7 @@ export type MeasureText = (text: string, size: number) => number;
 export type LayoutElement = Record<string, unknown> & { id: string; type: string; x: number; y: number };
 const ink = '#23324b', muted = '#546781', accent = '#364e7b';
 const TEXT_WIDTH = 680;
+const noteColors = ['#eef4ff', '#fff6d9', '#eaf7ef', '#f5effd'];
 const noLineStart = /[，。！？、；：…）》〉」』】〕）％]/u;
 const noLineEnd = /[（《〈「『【〔［]/u;
 
@@ -35,11 +36,12 @@ export function wrapDocumentText(text: string, width: number, size: number, meas
     parts.push(buffer); return parts;
   });
 }
-/** One reading axis, with local width for tables and code. */
+/** Measure once in reading order. Only a short, self-contained set of sections
+ * can be rearranged as notes, without splitting a block or shrinking type. */
 export function layoutCanvasDocument(doc: CanvasDocument, measure: MeasureText, prefix: string,
-  images: Record<string, { width: number; height: number; fileId: string }> = {}) {
+  images: Record<string, { width: number; height: number; fileId: string }> = {}, allowColumns = true) {
   const elements: LayoutElement[] = [];
-  let cursor = 0, serial = 0;
+  let cursor = 0, serial = 0, widestBlock = TEXT_WIDTH;
   const metadata = (block?: DocumentBlock) => ({ documentCanvas: { version: 1, documentHash: doc.hash, blockId: block?.id,
     ...(block ? { kind: block.kind } : {}) } });
   const add = (type: string, x: number, y: number, properties: Record<string, unknown>, group?: string): LayoutElement => {
@@ -61,8 +63,18 @@ export function layoutCanvasDocument(doc: CanvasDocument, measure: MeasureText, 
     const inset = quote ? 19 : 0;
     const lines = wrapDocumentText(block.text, TEXT_WIDTH - indent - inset - 8, size, measure);
     const height = size * 1.5 * lines.length;
-    const group = quote ? `${prefix}-${block.id}` : undefined;
-    if (quote) rule(indent + 2, cursor + 3, 0, height - 4, '#92a9de', group, 2);
+    const heading = block.kind === 'heading';
+    const group = quote || heading ? `${prefix}-${block.id}` : undefined;
+    if (quote) {
+      rect(indent - 3, cursor - 3, TEXT_WIDTH - indent + 3, height + 6, '#e7eefa', group);
+      rule(indent + 2, cursor, 0, height, '#738ec9', group, 2);
+    }
+    if (heading) {
+      const width = Math.max(...lines.map(line => measure(line, size)));
+      const marker = rect(indent - 4, cursor + height - size * .72, width + 10, size * .53, '#d7e2ff', group);
+      marker.roundness = null;
+      marker.roughness = 1.6;
+    }
     const item = text(lines.join('\n'), indent + inset, cursor, size, color, group);
     item.customData = metadata(block);
     cursor += height + (block.kind === 'list' ? 7 : 14);
@@ -73,14 +85,15 @@ export function layoutCanvasDocument(doc: CanvasDocument, measure: MeasureText, 
     const spans = codeSpans(expandCodeTabs(block.text), block.language);
     const lineWidth = (line: CodeSpan[]) => line.reduce((width, span) => width + measure(span.text, fontSize), 0);
     const width = Math.min(2000, Math.max(TEXT_WIDTH, spans.reduce((max, line) => Math.max(max, lineWidth(line) + padding * 2 + 8), 0)));
+    widestBlock = Math.max(widestBlock, width);
     // Let normal code expand locally; wrap exceptional lines without dropping even whitespace.
     const lines = spans.flatMap(line => lineWidth(line) <= width - padding * 2 ? [line]
       : wrapCodeLine(line, width - padding * 2, fontSize, measure));
     const group = `${prefix}-${block.id}`, height = lines.length * lineHeight + 60;
-    const card = rect(0, cursor, width, height, '#f1f5fc', group);
-    card.strokeColor = '#c5d1e8'; card.strokeWidth = 1; card.roughness = 0;
+    const card = rect(0, cursor, width, height, '#192739', group);
+    card.strokeColor = '#334964'; card.roughness = .7;
     card.customData = { ...metadata(block), documentCode: { text: block.text, language: block.language } };
-    text(block.language || 'CODE', padding, cursor + 11, 13, '#52668c', group);
+    text(block.language || 'CODE', padding, cursor + 11, 13, '#b9ccff', group);
     lines.forEach((line, row) => {
       let x = padding;
       line.forEach(span => {
@@ -94,7 +107,9 @@ export function layoutCanvasDocument(doc: CanvasDocument, measure: MeasureText, 
 
   const table = (block: Extract<DocumentBlock, { kind: 'table' }>) => {
     const count = Math.max(1, ...block.rows.map(row => row.length));
-    const widths = measureColumns(block.rows, Math.max(TEXT_WIDTH, count * 132), measure);
+    const tableWidth = Math.max(TEXT_WIDTH, count * 132);
+    widestBlock = Math.max(widestBlock, tableWidth);
+    const widths = measureColumns(block.rows, tableWidth, measure);
     const fontSize = 18, rowLineHeight = 26;
     block.rows.forEach((cells, row) => {
       const wrapped = widths.map((width, col) => wrapDocumentText(cells[col] ?? '', width - 24, fontSize, measure));
@@ -119,33 +134,32 @@ export function layoutCanvasDocument(doc: CanvasDocument, measure: MeasureText, 
   const title = first?.kind === 'heading' ? first.text : doc.name.replace(/\.[^.]+$/, '');
   const titleLines = wrapDocumentText(title, TEXT_WIDTH - 8, 40, measure);
   const titleHeight = titleLines.length * 60;
-  const markerY = titleHeight - 10;
+  const markerY = titleHeight - 22;
   const markerWidth = Math.min(TEXT_WIDTH, Math.max(40, measure(titleLines.at(-1) || title, 40) + 10));
-  const marker = rect(0, markerY, markerWidth, 9, '#dce7fc');
+  const marker = rect(0, markerY, markerWidth, 17, '#dce7fc', prefix + '-title');
   marker.roundness = null;
+  marker.roughness = 1.6;
   // Use the title's marker as the source anchor. The first camera fits the prose column, not the widest object.
   marker.customData = { ...metadata(), documentNote: { layout: 'reading', index: 0, viewport:
     { dx: -16, dy: -markerY - 14, width: TEXT_WIDTH + 32, height: 592 } }, documentSource: doc };
-  const titleText = text(titleLines.join('\n'), 0, 0, 40);
+  const titleText = text(titleLines.join('\n'), 0, 0, 40, ink, prefix + '-title');
   if (first?.kind === 'heading') titleText.customData = metadata(first);
   const filename = wrapDocumentText(doc.name, TEXT_WIDTH - 8, 15, measure);
   text(filename.join('\n'), 0, titleHeight + 9, 15, muted);
   cursor = titleHeight + 26 + filename.length * 23;
 
   const content = doc.blocks.slice(first?.kind === 'heading' ? 1 : 0);
+  const sectionGap = 25;
+  const sections: { start: number; y: number; index: number }[] = [];
   content.forEach((block, index) => {
     if (block.kind === 'heading') {
       if (block.level <= 2) {
-        if (index > 0) {
-          cursor += 11;
-          rule(0, cursor, TEXT_WIDTH, 0, '#d7e0ef').customData = metadata(block);
-          cursor += 24;
-        } else cursor += 9;
-        rule(-14, cursor + 8, 0, 21, '#8aa2de', undefined, 2).customData = metadata(block);
+        cursor += index > 0 ? sectionGap : 9;
+        sections.push({ start: elements.length, y: cursor, index });
       } else {
         cursor += index > 0 ? 8 : 0;
       }
-      prose(block, Math.max(21, 37 - (block.level - 1) * 5), accent);
+      prose(block, Math.max(21, 37 - (block.level - 1) * 5), '#314f9a');
     }
     else if (block.kind === 'code') code(block);
     else if (block.kind === 'table') table(block);
@@ -164,7 +178,39 @@ export function layoutCanvasDocument(doc: CanvasDocument, measure: MeasureText, 
     else prose(block, 21, block.kind === 'quote' ? muted : ink,
       block.kind === 'list' ? Math.min(TEXT_WIDTH * .25, (block.depth || 0) * 22) : 0);
   });
-  return { elements, bodyWidth: TEXT_WIDTH, height: cursor };
+  const reading = { elements, bodyWidth: TEXT_WIDTH, height: cursor };
+  if (!allowColumns || sections.length < 2 || sections.length > noteColors.length || sections[0].y > 320
+    || widestBlock > TEXT_WIDTH || elements.length + sections.length * 2 > 12_000) return reading;
+
+  const pad = 32, gap = 28, top = 54, width = TEXT_WIDTH + pad * 2;
+  const notes = sections.map(({ start, y, index }, i) => {
+    const next = sections[i + 1];
+    const parts = elements.slice(start, next?.start);
+    return { y, parts, empty: (next?.index ?? content.length) === index + 1, height: (next ? next.y - sectionGap : cursor) - y + top + 14 };
+  });
+  if (notes.some(note => note.height > 680 || note.empty)) return reading;
+
+  const arranged = elements.slice(0, sections[0].start);
+  let rowY = sections[0].y, bottom = rowY;
+  notes.forEach((note, i) => {
+    // A lone last note can sit directly below the first. Pairs share a baseline.
+    if (i === 2) rowY = (notes.length === 3 ? rowY + notes[0].height : bottom) + gap;
+    const x = (i % 2) * (width + gap), group = `${prefix}-note-${i}`;
+    const paper = rect(x - pad, rowY, width, note.height, noteColors[i], group);
+    paper.strokeColor = '#b5c4d9';
+    paper.strokeWidth = 1.4;
+    const number = text(String(i + 1).padStart(2, '0'), x, rowY + 14, 20, '#4562bb', group);
+    for (const part of note.parts) {
+      part.x += x;
+      part.y += rowY + top - note.y;
+      (part.groupIds as string[]).push(group);
+    }
+    arranged.push(paper, number, ...note.parts);
+    bottom = Math.max(bottom, rowY + note.height);
+  });
+  marker.customData = { ...metadata(), documentSource: doc, documentNote: { layout: 'reading', index: 0,
+    viewport: { dx: -pad - 12, dy: -markerY - 14, width: 2 * width + gap + 24, height: bottom + 28 } } };
+  return { elements: arranged, bodyWidth: TEXT_WIDTH, height: bottom };
 }
 
 function wrapCodeLine(spans: CodeSpan[], width: number, size: number, measure: MeasureText) {

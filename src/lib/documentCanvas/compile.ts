@@ -37,7 +37,8 @@ export async function compileCanvasDocuments(input: CanvasDocument[], signal: Ab
       images[block.id] = { width: image.naturalWidth, height: image.naturalHeight, fileId };
       files[fileId] = { id: fileId, dataURL: block.url, mimeType: block.url.slice(5, block.url.indexOf(';')), created: Date.now(), lastRetrieved: Date.now() };
     }
-    const layout = layoutCanvasDocument(doc, measure, `doc-${doc.hash.slice(0, 10)}-${index}`, images);
+    const layout = layoutCanvasDocument(doc, measure, `doc-${doc.hash.slice(0, 10)}-${index}`, images,
+      window.innerWidth >= 1280);
     skeletons.push(...layout.elements.map(element => ({ ...element, y: element.y + offsetY })));
     offsetY += layout.height + 120;
   }

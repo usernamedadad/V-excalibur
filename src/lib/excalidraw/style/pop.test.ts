@@ -150,3 +150,39 @@ describe('pop sketch appearance', () => {
     expect(styled.some(e => decorationOwner(e) === 'badge')).toBe(false);
   });
 });
+
+describe.each(['comic', 'pop'] as const)('%s visual hierarchy', style => {
+  it('keeps muted cells distinct from active cells and gives neither cells nor regions hard shadows', () => {
+    const panel = card('panel', { x: 0, y: 0, width: 640, height: 180, backgroundColor: '#f8fafc' });
+    const active = card('active', { width: 84, height: 62, strokeColor: '#2563eb', backgroundColor: '#dbeafe' });
+    const excluded = { ...active, x: 108, id: 'excluded', strokeColor: '#94a3b8', backgroundColor: '#f1f5f9', strokeStyle: 'dashed' };
+    const key = { ...excluded, id: 'legend', x: 220, width: 24, height: 20 };
+    const result = applySceneAppearance([panel, active, excluded, key, card('main', { x: 300 })], style);
+    const fill = (id: string) => result.find(e => e.id === id)?.backgroundColor;
+    expect(fill('excluded')).not.toBe(fill('active'));
+    expect(fill('legend')).toBe(fill('excluded'));
+    expect(result.filter(isStyleDecoration).map(decorationOwner)).toEqual(['main']);
+  });
+
+  it('keeps six branch colors distinct and resolves bound labels before overlapping frames', () => {
+    const cards = ['#d0bfff', '#99e9f2', '#ffec99', '#b2f2bb', '#a5d8ff', '#ffd8a8']
+      .map((backgroundColor, i) => card(String(i), { x: i * 200, backgroundColor }));
+    const label = { ...source()[2], id: 'bound', containerId: '4', x: 795, width: 172 };
+    const result = applySceneAppearance([...cards, label], style);
+    const fills = result.filter(e => e.type === 'rectangle' && !isStyleDecoration(e)).map(e => e.backgroundColor);
+    expect(new Set(fills).size).toBe(6);
+    expect(result.find(e => e.id === 'bound')?.strokeColor).toBe(style === 'pop' ? '#ffffff' : '#fffaf0');
+  });
+
+  it('leaves transparent paths, illustration shadows and outer groups intact across switches', () => {
+    const path = card('path', { type: 'line', strokeColor: 'transparent', backgroundColor: 'transparent' });
+    const shade = card('shade', { x: 260, type: 'ellipse', strokeColor: 'transparent', opacity: 65 });
+    const node = card('node', { groupIds: ['original-group'] });
+    const result = applySceneAppearance([path, shade, node], style);
+    expect(result.find(e => e.id === 'path')?.strokeColor).toBe('transparent');
+    expect(result.find(e => e.id === 'shade')).toMatchObject(shade);
+    expect(result.find(e => e.id === 'node')?.groupIds.at(-1)).toBe('original-group');
+    expect(result.filter(isStyleDecoration).map(decorationOwner)).toEqual(['node']);
+    expect(applySceneAppearance(result, 'original').filter(e => !e.isDeleted)).toMatchObject([path, shade, node]);
+  });
+});

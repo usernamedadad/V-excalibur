@@ -1,9 +1,9 @@
-import { accents, comicColors, family, profiles, rgb, transparent, type SceneStyle } from './profiles';
+import { accents, family, profiles, rgb, transparent, type SceneStyle } from './profiles';
 import { bumpVersion, DECORATION_KEY, decorationOwner, GROUP_PREFIX, isStyleDecoration, pickStyle,
   sameElement, SHADOW_PREFIX, STYLE_KEY, styleMetadata, unstyleElements, type StyleElement } from './metadata';
 import { isStyleableLibraryTemplatePart, protectedStyleIds } from './protection';
 import { modernLineColor, modernShape, modernTextColor, modernTypography } from './modern';
-import { hasHardShadow, popLineColor, popShape, popTextColor, popTypography, shadowOffset } from './pop';
+import { cardTone, hasHardShadow, needsShadow, printLineColor, printShape, popTextColor, popTypography, shadowOffset } from './pop';
 import { artworkWell, popDecoration, titleAccent } from './popDecorations';
 import { paintTemplatePart } from './template';
 export { protectedStyleIds } from './protection';
@@ -18,6 +18,7 @@ export function applySceneStyle(elements: readonly StyleElement[], style: SceneS
   const previous = new Map(elements.map(e => [e.id, e]));
   const base = unstyleElements(elements), profile = profiles[style];
   const protectedIds = protectedStyleIds(elements.filter(e => !isStyleDecoration(e)));
+  const print = style === 'comic' || style === 'pop';
   const bodies = base.filter(e => !e.isDeleted && shapes.has(e.type) && !protectedIds.has(e.id));
   const kinds = new Map(bodies.map(e => {
     const children = bodies.filter(child => child.id !== e.id && area(child) < area(e) && contains(e, child));
@@ -32,26 +33,32 @@ export function applySceneStyle(elements: readonly StyleElement[], style: SceneS
   const insetCards = new Set(bodies.filter(e => kinds.get(e.id) === 'card' && bodies.some(parent => parent.id !== e.id
     && kinds.get(parent.id) === 'card' && area(parent) > area(e) && contains(parent, e, 0))).map(e => e.id));
   const styled = new Map<string, StyleElement>();
-  const wells = new Map(style === 'pop' ? bodies.filter(e => kinds.get(e.id) === 'card' && !insetCards.has(e.id))
+  const wells = new Map(style === 'pop' ? bodies.filter(e => kinds.get(e.id) === 'card' && !insetCards.has(e.id)
+    && !transparent(e.backgroundColor) && !transparent(e.strokeColor))
     .map(e => [e.id, artworkWell(e, base, protectedIds)] as const) : []);
   const headline = style === 'pop' ? base.filter(e => e.type === 'text' && !e.isDeleted && !protectedIds.has(e.id)
-    && Number(e.fontSize) >= 32 && !bodies.some(b => kinds.get(b.id) === 'card' && contains(b, e)))
+    && !e.containerId && !transparent(e.strokeColor) && Number(e.fontSize) >= 32 && !bodies.some(b => kinds.get(b.id) === 'card' && contains(b, e)))
     .sort((a, b) => a.y - b.y || b.fontSize - a.fontSize)[0]?.id : undefined;
   if (style !== 'original') bodies.forEach(e => {
     const kind = kinds.get(e.id);
     if (kind === 'hidden') return;
-    const fillFamily = family(transparent(e.backgroundColor) || Math.min(...rgb(e.backgroundColor)) > 245 ? e.strokeColor : e.backgroundColor,
-      ['modern','pop'].includes(style) && kind === 'region' ? 5 : 25);
-    let key: ReturnType<typeof family> = ['modern', 'pop'].includes(style) && fillFamily === 'neutral' && !transparent(e.strokeColor) ? family(e.strokeColor) : fillFamily;
-    if(style==='pop'&&kind==='card'&&key==='neutral'&&!insetCards.has(e.id)){
-      const parent=bodies.filter(b=>b.id!==e.id&&kinds.get(b.id)==='region'&&contains(b,e)).sort((a,b)=>area(a)-area(b))[0];
-      const fill=parent?family(parent.backgroundColor,5):'neutral';
-      const inherited=parent&&fill==='neutral'?family(parent.strokeColor,5):fill;
-      key=inherited==='neutral'?'gold':inherited;
+    const artwork = (print || style === 'modern') && base.some(child => child.id !== e.id && !child.isDeleted
+      && protectedIds.has(child.id) && contains(e, child, 0));
+    if (print) {
+      const inset = insetCards.has(e.id);
+      let key: ReturnType<typeof cardTone> = cardTone(e, kind === 'region');
+      if (kind === 'card' && key === 'neutral' && !inset && rgb(e.backgroundColor).every(c => c >= 248)) {
+        const parent = bodies.filter(b => kinds.get(b.id) === 'region' && contains(b, e)).sort((a, b) => area(a) - area(b))[0];
+        if (parent) key = cardTone(parent, true);
+      }
+      styled.set(e.id, { ...e, fillStyle: 'solid', ...printShape(e, style, kind, key, inset, artwork, !!wells.get(e.id)) });
+      return;
     }
-    let fill = transparent(e.backgroundColor) ? 'transparent' : comicColors[key];
+    const fillFamily = family(transparent(e.backgroundColor) || Math.min(...rgb(e.backgroundColor)) > 245 ? e.strokeColor : e.backgroundColor,
+      style === 'modern' && kind === 'region' ? 5 : 25);
+    const key = style === 'modern' && fillFamily === 'neutral' && !transparent(e.strokeColor) ? family(e.strokeColor) : fillFamily;
+    let fill = transparent(e.backgroundColor) ? 'transparent' : e.backgroundColor;
     let stroke = transparent(e.strokeColor) ? 'transparent' : profile.ink;
-    if (style === 'comic' && kind === 'region') fill = '#fbf4e4';
     if (style === 'clean') {
       if (!transparent(fill)) fill = '#ffffff';
       stroke = transparent(e.strokeColor) ? 'transparent' : ['red', 'green'].includes(key) ? accents[key] : '#486783';
@@ -59,12 +66,9 @@ export function applySceneStyle(elements: readonly StyleElement[], style: SceneS
     }
     if (style === 'sketch') fill = transparent(e.backgroundColor) ? 'transparent' : kind === 'region' ? '#f7f4ec' : '#ddd6c8';
     if (kind === 'background') { fill = profile.paper; stroke = 'transparent'; }
-    const artwork = ['modern', 'pop'].includes(style) && base.some(child => child.id !== e.id && protectedIds.has(child.id) && contains(e, child, 0));
     styled.set(e.id, { ...e, backgroundColor: fill, strokeColor: stroke, strokeWidth: kind === 'background' ? e.strokeWidth : profile.width,
       fillStyle: style === 'sketch' && kind === 'card' && !transparent(fill) ? 'hachure' : 'solid', roughness: profile.roughness,
-      opacity: style === 'comic' && !transparent(fill) ? 100 : e.opacity,
-      ...(style === 'modern' ? modernShape(e, kind, key, artwork) : {}),
-      ...(style === 'pop' ? popShape(kind, key, artwork, insetCards.has(e.id), Boolean(wells.get(e.id))) : {}) });
+      ...(style === 'modern' ? modernShape(e, kind, key, artwork) : {}) });
   });
   const output: StyleElement[] = [];
   for (const source of base) {
@@ -81,15 +85,13 @@ export function applySceneStyle(elements: readonly StyleElement[], style: SceneS
       e.customData = { ...e.customData, [STYLE_KEY]: { version: 1, style, base: pickStyle(source), applied: pickStyle(e),
         paper: originalPaper || styleMetadata(old)?.paper || '#ffffff' } };
     }
-    const shadowKind = kinds.get(e.id);
-    const shadowEligible = style === 'comic' ? ['card', 'region'].includes(shadowKind || '') : shadowKind === 'card' && !insetCards.has(e.id);
-    if (hasHardShadow(style) && shadowEligible && !transparent(e.backgroundColor)) {
+    if (print && kinds.get(e.id) === 'card' && !insetCards.has(e.id) && needsShadow(e)) {
       const shadowId = `${SHADOW_PREFIX}${e.id}`, existing = previous.get(shadowId);
       if (!existing || isStyleDecoration(existing)) {
         const group = `${GROUP_PREFIX}${e.id}`;
-        e = { ...e, groupIds: [...(e.groupIds || []), group] };
+        e = { ...e, groupIds: [group, ...(e.groupIds || [])] };
         const offset = shadowOffset(style);
-        const shadow: StyleElement = { ...e, id: shadowId, x: e.x + offset.x, y: e.y + offset.y,
+        const shadow: StyleElement = { ...e, id: shadowId, index: existing?.index ?? null, x: e.x + offset.x, y: e.y + offset.y,
           strokeColor: profile.ink, backgroundColor: profile.ink, opacity: 100, strokeWidth: 1, strokeStyle: 'solid',
           roughness: style === 'pop' ? .5 : 1.3, fillStyle: 'solid', boundElements: null, link: null,
           frameId: e.frameId, isDeleted: false,
@@ -118,15 +120,18 @@ function commitElement(next: StyleElement, previous?: StyleElement) {
 
 function paintDetails(element: StyleElement, source: StyleElement, bodies: StyleElement[], styled: Map<string, StyleElement>, style: Exclude<SceneStyle, 'original'>) {
   const e = { ...element }, profile = profiles[style];
+  if (transparent(source.strokeColor)) return e;
   if (e.type === 'arrow' || e.type === 'line') {
     const key = family(e.strokeColor);
     e.strokeWidth = profile.width; e.roughness = Math.min(profile.roughness, 1.2);
     e.strokeColor = ['red', 'green'].includes(key) ? accents[key] : profile.ink;
     if (style === 'modern') e.strokeColor = modernLineColor(source.strokeColor);
-    if (style === 'pop') { e.strokeColor = popLineColor(source.strokeColor); e.strokeWidth = 2; }
+    if (style === 'pop' || style === 'comic') e.strokeColor = printLineColor(style, source.strokeColor);
+    if (style === 'pop') e.strokeWidth = 2;
   }
   if (e.type === 'text') {
-    const parent = bodies.filter(b => contains(b, e, 4)).sort((a, b) => area(a) - area(b))[0];
+    const parent = styled.get(e.containerId) ?? bodies.filter(b => contains(b, e, 4) && !transparent(styled.get(b.id)?.backgroundColor))
+      .sort((a, b) => area(a) - area(b))[0];
     const fill = styled.get(parent?.id)?.backgroundColor, [r, g, b] = rgb(fill);
     const onDark = style === 'comic' && !transparent(fill) && r * .2126 + g * .7152 + b * .0722 < 140;
     e.strokeColor = onDark ? '#fffaf0' : style === 'clean'

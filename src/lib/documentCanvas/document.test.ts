@@ -187,3 +187,45 @@ it('rejects unsupported, undecodable, oversized or aborted inputs without partia
   const aborted = AbortSignal.abort();
   await expect(readCanvasDocument(file('hello'), aborted)).rejects.toThrow();
 });
+
+it('groups short chapters as ordered notes while keeping editable cells, code and a single source', () => {
+  const source = ['# 标题', '引言', '## 表格', '|列名|', '|---|', '|内容|', '## 代码', '```ts', 'const a = 1;', '```',
+    '## 检查', '> 引用', '## 完成', '- 保存'].join('\n');
+  const doc: CanvasDocument = { version: 1, name: 'short.md', format: 'markdown', hash: 'a'.repeat(64), source,
+    blocks: parseMarkdown(source), warnings: [] };
+  const { elements, height } = layoutCanvasDocument(doc, measure, 'notes');
+  const find = (value: string) => elements.find(e => e.text === value)!;
+  const panels = elements.filter(e => e.type === 'rectangle' && (e.groupIds as string[])[0]?.startsWith('notes-note-'));
+  expect(panels).toHaveLength(4);
+  expect(find('表格').y).toBe(find('代码').y);
+  expect(find('检查').y).toBe(find('完成').y);
+  expect(find('检查').x).toBe(find('表格').x);
+  expect(find('检查').y).toBeGreaterThan(find('代码').y);
+  expect(find('内容').groupIds).toEqual([expect.any(String), 'notes-note-0']);
+  expect(find('引用').groupIds).toContain('notes-note-2');
+  expect(elements.find(e => (e.customData as Record<string, unknown>).documentCode)).toMatchObject({
+    backgroundColor: '#192739', customData: { documentCode: { text: 'const a = 1;' } },
+  });
+  expect(elements.filter(e => (e.customData as Record<string, unknown>).documentSource)).toHaveLength(1);
+  for (const panel of panels) {
+    expect(panel.y + Number(panel.height)).toBeLessThanOrEqual(height);
+    for (const other of panels) {
+      if (panel.x !== other.x || panel.y >= other.y) continue;
+      expect(panel.y + Number(panel.height)).toBeLessThan(other.y);
+    }
+  }
+  expect(documentViewport(elements)[0].width).toBeGreaterThan(1400);
+  const narrow = layoutCanvasDocument(doc, measure, 'notes', {}, false);
+  expect(narrow.elements.find(e => e.text === '代码')?.x).toBe(0);
+  expect(narrow.elements.some(e => e.text === '01')).toBe(false);
+});
+
+it('keeps even short chapters in one column when a table or code exceeds the note width', () => {
+  for (const block of ['|a|b|c|d|e|f|\n|---|---|---|---|---|---|\n|1|2|3|4|5|6|', '```\n' + 'x'.repeat(100) + '\n```']) {
+    const source = '# 文档\n\n## 一\n\n' + block + '\n\n## 二\n\n结论';
+    const { elements } = layoutCanvasDocument({ version: 1, name: 'wide.md', format: 'markdown',
+      hash: 'b'.repeat(64), source, blocks: parseMarkdown(source), warnings: [] }, measure, 'wide');
+    expect(elements.find(e => e.text === '二')?.x).toBe(0);
+    expect(documentViewport(elements)[0].width).toBe(712);
+  }
+});

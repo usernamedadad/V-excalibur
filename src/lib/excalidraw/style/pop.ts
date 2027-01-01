@@ -1,28 +1,82 @@
 import type { StyleElement } from './metadata';
-import { family, rgb, transparent } from './profiles';
+import { family, hue, profiles, rgb, transparent } from './profiles';
 
-type ColorFamily = ReturnType<typeof family>;
+type ColorFamily = ReturnType<typeof family> | 'teal' | 'orange';
 export const popColors: Record<ColorFamily, string> = {
-  neutral: '#ffffff', gold: '#ffcf24', red: '#ff603b',
-  green: '#13bd8a', blue: '#315bfa', violet: '#8861e8',
+  neutral: '#fffef8', gold: '#ffcf24', red: '#ff603b', orange: '#ff963d',
+  green: '#13bd8a', teal: '#37cce0', blue: '#315bfa', violet: '#8861e8',
 };
-const ink = '#161616';
-const artworkColors: Record<ColorFamily, string> = {
-  neutral: '#ffffff', gold: '#ffdf56', red: '#ffd0be',
-  green: '#b1edcc', blue: '#dce5ff', violet: '#ded2ff',
+const comicColors: Record<ColorFamily, string> = {
+  neutral: '#fff8e8', gold: '#efb632', red: '#ac3830', orange: '#ec8036',
+  green: '#356848', teal: '#17676d', blue: '#215488', violet: '#694584',
 };
+const tints: Record<ColorFamily, string> = {
+  neutral: '#f3f2eb', gold: '#fff0bc', red: '#ffddd2', orange: '#ffe1c1',
+  green: '#d4f1dc', teal: '#d2f2f3', blue: '#dce5ff', violet: '#e9deff',
+};
+const ink = profiles.pop.ink;
+const compact = (e: StyleElement) => e.height < 48 || e.width < 100;
 
-/** Strong node colors against quiet enclosing regions. Artwork gets a small
- * light well rather than bleaching the entire card into a pastel surface. */
-export function popShape(kind: string | undefined, key: ColorFamily, hasArtwork: boolean, inset = false, hasWell = false) {
+function tone(color?: string, chroma = 25): ColorFamily {
+  const h = hue(color, chroma);
+  if (h === undefined) return 'neutral';
+  if (h >= 20 && h < 34) return 'orange';
+  if (h >= 172 && h < 195) return 'teal';
+  if (h >= 250 && h < 260) return 'violet';
+  return family(color, chroma);
+}
+
+function strokeTone(color?: string) {
+  return tone(color, Math.max(25, Math.max(...rgb(color)) * .23));
+}
+
+/** A cool grey outline is not a blue category. Prefer a saturated outline
+ * when the fill is almost white, but keep a deliberately muted grey fill. */
+export function cardTone(e: StyleElement, region = false): ColorFamily {
+  const fill = tone(e.backgroundColor, region ? 9 : 25);
+  if (fill !== 'neutral') return fill;
+  return strokeTone(e.strokeColor);
+}
+
+export function printShape(e: StyleElement, style: 'comic' | 'pop', kind: string | undefined, key: ColorFamily,
+  inset: boolean, artwork: boolean, hasWell: boolean) {
+  const comic = style === 'comic', profile = profiles[style];
+  const region = kind === 'region', background = kind === 'background';
+  const small = compact(e);
+  // Borderless details such as footprints and translucent ground shadows belong to the drawing.
+  if (!background && !region && transparent(e.strokeColor) && !e.boundElements?.length) {
+    return { backgroundColor: e.backgroundColor, strokeColor: e.strokeColor, fillStyle: e.fillStyle,
+      strokeWidth: e.strokeWidth, roughness: e.roughness, opacity: e.opacity };
+  }
+  const clear = transparent(e.backgroundColor);
+  const white = !clear && rgb(e.backgroundColor).every(c => c >= 248);
+  const dark = !clear && Math.max(...rgb(e.backgroundColor)) < 115;
+  const muted = key === 'neutral' && !white && !clear && !dark;
+  const secondary = small && white && key !== 'neutral' && e.boundElements?.some((b: { type: string }) => b.type === 'arrow');
+  const detail = small || inset || muted || region;
+  const palette = comic ? comicColors : popColors;
+  let fill = palette[key];
+  if (background) fill = profile.paper;
+  else if (clear) fill = 'transparent';
+  else if (region) fill = comic ? '#fcf6e8' : profile.paper;
+  else if (inset) fill = comic ? '#fff8e8' : '#fffef8';
+  else if (muted) fill = comic ? '#e8e0cc' : '#e9ebef';
+  else if (secondary && comic) fill = '#fff8e8';
+  else if (secondary || (artwork && !hasWell)) fill = tints[key];
+  else if (dark && key === 'neutral') fill = comic ? '#39302b' : '#262634';
   return {
-    backgroundColor: kind === 'background' || kind === 'region' ? '#faf9f5' : inset ? '#fffef8'
-      : hasArtwork && !hasWell ? artworkColors[key] : popColors[key],
-    strokeColor: kind === 'background' ? 'transparent' : ink,
-    strokeWidth: kind === 'region' || inset ? 1.5 : 2.6,
-    roughness: kind === 'region' ? .4 : .65,
-    opacity: 100,
+    backgroundColor: fill,
+    strokeColor: background || transparent(e.strokeColor) ? 'transparent'
+      : secondary ? comicColors[key] : muted ? (comic ? '#746857' : '#737986') : profile.ink,
+    strokeWidth: detail ? (comic ? 1.8 : 1.5) : profile.width,
+    roughness: comic ? (detail ? 1 : 1.45) : region ? .4 : profile.roughness,
+    opacity: e.opacity,
   };
+}
+
+export function needsShadow(e: StyleElement) {
+  return !compact(e) && (e.opacity ?? 100) === 100
+    && !transparent(e.backgroundColor) && !transparent(e.strokeColor) && (!e.strokeStyle || e.strokeStyle === 'solid');
 }
 
 export function popTextColor(fill?: string) {
@@ -34,9 +88,13 @@ export function popTextColor(fill?: string) {
   return 1.05 / (luminance + .05) > (luminance + .05) / (dark + .05) ? '#ffffff' : ink;
 }
 
-export function popLineColor(color?: string) {
-  const key = family(color);
-  return key === 'red' ? '#d8371f' : key === 'green' ? '#087f5b' : ink;
+const lineColors = {
+  pop: { ...popColors, neutral: ink, red: '#d8371f', green: '#087f5b', gold: '#b97704', orange: '#d85611', teal: '#028899' },
+  comic: { ...comicColors, neutral: profiles.comic.ink, red: '#b84938', gold: '#a47120', orange: '#bc5019' },
+};
+
+export function printLineColor(style: 'comic' | 'pop', color?: string) {
+  return lineColors[style][strokeTone(color)];
 }
 
 /** Lilita supplies real bold Latin glyphs. Chinese keeps its hand-drawn font;
