@@ -12,15 +12,16 @@ const target=new URL(process.argv[2]||'http://127.0.0.1:4410');
 assert.ok(['localhost','127.0.0.1'].includes(target.hostname)||process.argv.includes('--allow-public-readonly'),'explicit opt-in required for public-site read-only UI checks');
 const world='world-continents-oceans',ocr='receipt-ocr';
 const expected={
- [world]:['画一个世界地图','Draw a map of the world'],
- cnn:['帮我画一个深度卷积神经网络（CNN）模型图。','Draw a deep convolutional neural network (CNN) model diagram.'],
+ [world]:['画一张手绘风格的世界地图，标出七大洲、五大洋与格陵兰，并画出赤道、本初子午线和指北针。','Draw a hand-drawn world map labeling the seven continents, five oceans, and Greenland, with the equator, prime meridian, and a north compass.'],
+ cnn:['画一张深度卷积神经网络（CNN）架构图，按从左到右展示 32×32 RGB 输入层、卷积块 1、最大池化 1、卷积块 2、最大池化 2、展平与全连接（Dropout）和 Softmax 10 类输出层，并在下方标出各层特征图输出尺寸变化。','Draw a convolutional neural network (CNN) architecture diagram flowing left to right: 32×32 RGB input, Conv Block 1, MaxPool 1, Conv Block 2, MaxPool 2, Flatten + Fully Connected (Dropout), and Softmax 10-class output, with the output tensor shape progression listed underneath.'],
 };
 const anchors={
+ 'rag-knowledge-qa':[['离线知识入库','向量数据库','Top-K'],['Offline Indexing','vector database','Top-K']],
  'cloud-delivery':[['CI/CD','VPC'],['CI/CD','VPC']],
- 'azure-regions':[['健康区域'],['healthy region']],
- 'library-model':[['主外键'],['foreign keys']],
- 'climate-art':[['壁画'],['murals']],
- 'installation-journey':[['导出'],['exporting']],
+ 'azure-regions':[['Azure Front Door','Entra ID'],['Azure Front Door','Entra ID']],
+ 'library-model':[['主键','外键'],['foreign keys']],
+ 'climate-art':[['碳足迹','低碳'],['footprint','low-carbon']],
+ 'installation-journey':[['发现下载','情绪曲线'],['Find & Download','emotion curve']],
  'mcp-optim':[['决策树'],['decision tree']],
  'oci-azure-hybrid':[['ExpressRoute','FastConnect'],['ExpressRoute','FastConnect']],
  'kubernetes-shop':[['Ingress','Redis'],['Ingress','Redis']],
