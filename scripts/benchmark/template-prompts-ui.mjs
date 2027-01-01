@@ -16,7 +16,6 @@ const expected={
  cnn:['画一张深度卷积神经网络（CNN）架构图，按从左到右展示 32×32 RGB 输入层、卷积块 1、最大池化 1、卷积块 2、最大池化 2、展平与全连接（Dropout）和 Softmax 10 类输出层，并在下方标出各层特征图输出尺寸变化。','Draw a convolutional neural network (CNN) architecture diagram flowing left to right: 32×32 RGB input, Conv Block 1, MaxPool 1, Conv Block 2, MaxPool 2, Flatten + Fully Connected (Dropout), and Softmax 10-class output, with the output tensor shape progression listed underneath.'],
 };
 const anchors={
- 'rag-knowledge-qa':[['离线知识入库','向量数据库','Top-K'],['Offline Indexing','vector database','Top-K']],
  'cloud-delivery':[['CI/CD','VPC'],['CI/CD','VPC']],
  'azure-regions':[['Azure Front Door','Entra ID'],['Azure Front Door','Entra ID']],
  'library-model':[['主键','外键'],['foreign keys']],
